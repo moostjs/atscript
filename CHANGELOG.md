@@ -1,3 +1,9 @@
+## [0.2.27](https://github.com/moostjs/atscript/compare/v0.2.26...v0.2.27) (2026-11-29)
+
+
+### Bug Fixes
+
+* **unplugin:** a Vite dev server watches the .as files it loads from outside its root, so edits to them reload ([21e3d1c](https://github.com/moostjs/atscript/commit/21e3d1c1a6da22130ccbc218e47835cb42b6a31a))
 ## [0.2.26](https://github.com/moostjs/atscript/compare/v0.2.25...v0.2.26) (2026-11-29)
 ## [0.2.25](https://github.com/moostjs/atscript/compare/v0.2.24...v0.2.25) (2026-11-29)
 ## [0.2.24](https://github.com/moostjs/atscript/compare/v0.2.23...v0.2.24) (2026-11-28)
