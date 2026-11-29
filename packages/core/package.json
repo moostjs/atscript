@@ -1,6 +1,6 @@
 {
   "name": "@atscript/core",
-  "version": "0.2.25",
+  "version": "0.2.26",
   "description": "Core library for Atscript parsing and file generation.",
   "keywords": [
     "annotations",

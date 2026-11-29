@@ -1,6 +1,6 @@
 {
   "name": "@atscript/moost-validator",
-  "version": "0.2.25",
+  "version": "0.2.26",
   "description": "Validator pipe and utils for Moost.",
   "keywords": [
     "annotations",
