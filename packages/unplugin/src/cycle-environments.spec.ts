@@ -186,6 +186,7 @@ describe('a hot update of a large import cycle', () => {
       invalidateModule: (mod: unknown) => invalidated.push(mod),
     }
     plugin.vite.configureServer({
+      config: { root },
       environments: { ssr: { moduleGraph: graph } },
       moduleGraph: graph,
     })

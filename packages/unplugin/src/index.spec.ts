@@ -212,15 +212,16 @@ describe('diagnostics of a module loaded in two formats', () => {
     // Each array `getDiagMessages` returned, with its messages as returned.
     const returned: Array<{ messages: Array<{ message: string }>; as: string[] }> = []
     const getDiagMessages = AtscriptDoc.prototype.getDiagMessages
-    vi.spyOn(AtscriptDoc.prototype, 'getDiagMessages').mockImplementation(
-      function (this: AtscriptDoc) {
-        const messages = getDiagMessages.call(this)
-        returned.push({ messages, as: messages.map(m => m.message) })
-        return messages
-      }
-    )
+    vi.spyOn(AtscriptDoc.prototype, 'getDiagMessages').mockImplementation(function (
+      this: AtscriptDoc
+    ) {
+      const messages = getDiagMessages.call(this)
+      returned.push({ messages, as: messages.map(m => m.message) })
+      return messages
+    })
     const invalidated: string[] = []
     const server = {
+      config: { root: dir },
       moduleGraph: {
         getModulesByFile: (file: string) => new Set([{ file }]),
         invalidateModule: (mod: { file: string }) => invalidated.push(path.basename(mod.file)),
@@ -299,6 +300,7 @@ describe('the warning of a block not reachable from the files using its target',
     })
     const invalidated: string[] = []
     const server = {
+      config: { root: dir },
       moduleGraph: {
         getModulesByFile: (file: string) => new Set([{ file }]),
         invalidateModule: (mod: { file: string }) => invalidated.push(path.basename(mod.file)),
@@ -349,6 +351,7 @@ async function devServer(files: Record<string, string>) {
   })
   const invalidated: string[] = []
   const server = {
+    config: { root: dir },
     moduleGraph: {
       getModulesByFile: (file: string) => new Set([{ file }]),
       invalidateModule: (mod: { file: string }) => invalidated.push(path.basename(mod.file)),

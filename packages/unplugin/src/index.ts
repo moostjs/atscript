@@ -165,12 +165,31 @@ interface TViteModuleGraph {
 
 /** Minimal structural view of the Vite dev server (`configureServer`). */
 interface TViteDevServer {
+  /** The resolved config. */
+  config: { root: string }
+  /** The file watcher (see `watchModuleFile`). */
+  /** chokidar's `closed` is set on `close()`; Vite 5–7 reopen a closed watcher on `add`. */
+  watcher: { add: (file: string) => unknown; closed?: boolean }
   /** Vite 6+: one module graph per environment (client, SSR, …). */
   environments?: Record<string, { moduleGraph: TViteModuleGraph }>
   /** Vite 5: the module graph of both client and SSR modules. */
   moduleGraph: TViteModuleGraph
   /** Vite 5: the HMR channel to the clients. */
   ws?: { send: (payload: { type: 'full-reload' }) => void }
+}
+
+/**
+ * Vite's own (internal) `ensureWatchedFile` for `file`, a module this plugin reads itself: Vite's
+ * watcher covers the root, and Vite adds a file outside it only when Vite read the file (no
+ * plugin's `load` did) or a plugin passed it to `addWatchFile` — which, from `load`, also records
+ * the file as an import of its own module.
+ */
+function watchModuleFile(server: TViteDevServer, file: string): void {
+  const root = server.config.root
+  // A closed server's watcher stays closed: Vite 5–7 do not guard `add` after `close()`.
+  if (!file.startsWith(root.endsWith('/') ? root : `${root}/`) && !server.watcher.closed) {
+    server.watcher.add(file)
+  }
 }
 
 /** The modules of `files` in `graph`. */
@@ -734,6 +753,10 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
       if (sourceId.endsWith('.as')) {
         await whenStarted()
         const code = (await readFile(sourceId, 'utf8')).toString()
+        if (viteServer) {
+          // (before it is compiled: an edit is what fixes a module that fails)
+          watchModuleFile(viteServer, sourceId)
+        }
         // What its `load` result is derived from (see `changedModules`).
         const recording = isDts ? undefined : recordDocumentReads()
         let doc: AtscriptDoc
