@@ -1,3 +1,9 @@
+## [0.2.29](https://github.com/moostjs/atscript/compare/v0.2.28...v0.2.29) (2026-11-30)
+
+
+### Features
+
+* **typescript:** propBase / isSameProp compare fields through annotate-block overrides ([bac4585](https://github.com/moostjs/atscript/commit/bac458566f6babf70931880766dc4637625d91aa))
 ## [0.2.28](https://github.com/moostjs/atscript/compare/v0.2.27...v0.2.28) (2026-11-30)
 
 
