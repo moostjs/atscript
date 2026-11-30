@@ -38,8 +38,12 @@ afterEach(async () => {
 /** Git-ignored scratch space, shared with the other dev-server specs. */
 const TMP = path.resolve(__dirname, '../.tmp-tests')
 
-/** A project whose Vite root is `app/`, its config and `.as` files outside it. */
-async function serve() {
+/**
+ * A project whose Vite root is `app/`, its config and `.as` files outside it. With `boot`, an
+ * earlier plugin's `configureServer` loads that module (in `src/`) first, in the SSR environment,
+ * which then serves the modules.
+ */
+async function serve(boot?: string) {
   const vite = (await import(viteEntry)) as typeof import('vite')
   mkdirSync(TMP, { recursive: true })
   const dir = mkdtempSync(path.join(TMP, 'vite-root-'))
@@ -50,6 +54,7 @@ async function serve() {
   writeFileSync(path.join(dir, 'src/model.as'), MODEL)
   writeFileSync(path.join(dir, 'src/hints.as'), hints('first'))
   writeFileSync(path.join(dir, 'src/other.as'), other('first'))
+  const url = (name: string) => `/@fs${path.join(dir, 'src', name)}`
   const server = await vite.createServer({
     root: path.join(dir, 'app'),
     configFile: false,
@@ -57,24 +62,44 @@ async function serve() {
     appType: 'custom',
     resolve: { alias: { '@atscript/typescript/utils': UTILS } },
     server: { middlewareMode: true, ws: false },
-    plugins: [unplugin.vite() as never],
+    plugins: [
+      boot && {
+        name: 'boot',
+        async configureServer(server: {
+          environments: { ssr: { transformRequest: (url: string) => Promise<unknown> } }
+        }) {
+          await server.environments.ssr.transformRequest(url(boot))
+        },
+      },
+      unplugin.vite() as never,
+    ],
   })
   closers.push(() => server.close())
   /** The `@meta.description` the served module of `name` (in `src/`) writes. */
   const description = async (name: string) => {
-    const result = await server.transformRequest(`/@fs${path.join(dir, 'src', name)}`)
+    // (looked up per call: `server.restart()` replaces the environments)
+    const result = await server.environments[boot ? 'ssr' : 'client'].transformRequest(url(name))
     return /"meta\.description",\s*"(\w+)"/.exec(result?.code ?? '')?.[1]
   }
-  return { dir, description }
+  return { dir, description, server }
 }
 
 describe('a Vite root in a subfolder, the .as files outside it', () => {
-  for (const [label, name, content] of [
-    ['an annotate-only file', 'hints.as', hints],
-    ['a file no .as file imports', 'other.as', other],
+  for (const [label, name, content, boot] of [
+    ['an annotate-only file', 'hints.as', hints, false],
+    ['a file no .as file imports', 'other.as', other, false],
+    // WHY: Vite calls the plugins' `configureServer` hooks one after the other; the modules a
+    // hook called before this plugin's loads (a backend dev server's app, booted in it) were
+    // never watched, so their edits were ignored until the server restarted.
+    [
+      'an annotate-only file loaded before the plugin configured the server',
+      'hints.as',
+      hints,
+      true,
+    ],
   ] as const) {
     it(`serves ${label} again once it is edited`, { timeout: 30_000 }, async () => {
-      const { dir, description } = await serve()
+      const { dir, description } = await serve(boot ? name : undefined)
       expect(await description(name)).toBe('first')
 
       // (written again until the edit is served: the watcher may still be setting up the watch
@@ -118,5 +143,23 @@ describe('the watcher of a closed dev server', () => {
     watcher.closed = true
     await load()
     expect(add).not.toHaveBeenCalled()
+  })
+})
+
+describe('a server restarted with the same plugin instance', () => {
+  // WHY: `server.restart()` with inline plugins reuses this plugin and runs the new server's
+  // hooks before the old one closes — a file loaded at boot must reach the new watcher.
+  it('keeps watching an annotate-only file loaded at boot', { timeout: 30_000 }, async () => {
+    const { dir, description, server } = await serve('hints.as')
+    expect(await description('hints.as')).toBe('first')
+    await server.restart()
+    expect(await description('hints.as')).toBe('first')
+    await vi.waitFor(
+      async () => {
+        writeFileSync(path.join(dir, 'src', 'hints.as'), hints('second'))
+        expect(await description('hints.as')).toBe('second')
+      },
+      { timeout: 5_000, interval: 100 }
+    )
   })
 })

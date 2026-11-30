@@ -303,6 +303,8 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
   const reload = new Set<string>()
   /** The Vite dev server (Vite only). */
   let viteServer: TViteDevServer | undefined
+  /** Every `.as` file `load` read, for the dev servers configured after (see `configureServer`). */
+  const readFiles = new Set<string>()
 
   let repoPromise: Promise<AtscriptRepo> | undefined
   /**
@@ -677,8 +679,16 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
         building = config.command === 'build' && !config.build?.watch
       },
 
+      /**
+       * Also watches the `.as` files `load` read before this hook (see `watchModuleFile`): an
+       * earlier plugin's `configureServer` may already load modules (an SSR app it boots), while
+       * {@link viteServer} is unset or, on a restart, still the server being replaced.
+       */
       configureServer(server: TViteDevServer) {
         viteServer = server
+        for (const file of readFiles) {
+          watchModuleFile(server, file)
+        }
       },
 
       /**
@@ -753,8 +763,9 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
       if (sourceId.endsWith('.as')) {
         await whenStarted()
         const code = (await readFile(sourceId, 'utf8')).toString()
+        // (before it is compiled: an edit is what fixes a module that fails)
+        readFiles.add(sourceId)
         if (viteServer) {
-          // (before it is compiled: an edit is what fixes a module that fails)
           watchModuleFile(viteServer, sourceId)
         }
         // What its `load` result is derived from (see `changedModules`).
