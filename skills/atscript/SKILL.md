@@ -71,6 +71,7 @@ import {
   coerceForType, normalizeForType,  // input prep before validate(): coerce → normalize → validate
   serializeAnnotatedType, deserializeAnnotatedType, SERIALIZE_VERSION,
   isAnnotatedType, isAnnotatedTypeOfPrimitive,
+  isSameProp, propBase,            // same field through annotate-block overrides (never compare props with ===)
   invalidateCompiledValidators,    // after raw writes to a type tree (either validator engine)
   annotate,                        // low-level runtime write to a metadata map (append: annotate(map, key, v, true))
   userTextOf, userTextKeys,        // metadata keys holding user-facing text (`userText` spec args), for translators

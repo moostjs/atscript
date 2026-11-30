@@ -79,6 +79,7 @@ Use `TAtscriptDataType<T>` to extract the DataType from any annotated type — t
 
 ```typescript
 import type { TAtscriptDataType } from '@atscript/typescript/utils'
+
 import { Product } from './product.as'
 
 type ProductData = TAtscriptDataType<typeof Product>
@@ -161,9 +162,10 @@ export interface SignupForm {
 Walk the type to build a form descriptor:
 
 ```typescript
-import { SignupForm } from './signup-form.as'
 import { forAnnotatedType, isPhantomType } from '@atscript/typescript/utils'
 import type { TAtscriptAnnotatedType } from '@atscript/typescript/utils'
+
+import { SignupForm } from './signup-form.as'
 
 interface FormField {
   key: string
@@ -279,6 +281,7 @@ Tools built on Atscript — form builders, query builders, index managers, schem
 
 ```typescript
 import { flattenAnnotatedType } from '@atscript/typescript/utils'
+
 import { Product } from './product.as'
 
 const flatMap = flattenAnnotatedType(Product)
@@ -352,11 +355,12 @@ const flatMap = flattenAnnotatedType(Post, {
 })
 ```
 
-## Type Guards
+## Type Guards and Identity
 
 - `isAnnotatedType(value)` — returns `true` if the value is a `TAtscriptAnnotatedType`
 - `isAnnotatedTypeOfPrimitive(type)` — returns `true` if the type resolves to a primitive shape (not object or array). Recursively checks union/intersection/tuple members.
 - `isPhantomType(def)` — returns `true` if the type is a [phantom](/packages/typescript/primitives#phantom) type (`kind === ''` and `designType === 'phantom'`)
+- `isSameProp(a, b)` / `propBase(node)` — whether two nodes are the same field, also after an `annotate` block named an inherited property; see [Comparing fields](/plugin-development/runtime-metadata#comparing-fields)
 
 ## Default Data Generation
 
@@ -379,6 +383,7 @@ This is equivalent to calling `createDataFromAnnotatedType(Product, { mode: 'exa
 
 ```typescript
 import { createDataFromAnnotatedType } from '@atscript/typescript/utils'
+
 import { Product } from './product.as'
 
 // Empty mode (default) — structural defaults only

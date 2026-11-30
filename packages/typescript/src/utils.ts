@@ -111,6 +111,8 @@ export type { TUnionDiscriminator } from './runtime/discriminator'
 
 export { forAnnotatedType } from './runtime/traverse'
 
+export { isSameProp, propBase } from './runtime/blocks'
+
 export { createDataFromAnnotatedType } from './runtime/default-value'
 export type { TCreateDataOptions, TValueResolver } from './runtime/default-value'
 

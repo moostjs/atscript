@@ -3,8 +3,9 @@ import { metadataReplaced, PropsMap, touched } from './compiled-check/tracking'
 /**
  * The runtime helpers of the generated structure: node lookup (`$f`),
  * annotated aliases and `as` copies (`$alias`), shells (`$sh`), blocks with static ranks
- * (`$blk`) and the import-cycle queue (`$q` / `$end`). Merges are not computed here: the
- * generated code prints their final structure (hidden classes, `.over` layers).
+ * (`$blk`), the import-cycle queue (`$q` / `$end`) and field identity through shells
+ * (`propBase`). Merges are not computed here: the generated code prints their final structure
+ * (hidden classes, `.over` layers).
  */
 import { cutAs } from './cut'
 import { hideKey, isAppendKey, LayerMap, moveIntrinsic, ownEntries, ownValue } from './layers'
@@ -52,7 +53,7 @@ function child(n: TNode, s: string): TNode | undefined {
     return t.items?.[Number(s.slice(1))]
   }
   // (a prop pattern `[*]` / `[/re/f]`: named `*` / `/re/f`, as the structure model names it)
-  return t.props?.get(s) ?? t.propsPatterns?.find(p => patternStep(p.pattern) === s)?.def
+  return t.props?.get(s) ?? t.propsPatterns?.find((p: { pattern: RegExp; def: TNode }) => patternStep(p.pattern) === s)?.def
 }
 
 /** The step naming prop pattern `re` (`*` is `/./`). */
@@ -166,18 +167,23 @@ function shellNode(base: TNode): TNode {
     metadata: new LayerMap([base]) as unknown as TNode['metadata'],
   } as TShell
   Object.defineProperty(node, SHELL, {
-    value: { b: base, t: undefined, id: undefined, ref: undefined },
+    value: { b: base, t: undefined, id: undefined, ref: undefined, c: false },
   })
   Object.defineProperty(node, 'type', SHELL_TYPE)
-  node.validator = validatorMethod
+  ;(node as TNode).validator = validatorMethod
   Object.defineProperty(node, 'ref', SHELL_REF)
   Object.defineProperty(node, 'id', SHELL_ID)
   node.optional = base.optional
   return node
 }
 
-/** A shell node's own state: its base, and the def / ref / id it was given (`undefined`: base's). */
-const SHELL = Symbol('shell')
+/**
+ * A shell node's own state: its base, the def / ref / id it was given (`undefined`: base's), and
+ * whether an `as` copy's entries made it the copy's own node (`c`, see {@link propBase}). The key is
+ * shared by every copy of the runtime: `propBase` reads shells another copy built. Bump its suffix
+ * when the state's shape changes.
+ */
+const SHELL: unique symbol = Symbol.for('@atscript/typescript:shell:1')
 type TShell = TNode & {
   validator?: unknown
   [SHELL]: {
@@ -187,6 +193,7 @@ type TShell = TNode & {
     // its `$alias` statement runs, which may be after the shell is made)
     ref: { v: TNode['ref'] } | undefined
     id: { v: TNode['id'] } | undefined
+    c: boolean
   }
 }
 const SHELL_TYPE: PropertyDescriptor = {
@@ -262,8 +269,9 @@ export type TStep = [string, 0 | 1 | 2]
  * The node of `T` at `path`, with T's own shells along it (idempotent). Step kinds:
  * 0 — the def and the child are T's own (descend); 1 — the def is T's, the child is not (a shell
  * node replaces it); 2 — the def is not T's (the node gets a shell def first, then as 1).
+ * `copy`: the path of an `as` copy's entry — its shells are the copy's own nodes.
  */
-function ensure(T: TNode, path: TStep[]): TNode {
+function ensure(T: TNode, path: TStep[], copy = false): TNode {
   let cur = T
   for (const [s, kind] of path) {
     let c = child(cur, s)
@@ -279,9 +287,29 @@ function ensure(T: TNode, path: TStep[]): TNode {
       put(cur.type, s, c)
       shellIn.set(c, cur.type)
     }
+    if (copy && kind !== 0) {
+      ;(c as TShell)[SHELL].c = true
+    }
     cur = c
   }
   return cur
+}
+
+/**
+ * The node `node` stands for: an `annotate` block's path override (a block on an inherited prop,
+ * `annotate Client { home.city }`) is a node of the block's type layered over the node it
+ * overrides — the same field with annotations of its own. Followed through overrides of
+ * overrides (blocks of several types); any other node (a chain ref, an `as` copy's own node, a
+ * merged prop, a type's own node) is its own field: returned as is.
+ */
+export function propBase(node: TNode): TNode {
+  const s = (node as TShell)[SHELL]
+  return s && !s.c ? propBase(s.b) : node
+}
+
+/** Whether `a` and `b` are the same field (see {@link propBase}). */
+export function isSameProp(a: TNode, b: TNode): boolean {
+  return propBase(a) === propBase(b)
 }
 
 /** Ensures T's shells along each path (see {@link ensure}). */
@@ -558,7 +586,7 @@ export function $blk(
   entries: TEntry[]
 ): void {
   const target = builtNode(T)
-  const nodes = entries.map(([, ...paths]) => paths.map(path => ensure(target, path)))
+  const nodes = entries.map(([, ...paths]) => paths.map(path => ensure(target, path, !R)))
   entries.forEach(([anns], e) => {
     const rank: TRank = R ? [R[0], R[1], index, e] : [-1, '', index, e]
     for (const node of nodes[e]) {
@@ -607,7 +635,7 @@ export function $end(own?: Array<() => unknown>): void {
   let progress = true
   while (progress && queue.length > 0) {
     progress = false
-    for (let i = 0; i < queue.length; ) {
+    for (let i = 0; i < queue.length;) {
       try {
         queue[i]()
       } catch (error) {
