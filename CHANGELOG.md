@@ -1,3 +1,9 @@
+## [0.2.28](https://github.com/moostjs/atscript/compare/v0.2.27...v0.2.28) (2026-11-30)
+
+
+### Bug Fixes
+
+* **unplugin:** watch the .as files loaded before the plugin's configureServer ran, so a backend dev server reloads them ([c9a271c](https://github.com/moostjs/atscript/commit/c9a271caefd3ab20d572c7c379fd9b547cf249eb))
 ## [0.2.27](https://github.com/moostjs/atscript/compare/v0.2.26...v0.2.27) (2026-11-29)
 
 
