@@ -268,7 +268,7 @@ These contracts follow from the `.as` model, so every host serving it (a server 
 
 ### Writable Views: One Read Model {#writable-views}
 
-A view marked `@db.view.writable` `extends` its `@db.view.for` table and is that table's read model: one URL and one `/meta`, reads go through the view, writes go to the table.
+A view marked `@db.view.writable` `extends` its `@db.view.for` table and is that table's read model: one URL and one `/meta`, reads go through the view, writes go to the table. ([user guide](https://db.atscript.dev/views/writable-views))
 
 ```atscript
 @db.view 'ticket_rows'
@@ -303,7 +303,7 @@ A view without the marker is read-only; a writing controller over it is a startu
 
 ### Host-Computed Fields {#host-computed}
 
-`@db.compute.host` declares a view field that has no column: the host serving the view fills it after each read. It is valid on a top-level, optional field of a view. Each annotation line names one **input**, a column-backed field of the view the host reads; a bare `@db.compute.host` has no inputs. The input list names every field whose data the value may reveal.
+`@db.compute.host` declares a view field that has no column: the host serving the view fills it after each read. ([user guide](https://db.atscript.dev/views/host-computed)) It is valid on a top-level, optional field of a view. Each annotation line names one **input**, a column-backed field of the view the host reads; a bare `@db.compute.host` has no inputs. The input list names every field whose data the value may reveal.
 
 **The host-neutral contract.** Every host of the view MUST compute its host fields; the reference refuses to start a controller over such a view without a `computeHost` implementation. The computation has one signature, `THostComputeFn` from `@atscript/db/meta`:
 
@@ -376,4 +376,4 @@ A consumer must handle:
 - [Serialization](/packages/typescript/serialization): the TypeScript API that writes and reads these payloads
 - [Validation Specification](/plugin-development/validation-spec): validating data against a deserialized type
 - [Runtime Metadata](/plugin-development/runtime-metadata): how metadata reads through references
-- [GET /meta](https://db.atscript.dev/http/crud#get-meta) and [Computed Columns](https://db.atscript.dev/views/computed-columns) on db.atscript.dev: the database behaviour for users
+- [GET /meta](https://db.atscript.dev/http/crud#get-meta), [Computed Columns](https://db.atscript.dev/views/computed-columns), [Writable Views](https://db.atscript.dev/views/writable-views) and [Host-Computed Fields](https://db.atscript.dev/views/host-computed) on db.atscript.dev: the database behaviour for users
