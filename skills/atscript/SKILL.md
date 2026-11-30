@@ -140,4 +140,4 @@ npx skills add moostjs/atscript-ui   # UI layer
 | VSCode            | [vscode.md](references/vscode.md)                         | Extension, LSP features, config autodiscovery                                               |
 | Plugin authoring  | [plugin-development.md](references/plugin-development.md) | `TAtscriptPlugin`, `AnnotationSpec`, render/buildEnd, `buildStart` (generate `.as` files)    |
 
-Full docs: https://atscript.dev.
+Full docs: https://atscript.dev. Language-neutral wire format of served types and `/meta` (for hosts and clients in other runtimes): https://atscript.dev/plugin-development/served-types-spec.

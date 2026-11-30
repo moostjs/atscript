@@ -187,3 +187,4 @@ The field list, labels, and placeholders are all driven by annotations defined i
 - [Validation](/packages/typescript/validation) — validate data against types
 - [Metadata](/packages/typescript/metadata-export) — access annotations at runtime
 - [Translating Texts](/packages/typescript/i18n) — translate a serialized type per locale with `translateServed()`
+- [Served Types Specification](/plugin-development/served-types-spec) — the language-neutral wire shape of these payloads and of a database host's `/meta`

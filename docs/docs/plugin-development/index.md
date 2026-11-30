@@ -166,6 +166,7 @@ You usually do not need `resolve()`, `load()`, or `onDocument()` for a first plu
 2. **[Plugin Hooks Reference](/plugin-development/plugin-hooks)** — exact signatures and hook behavior.
 3. **[Runtime Metadata](/plugin-development/runtime-metadata)** — how generated types' metadata maps read through the types they refer to, and what a runtime write reaches.
 4. **[Validation Specification](/plugin-development/validation-spec)** — implement validation in non-TypeScript targets.
+5. **[Served Types Specification](/plugin-development/served-types-spec)** — produce or read served types and a database host's `/meta` in another runtime.
 
 ## Prerequisites
 

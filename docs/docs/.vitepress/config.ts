@@ -470,6 +470,10 @@ export default defineConfig({
               text: 'Validation Specification',
               link: '/plugin-development/validation-spec',
             },
+            {
+              text: 'Served Types Specification',
+              link: '/plugin-development/served-types-spec',
+            },
           ],
         },
       ],
