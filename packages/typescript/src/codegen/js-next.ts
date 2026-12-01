@@ -553,8 +553,8 @@ export class JsNextRenderer extends JsRenderer {
       }
       return d.name
     }
-    const mine = this.boundHere(d)
-    if (!mine && !isExported(d)) {
+    const bound = this.boundHere(d.name, d.node)
+    if (!bound && !isExported(d)) {
       // (its module does not export it: read through a reference to it there)
       const via = this.hiddenDeclRef(d)
       if (via) {
@@ -564,18 +564,11 @@ export class JsNextRenderer extends JsRenderer {
         `${this.doc.id}: Type "${d.name}" (declared in ${d.doc.id}) is not exported but is required here — export it`
       )
     }
-    const name =
-      mine && !this.unused.has(d.name)
-        ? d.name
-        : (this.synthBinding(d.name, { doc: d.doc, node: d.node })?.alias ?? d.name)
+    const name = bound
+      ? d.name
+      : (this.synthBinding(d.name, { doc: d.doc, node: d.node })?.alias ?? d.name)
     this.read(0, name, [])
     return name
-  }
-
-  /** Whether declaration `d` (of another module) is bound here under its own name. */
-  private boundHere(d: TStructDecl): boolean {
-    const mine = this.resolveOwner(this.doc, d.name)
-    return mine?.doc === d.doc && mine.node === d.node
   }
 
   private readonly hiddenDecls = new Map<TStructDecl, string | undefined>()
@@ -2749,7 +2742,7 @@ export class JsNextRenderer extends JsRenderer {
     if (X.doc === this.doc) {
       return this.nameOf(X)
     }
-    return this.boundHere(X) && !this.unused.has(X.name) ? X.name : undefined
+    return this.boundHere(X.name, X.node) ? X.name : undefined
   }
 
   /** The module's blocks: `$blk($R, i, T, entries)`, `$R` = the module's static rank. */

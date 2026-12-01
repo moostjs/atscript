@@ -56,6 +56,26 @@ export function flatBlock(
 }
 
 /**
+ * The `__flat` (or `__ownProps`, `__navProps`) block of class `name` in `.d.ts` `text`, as
+ * `"path"?: type`.
+ */
+export function block(
+  text: string,
+  name: string,
+  which: '__flat' | '__ownProps' | '__navProps' = '__flat'
+): string[] | undefined {
+  const start = text.indexOf(`declare class ${name} `)
+  const end = text.indexOf('\n}', start)
+  const map = flatBlock(text.slice(start, end), which)
+  return (
+    map &&
+    [...map].map(
+      ([p, { optional, type }]) => `${p}${optional ? '?' : ''}: ${type.replaceAll('\n', ' ')}`
+    )
+  )
+}
+
+/**
  * The `__flat` (or `__ownProps`) map the `.d.ts` renders for interface `name` of `doc`, a DB
  * entity or not (the renderer's flat-map path, as for a `@db.table`); `undefined`: not rendered
  * (the type does not evaluate at build time).

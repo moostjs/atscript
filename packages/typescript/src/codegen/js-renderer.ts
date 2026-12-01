@@ -27,8 +27,6 @@ import type {
 } from '@atscript/core'
 import {
   annotatedValueKinds,
-  getRelPath,
-  isBareId,
   isBareSpecifier,
   isDbEntityNode,
   isInterface,
@@ -179,7 +177,6 @@ export abstract class JsRenderer extends BaseRenderer {
   private _synthTaken?: Set<string>
   private _synthAllocated = new Map<string, TSynthRefInfo>()
   private _synthPathCache = new Map<AtscriptDoc, string | undefined>()
-  private _ownerCache = new Map<string, ReturnType<AtscriptDoc['getDeclarationOwnerNode']>>()
   /** The documents whose modules the rendered module imports (see `generatedImports`). */
   readonly importedDocs = new Set<AtscriptDoc>()
   /** The classes the rendered module exports. */
@@ -264,10 +261,7 @@ export abstract class JsRenderer extends BaseRenderer {
     if (!theirs?.node || theirs.doc === this.doc || isPrimitive(theirs.node)) {
       return undefined
     }
-    const mine = this.resolveOwner(this.doc, name)
-    return mine?.doc === theirs.doc && mine.node === theirs.node
-      ? undefined
-      : { doc: theirs.doc, node: theirs.node }
+    return this.boundHere(name, theirs.node) ? undefined : { doc: theirs.doc, node: theirs.node }
   }
 
   // Names already bound in this file (locals, user imports, earlier synth aliases).
@@ -281,10 +275,10 @@ export abstract class JsRenderer extends BaseRenderer {
     return this._synthTaken
   }
 
-  // Cached `computeSynthPath` (the value may be `undefined`, so `has` guards the lookup).
+  // Cached `docImportPath` (the value may be `undefined`, so `has` guards the lookup).
   private getSynthPath(ownerDoc: AtscriptDoc): string | undefined {
     if (!this._synthPathCache.has(ownerDoc)) {
-      this._synthPathCache.set(ownerDoc, this.computeSynthPath(ownerDoc))
+      this._synthPathCache.set(ownerDoc, this.docImportPath(ownerDoc))
     }
     return this._synthPathCache.get(ownerDoc)
   }
@@ -319,20 +313,6 @@ export abstract class JsRenderer extends BaseRenderer {
     return (owner && this.synthBinding(typeName, owner)?.alias) ?? typeName
   }
 
-  // Memoize `getDeclarationOwnerNode` (each reference to a declaration resolves its owner).
-  protected resolveOwner(
-    fromDoc: AtscriptDoc,
-    refId: string
-  ): ReturnType<AtscriptDoc['getDeclarationOwnerNode']> {
-    const key = `${fromDoc.id}::${refId}`
-    let v = this._ownerCache.get(key)
-    if (v === undefined && !this._ownerCache.has(key)) {
-      v = fromDoc.getDeclarationOwnerNode(refId)
-      this._ownerCache.set(key, v)
-    }
-    return v
-  }
-
   private allocateSynthInfo(
     refId: string,
     synthPath: string,
@@ -363,16 +343,6 @@ export abstract class JsRenderer extends BaseRenderer {
     const alias = uniqueName(name, n => taken.has(n), '_')
     taken.add(alias)
     return alias
-  }
-
-  private computeSynthPath(ownerDoc: AtscriptDoc): string | undefined {
-    if (isBareId(ownerDoc.id)) {
-      return ownerDoc.id.slice('bare:'.length, -'.as'.length)
-    }
-    if (!ownerDoc.id.startsWith('file://')) {
-      return undefined
-    }
-    return getRelPath(this.doc.id, ownerDoc.id)
   }
 
   protected override importKept(node: SemanticImportNode, names: string[], line: string) {

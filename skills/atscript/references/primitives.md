@@ -6,7 +6,7 @@
 | ----------- | ----------- | --------------------------------------------------------------------------------- |
 | `string`    | `string`    |                                                                                   |
 | `number`    | `number`    | JS float. Use `number.int` for integers.                                          |
-| `decimal`   | `string`    | Arbitrary-precision. For money/financial. Maps to SQL `DECIMAL`.                  |
+| `decimal`   | `string`    | Arbitrary-precision. For money/financial. Maps to SQL `DECIMAL`. TS: see below.   |
 | `boolean`   | `boolean`   |                                                                                   |
 | `null`      | `null`      |                                                                                   |
 | `undefined` | `void`      |                                                                                   |
@@ -66,6 +66,8 @@ Chained via dots. Each narrows the parent with annotation-based constraints; TS 
 | `boolean.required` | `meta.required` — validator requires `true`.                                        |
 | `boolean.true`     | Documentation marker for a `true` value (no constraints attached).                  |
 | `boolean.false`    | Documentation marker for a `false` value (no constraints attached).                 |
+
+`decimal` in TS (since 0.2.30): a global `type decimal = string` declared by `@atscript/typescript/utils` (every generated `.d.ts` imports it). Write decimal values and DB filter operands as strings (`{ price: { $gt: '10' } }`; a number fails to compile). Hovers show `string`. Never declare your own global `decimal` — delete an old workaround (redundant; `Duplicate identifier 'decimal'`: in a `.d.ts` like `env.d.ts` under `skipLibCheck: false`, in a `.ts` module's `declare global` even under `skipLibCheck: true`). Two `@atscript/typescript` versions in one program each declare it (`Duplicate identifier` under `skipLibCheck: false`): keep one version. Before 0.2.30: undeclared → `any`.
 
 `phantom` exists at runtime for type-system purposes only; not serialized/validated. For branded types or metadata-only properties.
 

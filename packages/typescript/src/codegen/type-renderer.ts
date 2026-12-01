@@ -70,6 +70,7 @@ export class TypeRenderer extends BaseRenderer {
 
   renderTypeDefString(def?: SemanticNode) {
     const newThis = new TypeRenderer(this.doc, this.opts)
+    newThis._unused = this.unused
     newThis.renderTypeDef(def)
     return newThis.toString()
   }
@@ -120,7 +121,7 @@ export class TypeRenderer extends BaseRenderer {
         return
       }
       // (a type path's step: the field of each object branch that has it, see `TAtscriptField`)
-      let name = node.id!
+      let name = this.refName(node)
       for (const c of node.chain) {
         name = `TAtscriptField<${name}, "${escapeQuotes(c.text)}">`
       }
@@ -145,6 +146,29 @@ export class TypeRenderer extends BaseRenderer {
         renderPrimitiveTypeDef((def as unknown as SemanticPrimitiveNode).config.type)
       )
     }
+  }
+
+  /**
+   * How this module names the declaration `ref` names (resolved where it is written, see
+   * {@link declName}).
+   */
+  private refName(ref: SemanticRefNode): string {
+    return this.declName(ref.id!, this.doc.resolveRefOwner(ref))
+  }
+
+  /**
+   * How this module names declaration `owner`, named `name` where it is written: by that name
+   * when bound to it here (see {@link boundHere}), else — a name written in another document, or
+   * one whose import is not written — as `import("./x.as").<Name>` (`import("pkg/x.as")` for a
+   * package's `.as`, see {@link docImportPath}).
+   */
+  private declName(
+    name: string,
+    owner: ReturnType<AtscriptDoc['getDeclarationOwnerNode']>
+  ): string {
+    const from =
+      owner?.node && !this.boundHere(name, owner.node) ? this.docImportPath(owner.doc) : undefined
+    return from ? `import("${this.transformFromPath(from)}").${name}` : name
   }
 
   /** The kind of the type a reference to a primitive renders (`string | number`: `union`). */
@@ -229,13 +253,13 @@ export class TypeRenderer extends BaseRenderer {
       )
     }
     this.writeln('static toExampleData?: () => any')
-    // Only DB entities get the `__flat`, `__pk`, `__ownProps` and `__navProps` statics —
-    // they exist solely to type filters, `$select`/`$sort` and `$with` in the DB layer.
+    // Only DB entities get the DB statics: they exist solely to type the DB layer.
     if (interfaceNode && isDbEntityNode(interfaceNode)) {
       this.renderFlatMaps(interfaceNode)
       this.renderNavProps(interfaceNode)
       this.renderPk(interfaceNode)
       this.renderDimMeasure(interfaceNode)
+      this.renderWrite(interfaceNode)
     }
   }
 
@@ -514,11 +538,12 @@ export class TypeRenderer extends BaseRenderer {
   }
 
   /**
-   * Renders the `static __navProps` property — a map of navigation property names
-   * to their declared TypeScript types.
+   * Renders the `static __navProps` property — a map of navigation property names to their
+   * target classes (`typeof Author`, `(typeof Comment)[]`, see {@link navTargetType}).
    *
-   * This enables type-safe `$with` in queries: `name` is constrained to known
-   * navigation property keys, and nested filter/controls are typed to the target entity.
+   * This enables type-safe `$with` in queries and relation filters: `name` is constrained to
+   * known navigation property keys, and nested filter/controls are typed by the target's own
+   * statics (`__ownProps`, `__navProps`).
    */
   private renderNavProps(node: SemanticInterfaceNode) {
     let struct: SemanticNode | undefined
@@ -556,16 +581,23 @@ export class TypeRenderer extends BaseRenderer {
       if (prop.token('optional')) {
         this.write('?')
       }
-      this.write(': ')
-      const propDef = prop.getDefinition()
-      if (propDef) {
-        const renderedDef = this.renderTypeDefString(propDef)
-        renderedDef.split('\n').forEach(l => this.writeln(l))
-      } else {
-        this.writeln('unknown')
-      }
+      this.writeln(': ', this.navTargetType(prop.getDefinition()))
     }
     this.popln()
+  }
+
+  /**
+   * The `__navProps` type of a nav prop typed `def` — a table, or an array of one: the table's
+   * class (`typeof Author`, `(typeof Comment)[]`, see {@link refName}), its statics included.
+   * Anything else (not a nav prop the DB layer accepts) renders as written.
+   */
+  private navTargetType(def?: SemanticNode): string {
+    const of = isArray(def) ? def.getDefinition() : def
+    if (!isRef(of) || of.hasChain) {
+      return def ? this.renderTypeDefString(def).trim() : 'unknown'
+    }
+    const target = `typeof ${this.refName(of)}`
+    return of === def ? target : `(${target})[]`
   }
 
   private renderPk(node: SemanticInterfaceNode) {
@@ -719,6 +751,29 @@ export class TypeRenderer extends BaseRenderer {
     if (measures.length > 0) {
       this.writeln(`static __measure: ${measures.map(m => `"${escapeQuotes(m)}"`).join(' | ')}`)
     }
+  }
+
+  /**
+   * Renders the type-only `static __write` of a `@db.view.writable` view: its `@db.view.for`
+   * table, the one a write through the view goes to (the DB client types writes by it). The
+   * annotation is the view's own (interface annotations are not inherited), so its argument is a
+   * name written in this file, named like any reference (see {@link declName}): its import may not
+   * be written (a name only an annotation uses is an unused import without the DB plugin).
+   */
+  private renderWrite(node: SemanticInterfaceNode) {
+    if (!node.annotations?.some(a => a.name === 'db.view.writable')) {
+      return
+    }
+    const entry = node.annotations.find(a => a.name === 'db.view.for')?.args[0]?.text
+    if (!entry) {
+      return
+    }
+    this.writeln()
+    this.writeln(
+      '/** Type-only: the table a write through this `@db.view.writable` view goes to. */'
+    )
+    const table = this.declName(entry, this.resolveOwner(this.doc, entry))
+    this.writeln(`static __write: typeof ${table}`)
   }
 
   private phantomPropType(def?: SemanticNode): string | undefined {

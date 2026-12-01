@@ -6,7 +6,7 @@ import { build } from '@atscript/core'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { tsPlugin } from '../plugin'
-import { flatBlock } from './dts-flat'
+import { block } from './dts-flat'
 
 /*
  * The `.d.ts` `static __flat` / `__ownProps` of DB entities: the paths of the runtime flatten (of
@@ -33,23 +33,6 @@ async function dts(source: string): Promise<string> {
   })
   const [out] = await repo.generate({ format: 'dts' })
   return out.content
-}
-
-/** The `__flat` (or `__ownProps`, `__navProps`) block of class `name` in `.d.ts` `text`, as `"path"?: type`. */
-function block(
-  text: string,
-  name: string,
-  which: '__flat' | '__ownProps' | '__navProps' = '__flat'
-) {
-  const start = text.indexOf(`declare class ${name} `)
-  const end = text.indexOf('\n}', start)
-  const map = flatBlock(text.slice(start, end), which)
-  return (
-    map &&
-    [...map].map(
-      ([p, { optional, type }]) => `${p}${optional ? '?' : ''}: ${type.replaceAll('\n', ' ')}`
-    )
-  )
 }
 
 describe('.d.ts __flat / __ownProps', () => {
@@ -285,7 +268,10 @@ describe('.d.ts __flat / __ownProps', () => {
     `)
     expect(block(text, 'Post')).toEqual(['id: string', 'author?: never', 'reviewers: never'])
     expect(block(text, 'Post', '__ownProps')).toEqual(['id: string'])
-    expect(block(text, 'Post', '__navProps')).toEqual(['author?: Author', 'reviewers: Author[]'])
+    expect(block(text, 'Post', '__navProps')).toEqual([
+      'author?: typeof Author',
+      'reviewers: (typeof Author)[]',
+    ])
   })
 
   it('a recursion is cut where the runtime flatten cuts it (intermediate)', async () => {
