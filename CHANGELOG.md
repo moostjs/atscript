@@ -1,3 +1,9 @@
+## [0.2.30](https://github.com/moostjs/atscript/compare/v0.2.29...v0.2.30) (2026-12-01)
+
+
+### Features
+
+* **typescript:** decimal is string, __navProps hold typeof targets, __write on writable views ([1be4132](https://github.com/moostjs/atscript/commit/1be413244ab8de98b060a0d6d3c5fc36ab0a4635))
 ## [0.2.29](https://github.com/moostjs/atscript/compare/v0.2.28...v0.2.29) (2026-11-30)
 
 
