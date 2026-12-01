@@ -156,11 +156,11 @@ importers:
         version: 0.7.13
     devDependencies:
       '@atscript/db':
-        specifier: ^0.1.204
-        version: 0.1.204(@atscript/core@packages+core)(@atscript/typescript@0.2.28)(@uniqu/core@0.2.2)
+        specifier: ^0.1.206
+        version: 0.1.206(@atscript/core@packages+core)(@atscript/typescript@0.2.29)(@uniqu/core@0.2.3)
       '@uniqu/core':
-        specifier: ^0.2.2
-        version: 0.2.2
+        specifier: ^0.2.3
+        version: 0.2.3
       ajv:
         specifier: 8.20.0
         version: 8.20.0
@@ -217,18 +217,18 @@ importers:
 
 packages:
 
-  '@atscript/db@0.1.204':
-    resolution: {integrity: sha512-nYIRRdbMMPC67TaBJJG6Pf+94NNTM4RbbeUTXwHQ6sWWskFzh2WwNsD4Ouby5VNnQfS1248C3Y+Vos1bnh3l2A==}
+  '@atscript/db@0.1.206':
+    resolution: {integrity: sha512-LVfdQi+x2zcck/JeLny6+0WgC5wbGvxTnGevv8BPO/rmCiIe5eJdEd0JMYiiFDJg3gOx2kFIEc+1AlDK9D5ODQ==}
     peerDependencies:
-      '@atscript/core': ^0.2.28
-      '@atscript/typescript': ^0.2.28
+      '@atscript/core': ^0.2.29
+      '@atscript/typescript': ^0.2.29
       '@uniqu/core': ^0.2.2
 
-  '@atscript/typescript@0.2.28':
-    resolution: {integrity: sha512-sKDrnMKpgVSl+t/oy7fbM17onuImLkTqwG63uJhupBaku2zgPnqvuW7LS1uIUgib3h/5z9f5VQ0o/TwIDKRsow==}
+  '@atscript/typescript@0.2.29':
+    resolution: {integrity: sha512-bZcTS0QtkBpmuH3+1vRSQTLVQcB5dIR0yX1eYJFyeSAvih5ClJ2Bo5KhSz0DrWEXdv36En5H8TkXToyUIAIrOg==}
     hasBin: true
     peerDependencies:
-      '@atscript/core': ^0.2.28
+      '@atscript/core': ^0.2.29
       '@atscript/db': ^0.1.159
     peerDependenciesMeta:
       '@atscript/db':
@@ -1854,8 +1854,8 @@ packages:
   '@ungap/structured-clone@1.3.3':
     resolution: {integrity: sha512-60YRaenCQcVjYEKOcG824+DRGGIQ3VKErcBoAEDJZz5bKIs2ZG+X/H9Nk+Q6EVkwJk5QNApxbrc5QtBSwtrXAg==}
 
-  '@uniqu/core@0.2.2':
-    resolution: {integrity: sha512-8/PDXA43r3ll+v/ExNg4BA+5cELGtaX3wfM9F2rkekr15ZfJI/3wIvohPdPTTQZoMoI5uraSwCQJTzqmsu4urA==}
+  '@uniqu/core@0.2.3':
+    resolution: {integrity: sha512-GQXldbAACfVN+YxkSWgeN5E9SrpYa1CcHDHBSshcNiYI7wua33Od3dK8jJrt2tsckF2WyKM1kZL/nedCujBolQ==}
 
   '@vitejs/plugin-vue@6.0.8':
     resolution: {integrity: sha512-0ZjgOg7oO6farnNGup7yvoM/YXZV84OZxHAwtflItNa/6zzQyVb5LNxyea3FEKEX2XlagIKzrlH7wwxkKgtiew==}
@@ -3587,19 +3587,19 @@ packages:
 
 snapshots:
 
-  '@atscript/db@0.1.204(@atscript/core@packages+core)(@atscript/typescript@0.2.28)(@uniqu/core@0.2.2)':
+  '@atscript/db@0.1.206(@atscript/core@packages+core)(@atscript/typescript@0.2.29)(@uniqu/core@0.2.3)':
     dependencies:
       '@atscript/core': link:packages/core
-      '@atscript/typescript': 0.2.28(@atscript/core@packages+core)(@atscript/db@0.1.204)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.8)(wooks@0.8.8)
-      '@uniqu/core': 0.2.2
+      '@atscript/typescript': 0.2.29(@atscript/core@packages+core)(@atscript/db@0.1.206)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.8)(wooks@0.8.8)
+      '@uniqu/core': 0.2.3
 
-  '@atscript/typescript@0.2.28(@atscript/core@packages+core)(@atscript/db@0.1.204)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.8)(wooks@0.8.8)':
+  '@atscript/typescript@0.2.29(@atscript/core@packages+core)(@atscript/db@0.1.206)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.8)(wooks@0.8.8)':
     dependencies:
       '@atscript/core': link:packages/core
       '@moostjs/event-cli': 0.7.13(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.8)(moost@0.7.13)(wooks@0.8.8)
       moost: 0.7.13
     optionalDependencies:
-      '@atscript/db': 0.1.204(@atscript/core@packages+core)(@atscript/typescript@0.2.28)(@uniqu/core@0.2.2)
+      '@atscript/db': 0.1.206(@atscript/core@packages+core)(@atscript/typescript@0.2.29)(@uniqu/core@0.2.3)
     transitivePeerDependencies:
       - '@prostojs/logger'
       - '@prostojs/router'
@@ -4817,7 +4817,7 @@ snapshots:
 
   '@ungap/structured-clone@1.3.3': {}
 
-  '@uniqu/core@0.2.2': {}
+  '@uniqu/core@0.2.3': {}
 
   '@vitejs/plugin-vue@6.0.8(vite@7.3.7(@types/node@22.20.1)(jiti@2.6.1)(lightningcss@1.33.0)(tsx@4.21.0)(yaml@2.8.2))(vue@3.5.44(typescript@5.9.3))':
     dependencies:
