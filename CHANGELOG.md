@@ -1,3 +1,9 @@
+## [0.2.31](https://github.com/moostjs/atscript/compare/v0.2.30...v0.2.31) (2026-12-01)
+
+
+### Features
+
+* long primitive (int64 as exact text); exact-kind value literals are right or a compile error ([f20127c](https://github.com/moostjs/atscript/commit/f20127c5f01a8d01db6b0bc4ccf7d681de7f4b7e))
 ## [0.2.30](https://github.com/moostjs/atscript/compare/v0.2.29...v0.2.30) (2026-12-01)
 
 
