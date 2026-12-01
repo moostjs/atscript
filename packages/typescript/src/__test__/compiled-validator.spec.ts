@@ -143,6 +143,11 @@ function gen(def: TAtscriptAnnotatedType, r: () => number, depth = 0): unknown {
         case 'decimal': {
           return '2.50'
         }
+        case 'long': {
+          return ['9223372036854775807', '-9223372036854775808', '0', '-0', '007', 5][
+            Math.floor(r() * 6)
+          ]
+        }
         case 'null': {
           return null
         }
@@ -321,6 +326,7 @@ describe('compiled validator checks — generated modules', { timeout: 30_000 },
         tree: { label: 'a', children: [{ label: 'b' }] },
         json: [1, 'a', [true]],
         price: '2.50',
+        seq: '9223372036854775807',
         flags: { active: true, accepted: true },
         kind: 1,
         owner: { name: 'o', orders: [validOrder()] },

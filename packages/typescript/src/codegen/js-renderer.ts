@@ -33,6 +33,7 @@ import {
   isPrimitive,
   isQueryLogical,
   isStructure,
+  numberLiteralIsText,
   resolveAtscriptFromPath,
   withoutAsExtension,
 } from '@atscript/core'
@@ -857,19 +858,20 @@ export abstract class JsRenderer extends BaseRenderer {
       return `[${items.join(', ')}]`
     }
     // (a `value` argument keeps the literal's kind: a string quoted, a number / boolean as is —
-    // a number on a `decimal` field is its string, the field's runtime type)
+    // a number on a `decimal` or `long` field is its string, the field's runtime type, written
+    // with the literal's own digits: `12.50` stays `"12.50"`)
     const quoted =
       aSpec.type === 'string' ||
       (aSpec.type === 'value' &&
         (argToken.type === 'text' ||
-          (argToken.type === 'number' && this.decimalField(mainToken, origin))))
+          (argToken.type === 'number' && this.exactField(mainToken, origin))))
     return quoted ? `"${escapeQuotes(argToken.text)}"` : argToken.text
   }
 
-  /** Whether annotation `mainToken` is written on a `decimal` field (not one that holds numbers). */
-  private decimalField(mainToken: Token, origin: AtscriptDoc | undefined): boolean {
+  /** Whether a number literal of annotation `mainToken` is written as its text (see core). */
+  private exactField(mainToken: Token, origin: AtscriptDoc | undefined): boolean {
     const kinds = annotatedValueKinds(mainToken, origin ?? this.doc)
-    return !!kinds?.has('decimal') && !kinds.has('number') && !kinds.has('unknown')
+    return !!kinds && numberLiteralIsText(kinds)
   }
 
   private emitExprNode(node: SemanticExprItemNode, origin: AtscriptDoc | undefined): string {

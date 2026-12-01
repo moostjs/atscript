@@ -1,4 +1,4 @@
-// The `utils` entry's exports, without the global `decimal` type it declares (see `utils.ts`).
+// The `utils` entry's exports, without the global types it declares (see `utils.ts`).
 import type { TAtscriptAnnotatedType, TAtscriptDataType } from './runtime/annotated-type'
 
 export {
@@ -100,6 +100,8 @@ export {
   VALIDATOR_MESSAGES,
 } from './runtime/validator-messages'
 export type { TError, TValidatorErrorCode, TValidatorTranslate } from './runtime/validator-messages'
+
+export { isLongText } from './runtime/validator-keys'
 
 export { coerceForType, coerceScalar } from './runtime/coerce'
 export { normalizeForType, typeHasNormalizers } from './runtime/normalize'

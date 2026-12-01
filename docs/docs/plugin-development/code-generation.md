@@ -117,7 +117,7 @@ if (isRef(def)) {
   if (resolved?.def) {
     if (isPrimitive(resolved.def)) {
       // Terminal: it's a primitive like string, number, string.email, etc.
-      resolved.def.type   // underlying scalar: 'string', 'number', 'boolean', 'decimal', etc.
+      resolved.def.type   // underlying scalar: 'string', 'number', 'boolean', 'decimal', 'long', etc.
       resolved.def.config // full TPrimitiveConfig (type, tags, documentation, annotations, …)
     } else {
       // It references another interface/type — use the resolved name
@@ -149,7 +149,7 @@ function resolveType(def: SemanticNode | undefined, doc: AtscriptDoc): string {
 
   if (isPrimitive(def)) {
     // A scalar primitive — map def.type to your target language
-    // def.type is 'string' | 'number' | 'boolean' | 'decimal' | 'void' | 'null' | 'phantom'
+    // def.type is 'string' | 'number' | 'boolean' | 'decimal' | 'long' | 'void' | 'null' | 'phantom'
     // def.config.tags provides semantic tags for finer discrimination
     return mapToTargetLanguage(def.type)
   }

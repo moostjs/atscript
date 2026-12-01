@@ -451,7 +451,8 @@ function takes(def: TAtscriptAnnotatedType, value: unknown): boolean {
             (final.value === undefined || value === final.value)
           )
         }
-        case 'decimal': {
+        case 'decimal':
+        case 'long': {
           return typeof value === 'string'
         }
         case 'object': {

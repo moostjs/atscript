@@ -84,6 +84,8 @@ export interface Order {
 
   price?: decimal
 
+  seq?: long
+
   meta?: {
     [*]: string
   }

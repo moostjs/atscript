@@ -47,7 +47,7 @@ Key points:
 - The static members provide access to type metadata, validation, JSON Schema, and example data at runtime
 - `toExampleData` is always optional — when `exampleData: true` is set in plugin options, it's rendered without deprecation; otherwise it's marked `@deprecated`
 - `Product.DataType` is a type alias for the data shape — useful for generic utilities
-- A `decimal` field is written `decimal`, a global alias of `string` that `@atscript/typescript/utils` declares (see [`decimal` in TypeScript](/packages/typescript/primitives#decimal-in-typescript))
+- A `decimal` field is written `decimal` and a `long` field `long`: global aliases of `string` that `@atscript/typescript/utils` declares (see [`decimal` and `long` in TypeScript](/packages/typescript/primitives#decimal-and-long-in-typescript))
 
 ### DB entity statics
 

@@ -23,7 +23,7 @@ import {
   stripAgain,
   stripsSince,
 } from './validator-fast-check'
-import { arrayKeyProps, boundOf } from './validator-keys'
+import { arrayKeyProps, boundOf, isLongText } from './validator-keys'
 import {
   formatCodeOf,
   formatValidatorMessage,
@@ -1185,6 +1185,16 @@ export class Validator<
         }
         if (!DECIMAL_RE.test(value as string)) {
           return this.mismatch(def, 'DECIMAL_FORMAT', { value: clip(value as string) })
+        }
+        return true
+      }
+      case 'long': {
+        // (a JS number is refused: one above 2^53 is already rounded)
+        if (typeOfValue !== 'string') {
+          return this.mismatch(def, 'TYPE_LONG', { actual: typeOfValue })
+        }
+        if (!isLongText(value as string)) {
+          return this.mismatch(def, 'LONG_FORMAT', { value: clip(value as string) })
         }
         return true
       }

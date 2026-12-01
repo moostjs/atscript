@@ -44,7 +44,8 @@ import { acceptsNull } from './validator-fast-check'
  *   `@Query()` DTOs where every field arrives as a string), whatever their
  *   literal props hold unless tried as a union branch.
  * - Arrays and tuples coerce items; intersections apply each member in order.
- * - `string` / `decimal` targets never change string input.
+ * - `string` / `decimal` / `long` targets never change string input (a number is not turned
+ *   into a `decimal` or `long`: the validator refuses it).
  *
  * @example
  * ```ts
@@ -133,7 +134,8 @@ function coerce(def: TAtscriptAnnotatedType, value: unknown): unknown {
 function scalar(designType: TAtscriptTypeFinal['designType'], value: unknown): unknown {
   switch (designType) {
     case 'string':
-    case 'decimal': {
+    case 'decimal':
+    case 'long': {
       return typeof value === 'string' ? value : NO_MATCH
     }
     case 'number': {

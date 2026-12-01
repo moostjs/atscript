@@ -4,8 +4,32 @@
  */
 import type { TAtscriptAnnotatedType, TAtscriptTypeObject } from './annotated-type'
 
-/** The format of a `decimal` value (a string). */
+/** The format of a `decimal` value (a string). `@atscript/core` has a copy: keep them in step. */
 export const DECIMAL_RE = /^[+-]?\d+(\.\d+)?$/
+
+/**
+ * The format of a `long` value (a string): `0`, or an integer with no `+` and no leading zeros,
+ * of at most 19 digits. The int64 range is checked by {@link isLongText}.
+ */
+export const LONG_RE = /^(?:0|-?[1-9]\d{0,18})$/
+
+/**
+ * Whether `text` is a `long` value: the canonical text of a signed 64-bit integer (`0` or
+ * `-?[1-9]\d*`, from -9223372036854775808 to 9223372036854775807; no `+`, no leading zeros,
+ * no `-0`). `@atscript/core` checks `value` annotation arguments with a copy (and a copy of the
+ * `LONG_FORMAT` message's rule): keep them in step.
+ */
+export function isLongText(text: string): boolean {
+  if (!LONG_RE.test(text)) {
+    return false
+  }
+  const negative = text[0] === '-'
+  if (text.length < (negative ? 20 : 19)) {
+    return true
+  }
+  // (19 digits: compared as text — texts of the same length order as their values)
+  return negative ? text <= '-9223372036854775808' : text <= '9223372036854775807'
+}
 
 /** Annotations of a string node, in check order. */
 export const STRING_KEYS = [

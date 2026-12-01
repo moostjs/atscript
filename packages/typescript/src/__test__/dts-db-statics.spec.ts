@@ -156,6 +156,59 @@ export interface Coffee {
   })
 })
 
+describe('.d.ts: long', () => {
+  // WHY: a long is its text in TS too — the global alias must ship and type fields and filters.
+  it('is `string`, from the global type of @atscript/typescript/utils', async () => {
+    const { dir, text } = await dts({
+      'a.as': `
+export interface Counter {
+  value: long
+  peak?: long
+  history: long[]
+}
+@db.table 'events'
+export interface Event {
+  @meta.id
+  id: long
+  seq: long
+}
+`,
+    })
+    // (the d.ts writes `long` as is)
+    expect(text['a.as']).toContain('  value: long\n')
+    expect(text['a.as']).toContain('    "seq": long\n')
+    expect(
+      check(dir, [
+        "import type { Counter, Event } from './a.as'",
+        "import type { FlatOf, OwnPropsOf, PrimaryKeyOf } from '@atscript/typescript/utils'",
+        "import type { FilterExpr } from '@uniqu/core'",
+        EQ,
+        "export const a: Eq<Counter['value'], string> = true",
+        "export const b: Eq<Counter['peak'], string | undefined> = true",
+        "export const c: Eq<Counter['history'], string[]> = true",
+        "export const d: Eq<FlatOf<typeof Event>['seq'], string> = true",
+        'export const e: Eq<PrimaryKeyOf<typeof Event>, string> = true',
+        "export const ok: Counter = { value: '9223372036854775807', history: [] }",
+        '// @ts-expect-error a long is its text',
+        'export const num: Counter = { value: 1, history: [] }',
+        "export const fOk: FilterExpr<OwnPropsOf<typeof Event>> = { seq: { $gt: '10' } }",
+        '// @ts-expect-error a long compares to text',
+        'export const f: FilterExpr<OwnPropsOf<typeof Event>> = { seq: { $gt: 10 } }',
+      ])
+    ).toEqual([])
+  }, 60_000)
+
+  it('is declared once in the built package, by utils.d.ts', () => {
+    // (a second declaration — another entry's `.d.ts` inlining it — is a `Duplicate identifier`
+    // error in a program loading both)
+    const dist = path.resolve(__dirname, '../../dist')
+    const declaring = readdirSync(dist).filter(
+      f => f.endsWith('.d.ts') && readFileSync(path.join(dist, f), 'utf8').includes('type long =')
+    )
+    expect(declaring).toEqual(['utils.d.ts'])
+  })
+})
+
 const tables = `
 @db.table 'customers'
 export interface Customer {

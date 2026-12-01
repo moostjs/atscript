@@ -81,6 +81,7 @@ const HELPERS: Array<[name: string, use: RegExp]> = [
   ['pk', /\bpk\./],
   ['ho', /\bho\.call\(/],
   ['dec', /\bdec\.test\(/],
+  ['lng', /\blng\(/],
   ['rn', /\brn\(/],
 ]
 
@@ -673,6 +674,9 @@ class CheckEmitter {
       }
       case 'decimal': {
         return [`if (typeof ${x} !== "string" || !dec.test(${x})) ${fail}`]
+      }
+      case 'long': {
+        return [`if (typeof ${x} !== "string" || !lng(${x})) ${fail}`]
       }
       default: {
         // Unknown design type (incl. 'object'): the walk throws.

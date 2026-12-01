@@ -66,6 +66,8 @@ export interface TCompiledHelpers {
   ho: (this: object, key: PropertyKey) => boolean
   /** Decimal-string regex. */
   dec: RegExp
+  /** Long-string check (`isLongText`). */
+  lng: (text: string) => boolean
   /** `rejectsNullAsRequired` (read live: it depends on the node's whole subtree). */
   rn: (def: TAtscriptAnnotatedType) => boolean
   /**

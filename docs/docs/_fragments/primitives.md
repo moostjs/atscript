@@ -5,8 +5,9 @@ Primitives are the building blocks of every `.as` model. In day-to-day app code,
 Atscript supports the following primitive types:
 
 - **`string`** - Text values
-- **`number`** - Numeric values
+- **`number`** - Numeric values (a JS number)
 - **`decimal`** - Decimal number stored as string to preserve precision
+- **`long`** - Signed 64-bit integer stored as string to preserve precision
 - **`boolean`** - True/false values
 - **`null`** - Null value
 - **`undefined`** - Undefined value
@@ -18,6 +19,7 @@ export interface BasicTypes {
     text: string
     count: number
     price: decimal
+    views: long
     isEnabled: boolean
     empty: null
     nothing: void
@@ -98,6 +100,8 @@ export interface SensorData {
 
 Signed: `int8`, `int16`, `int32`, `int64`. Unsigned: `uint8`, `uint16`, `uint32`, `uint64`. Aliases: `uint8.byte` (byte value), `uint16.port` (network port).
 
+`int64` and `uint64` are JS numbers, so they are limited to the range a JS number holds exactly (±2^53, `Number.MAX_SAFE_INTEGER`). For the full 64-bit range use [`long`](#long-type).
+
 ### Boolean Extensions
 
 Boolean extensions are mostly useful for required checkboxes and flags:
@@ -142,6 +146,46 @@ export interface Product {
 At runtime, `decimal` values are strings (e.g., `"19.99"`). This preserves precision and survives JSON transport without any loss — unlike floating-point `number`, which can introduce rounding errors for decimal fractions.
 
 In SQL databases, `decimal` maps to the native `DECIMAL` type (with precision/scale from `@db.column.precision`). Use `number` for general-purpose numerics and `decimal` when exact decimal representation matters.
+
+A `decimal` value is checked against `^[+-]?\d+(\.\d+)?$`: a JS number is refused, write `"19.99"`. `@expect.min` / `@expect.max` do not apply to `decimal` (a compile error).
+
+### Long Type
+
+Use `long` for 64-bit integers that must stay exact beyond 2^53: ids and counters shared with systems that use a 64-bit integer type (a Java `long`, a SQL `BIGINT`), sequence numbers, snowflake ids.
+
+```atscript
+export interface Event {
+    @meta.id
+    id: long
+    sequence: long
+}
+```
+
+At runtime, `long` values are strings holding the integer's digits (`"9223372036854775807"`), the same way `decimal` keeps its text. The validator accepts only the canonical text of a signed 64-bit integer:
+
+- `0`, or digits without leading zeros, optionally after `-` (`"42"`, `"-7"`);
+- from `-9223372036854775808` to `9223372036854775807`;
+- no `+`, no leading zeros (`"007"`), no `"-0"`, no fraction or exponent;
+- a JS number is refused, even a small one (`42`): write `"42"`. A JSON number above 2^53 is already rounded when it is parsed, so it can never be trusted.
+
+`@expect.min` / `@expect.max` do not apply to `long` (a compile error), as for `decimal`.
+
+On a `decimal` or `long` field, a value argument such as `@db.default` is written as the field's text, digit for digit (`@db.default 0` gives `"0"`), so it must already be valid text or it is a compile error: `0.5`, not `.5` or `1e3`, on a `decimal`; an integer within ±2^53 (`Number.MAX_SAFE_INTEGER`) on a `long`, with a larger long written as a string literal (`@db.default '9223372036854775807'`) and `'01'` or `'-0'` refused. `@meta.default` / `@meta.example` take plain strings that are not checked at compile time: an invalid one gives no default at runtime.
+
+`long` is a reserved name like every primitive: `type long = …` or `interface long` is a compile error (`Reserved keyword "long"`). A property named `long` (a longitude, `long: number`) is not affected.
+
+### Numbers in JS: which type to use
+
+| Type               | JS value                         | Exact for                                                              | Use for                             |
+| ------------------ | -------------------------------- | ---------------------------------------------------------------------- | ----------------------------------- |
+| `number`           | number                           | integers up to 2^53; fractions are binary, so `0.1 + 0.2` is not `0.3` | measurements, scores, general math  |
+| `number.int.int64` | number                           | integers within ±2^53 (clamped to `Number.MAX_SAFE_INTEGER`)           | ids and counters a JS number holds  |
+| `decimal`          | string (`"19.99"`)               | any base-10 value                                                      | money, rates, financial data        |
+| `long`             | string (`"9223372036854775807"`) | every signed 64-bit integer                                            | 64-bit ids and counters beyond 2^53 |
+
+`decimal` and `long` values are text in JS, so do not do arithmetic on them with `+` / `*`: parse them with a decimal library or `BigInt` when you need to compute.
+
+In a union with `number`, declare `long` / `decimal` first (`long | number`). Coercion of text input (`@Query` values, `coerceForType`) takes the first member that takes the value, so `number | long` turns `"9007199254740993"` into a rounded number. With `long | number`, text stays text, and the `number` member takes only real numbers (a JSON body).
 
 ## Advanced Primitives
 
@@ -188,7 +232,8 @@ It is useful for advanced UI tooling and type traversal, but most application co
 2. Let built-in semantic types carry validation instead of duplicating the same rule by hand.
 3. Reach for `string.required`, `string.email`, and `number.int` early — they cover many common cases.
 4. Use `decimal` instead of `number` when exact decimal precision matters (prices, financial data).
-5. Save advanced primitives like `phantom` and timestamp variants for pages or features that really need them.
+5. Use `long` instead of `number.int.int64` when a 64-bit integer can exceed 2^53.
+6. Save advanced primitives like `phantom` and timestamp variants for pages or features that really need them.
 
 ::: tip Combining Extensions
 

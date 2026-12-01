@@ -74,6 +74,7 @@ export class SemanticPrimitiveNode extends SemanticNode {
     | 'null'
     | 'phantom'
     | 'decimal'
+    | 'long'
     | 'any'
 
   get key() {

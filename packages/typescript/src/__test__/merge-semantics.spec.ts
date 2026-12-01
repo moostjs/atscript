@@ -202,8 +202,8 @@ describe('merged intersections', () => {
 
 // Every pair of scalar operands, in both orders, merged at build time (as a prop and as a type)
 // validates like the runtime intersection of the same operands: a merge never drops a constraint
-// — of an annotated alias, a prop reached by a chain reference, an extension, `decimal`'s format
-// — and does not depend on the operand order.
+// — of an annotated alias, a prop reached by a chain reference, an extension, `decimal`'s or
+// `long`'s format — and does not depend on the operand order.
 describe('merged scalars validate like their runtime intersection', () => {
   const OPERANDS = [
     'string',
@@ -219,6 +219,7 @@ describe('merged scalars validate like their runtime intersection', () => {
     'string.email',
     'string.uuid',
     'decimal',
+    'long',
     'number',
     'N5',
     'number.int',
@@ -258,6 +259,9 @@ describe('merged scalars validate like their runtime intersection', () => {
     'ab@cd.efgh',
     '1.5',
     '123e4567-e89b-12d3-a456-426614174000',
+    '1234',
+    '-0',
+    '9223372036854775808',
     1,
     2.5,
     5,

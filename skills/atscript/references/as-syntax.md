@@ -155,6 +155,7 @@ Any key matching the regex validates against the value type. Multiple allowed; c
 ```atscript
 userId: string.uuid           // semantic extension
 price: decimal                // string-backed exact decimal
+views: long                   // string-backed exact int64 (`long` is a reserved type name)
 count: number.int.positive    // int ≥ 1
 ```
 

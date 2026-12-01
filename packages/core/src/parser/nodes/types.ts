@@ -92,6 +92,7 @@ export type TPrimitiveTypeFinal =
   | 'null'
   | 'phantom'
   | 'decimal'
+  | 'long'
   | 'any'
 export interface TPrimitiveTypeFinalOptional {
   kind: 'final'

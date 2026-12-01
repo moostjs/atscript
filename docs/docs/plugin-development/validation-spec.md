@@ -91,6 +91,7 @@ Check that the runtime type of the value matches the declared primitive type:
 | `number`      | `typeof value === 'number' && Number.isFinite(value)` (since 0.1.100) |
 | `boolean`     | `typeof value === 'boolean'`                                          |
 | `decimal`     | `typeof value === 'string'` AND value matches `^[+-]?\d+(\.\d+)?$`    |
+| `long`        | `typeof value === 'string'` AND value is a canonical int64 text       |
 | `null`        | `value === null`                                                      |
 | `undefined`   | `value === undefined`                                                 |
 | `any`         | Always pass                                                           |
@@ -136,6 +137,31 @@ The format `^[+-]?\d+(\.\d+)?$` is intentionally strict:
 | `123` (num)   | Fail   |
 
 Emit `"Expected string (decimal), got <kind>"` when the runtime type is wrong, and `"Invalid decimal format: <value>"` when the type is `string` but the format check fails. The two failures are reported separately so callers can tell "wrong type" from "malformed digit string" apart.
+
+#### `long` format check
+
+`long` is a string-backed signed 64-bit integer. Its text is the value's one canonical form, so text equality is value equality in every runtime (a Java `long`, a Python `int`, a JS string):
+
+- **Format** `^(?:0|-?[1-9]\d{0,18})$`: `0`, or up to 19 digits without leading zeros after an optional `-`. No `+`, no `-0`, no fraction, exponent or whitespace.
+- **Range** -9223372036854775808 … 9223372036854775807. A 19-digit value is compared with the bound as text (same length, so text order is value order); a runtime with a 64-bit integer type may parse it instead.
+- **Strict type**: a number is rejected, even a small one. JSON numbers above 2^53 are rounded by many parsers before validation.
+
+| Sample                   | Result |
+| ------------------------ | ------ |
+| `"0"`                    | Pass   |
+| `"-1"`                   | Pass   |
+| `"9223372036854775807"`  | Pass   |
+| `"-9223372036854775808"` | Pass   |
+| `"9223372036854775808"`  | Fail   |
+| `"-9223372036854775809"` | Fail   |
+| `"+5"`                   | Fail   |
+| `"007"`                  | Fail   |
+| `"-0"`                   | Fail   |
+| `"1.5"`                  | Fail   |
+| `""`                     | Fail   |
+| `5` (num)                | Fail   |
+
+Emit `"Expected string (long), got <kind>"` (code `TYPE_LONG`) when the runtime type is wrong, and `"Invalid long: <value> …"` (code `LONG_FORMAT`) when the type is `string` but the format or range check fails. `@expect.min` / `@expect.max` / `@expect.int` never apply to `long` (the compiler rejects them).
 
 ### Literals
 
@@ -295,7 +321,7 @@ Note: for strings, the messages say "characters"; for arrays, the messages say "
 
 `@expect.array.key` is a property-level annotation placed on fields **inside** the array element type. It marks which fields form the element's identity. Constraints:
 
-- The field must be `string` or `number` type
+- The field must be `string`, `number` or `long` type (a `long` is canonical text, so text equality is value equality; `decimal` is refused)
 - The field cannot be optional (`?`)
 - Multiple `@expect.array.key` fields form a **composite key**
 - `@expect.array.key` does **not** enforce uniqueness by itself — it only declares identity fields for lookups and patch operations. Add `@expect.array.uniqueItems` on the array field to enforce uniqueness.

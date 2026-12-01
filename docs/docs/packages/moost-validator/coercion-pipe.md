@@ -52,7 +52,7 @@ Coercion converts representation only — constraints (`@expect.int`, `@expect.m
 - **unions** — one member is chosen and the value is coerced against it only. A member whose literal property (`kind: 'cat'`) holds a value that does not coerce to it is ruled out. An object or array takes the member it fits best, judged by its properties holding values of their kind (`"3"` for a `number`), then by its keys (see the [coercion rules](/packages/typescript/validation-reference#input-coercion-coercefortype))
 - **objects** — recurses into props when the input is a plain object, which covers `@Query()` DTOs where every field arrives as a string
 - **arrays** — items are coerced individually
-- **string / decimal** — never changed
+- **string / decimal / long** — never changed (a `long` query param stays its text)
 
 Unparsable input is passed through untouched, so the validator produces the proper error message instead of the pipe throwing.
 

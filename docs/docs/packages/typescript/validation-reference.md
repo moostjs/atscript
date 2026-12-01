@@ -104,6 +104,10 @@ Every rule above also applies to a **nullable** field — the target type in a u
 Values typed as `decimal` are stored as strings to preserve precision. The validator enforces the regex `/^[+-]?\d+(\.\d+)?$/` — anything else (NaN, scientific notation, leading/trailing whitespace) is rejected with `Invalid decimal format`.
 :::
 
+::: tip Long format
+Values typed as `long` are strings holding a signed 64-bit integer. The validator accepts only its canonical text: `0`, or digits without leading zeros after an optional `-`, from `-9223372036854775808` to `9223372036854775807`. A JS number (`TYPE_LONG`), `+`, leading zeros, `-0`, a fraction or an out-of-range value (`LONG_FORMAT`) are rejected. To run the same check yourself, use `isLongText(text)` from `@atscript/typescript/utils`.
+:::
+
 ::: warning Non-finite numbers are rejected (since 0.1.100)
 Every `number` (including `number.int`, `number.timestamp`, optional fields, union branches, array and tuple items) must be finite. `NaN`, `Infinity` and `-Infinity` fail with `Expected finite number, got NaN` (or `Infinity` / `-Infinity`), before `@expect.min` / `@expect.max` / `@expect.int` run. `0`, `-0` and fractions stay valid. The message is not overridable by annotation.
 
@@ -212,35 +216,37 @@ The validator is locale-agnostic: it reports codes and params, and its default m
 
 Every default message is its code's template from `VALIDATOR_MESSAGES`, with `{name}` replaced by `params.name`:
 
-| Code                                                                      | Default template                                                       | Params                                  |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
-| `REQUIRED`                                                                | `Must not be empty`                                                    |                                         |
-| `REQUIRED_CHECKED`                                                        | `Must be checked`                                                      |                                         |
-| `TYPE`                                                                    | `Expected {expected}, got {actual}`                                    | `expected`, `actual` (type names)       |
-| `TYPE_ARRAY`                                                              | `Expected array`                                                       | `actual`                                |
-| `TYPE_OBJECT`                                                             | `Expected object`                                                      | `actual`                                |
-| `TYPE_DECIMAL`                                                            | `Expected string (decimal), got {actual}`                              | `actual`                                |
-| `NOT_FINITE`                                                              | `Expected finite number, got {actual}`                                 | `actual` (`'NaN'`, `'Infinity'`, …)     |
-| `DECIMAL_FORMAT`                                                          | `Invalid decimal format: "{value}"`                                    | `value`                                 |
-| `NEVER`                                                                   | `This type is impossible, must be an internal problem`                 |                                         |
-| `LITERAL`                                                                 | `Expected {expected}, got {actual}`                                    | `expected` (the literal), `actual`      |
-| `UNION`                                                                   | `Value does not match any of the allowed types: {expected}`            | `expected`                              |
-| `UNION_DISCRIMINATOR`                                                     | `Expected one of {allowed}, got {actual}`                              | `property`, `allowed` (array), `actual` |
-| `UNEXPECTED_PROPERTY`                                                     | `Unexpected property`                                                  | `property`                              |
-| `TUPLE_LENGTH`                                                            | `Expected array of length {length}`                                    | `length`                                |
-| `MIN_LENGTH`                                                              | `Expected minimum length of {min} characters, got {actual} characters` | `min`, `actual`                         |
-| `MAX_LENGTH`                                                              | `Expected maximum length of {max} characters, got {actual} characters` | `max`, `actual`                         |
-| `MIN_ITEMS`                                                               | `Expected minimum length of {min} items, got {actual} items`           | `min`, `actual`                         |
-| `MAX_ITEMS`                                                               | `Expected maximum length of {max} items, got {actual} items`           | `max`, `actual`                         |
-| `UNIQUE_ITEMS`                                                            | `Duplicate items are not allowed`                                      | (path: the duplicate's index)           |
-| `MIN_KEYS`                                                                | `Expected at least {min} properties, got {actual}`                     | `min`, `actual`                         |
-| `MAX_KEYS`                                                                | `Expected at most {max} properties, got {actual}`                      | `max`, `actual`                         |
-| `PATTERN`                                                                 | `Value is expected to match pattern "{pattern}"`                       | `pattern`, `flags` (when set)           |
-| `INT`                                                                     | `Expected integer, got {actual}`                                       | `actual`                                |
-| `MIN` / `MAX`                                                             | `Expected minimum {min}, got {actual}` / `Expected maximum {max}, …`   | `min` / `max`, `actual`                 |
-| `EXCLUSIVE_MIN`                                                           | `Expected greater than {min}, got {actual}`                            | `min`, `actual`                         |
-| `EXCLUSIVE_MAX`                                                           | `Expected less than {max}, got {actual}`                               | `max`, `actual`                         |
-| `EMAIL`, `PHONE`, `DATE`, `ISO_DATE`, `UUID`, `URL`, `IPV4`, `IPV6`, `IP` | the `string.*` primitive's format message (`Invalid email format.`, …) |                                         |
+| Code                                                                      | Default template                                                                                                 | Params                                  |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `REQUIRED`                                                                | `Must not be empty`                                                                                              |                                         |
+| `REQUIRED_CHECKED`                                                        | `Must be checked`                                                                                                |                                         |
+| `TYPE`                                                                    | `Expected {expected}, got {actual}`                                                                              | `expected`, `actual` (type names)       |
+| `TYPE_ARRAY`                                                              | `Expected array`                                                                                                 | `actual`                                |
+| `TYPE_OBJECT`                                                             | `Expected object`                                                                                                | `actual`                                |
+| `TYPE_DECIMAL`                                                            | `Expected string (decimal), got {actual}`                                                                        | `actual`                                |
+| `TYPE_LONG`                                                               | `Expected string (long), got {actual}`                                                                           | `actual`                                |
+| `NOT_FINITE`                                                              | `Expected finite number, got {actual}`                                                                           | `actual` (`'NaN'`, `'Infinity'`, …)     |
+| `DECIMAL_FORMAT`                                                          | `Invalid decimal format: "{value}"`                                                                              | `value`                                 |
+| `LONG_FORMAT`                                                             | `Invalid long: "{value}" (an integer from -9223372036854775808 to 9223372036854775807, no "+" or leading zeros)` | `value`                                 |
+| `NEVER`                                                                   | `This type is impossible, must be an internal problem`                                                           |                                         |
+| `LITERAL`                                                                 | `Expected {expected}, got {actual}`                                                                              | `expected` (the literal), `actual`      |
+| `UNION`                                                                   | `Value does not match any of the allowed types: {expected}`                                                      | `expected`                              |
+| `UNION_DISCRIMINATOR`                                                     | `Expected one of {allowed}, got {actual}`                                                                        | `property`, `allowed` (array), `actual` |
+| `UNEXPECTED_PROPERTY`                                                     | `Unexpected property`                                                                                            | `property`                              |
+| `TUPLE_LENGTH`                                                            | `Expected array of length {length}`                                                                              | `length`                                |
+| `MIN_LENGTH`                                                              | `Expected minimum length of {min} characters, got {actual} characters`                                           | `min`, `actual`                         |
+| `MAX_LENGTH`                                                              | `Expected maximum length of {max} characters, got {actual} characters`                                           | `max`, `actual`                         |
+| `MIN_ITEMS`                                                               | `Expected minimum length of {min} items, got {actual} items`                                                     | `min`, `actual`                         |
+| `MAX_ITEMS`                                                               | `Expected maximum length of {max} items, got {actual} items`                                                     | `max`, `actual`                         |
+| `UNIQUE_ITEMS`                                                            | `Duplicate items are not allowed`                                                                                | (path: the duplicate's index)           |
+| `MIN_KEYS`                                                                | `Expected at least {min} properties, got {actual}`                                                               | `min`, `actual`                         |
+| `MAX_KEYS`                                                                | `Expected at most {max} properties, got {actual}`                                                                | `max`, `actual`                         |
+| `PATTERN`                                                                 | `Value is expected to match pattern "{pattern}"`                                                                 | `pattern`, `flags` (when set)           |
+| `INT`                                                                     | `Expected integer, got {actual}`                                                                                 | `actual`                                |
+| `MIN` / `MAX`                                                             | `Expected minimum {min}, got {actual}` / `Expected maximum {max}, …`                                             | `min` / `max`, `actual`                 |
+| `EXCLUSIVE_MIN`                                                           | `Expected greater than {min}, got {actual}`                                                                      | `min`, `actual`                         |
+| `EXCLUSIVE_MAX`                                                           | `Expected less than {max}, got {actual}`                                                                         | `max`, `actual`                         |
+| `EMAIL`, `PHONE`, `DATE`, `ISO_DATE`, `UUID`, `URL`, `IPV4`, `IPV6`, `IP` | the `string.*` primitive's format message (`Invalid email format.`, …)                                           |                                         |
 
 Import the table and the code names from `@atscript/typescript/utils`: `VALIDATOR_MESSAGES` (code → English template), `VALIDATOR_ERROR_CODES` (code → code) and the `TValidatorErrorCode` type. Serve the table per locale (translated templates keyed by code) to let clients localise without their own catalog.
 
@@ -296,7 +302,7 @@ export interface Account {
 }
 ```
 
-It replaces the message of `TYPE`, `TYPE_ARRAY`, `TYPE_OBJECT`, `TYPE_DECIMAL`, `NOT_FINITE`, `DECIMAL_FORMAT`, `LITERAL`, `UNION`, `UNION_DISCRIMINATOR` and `TUPLE_LENGTH` errors at that node (errors inside the type a nullable or discriminated union picks keep their own messages). The error keeps its `code` and `params` with `custom: true`. Constraint failures keep their own messages. On a `@meta.required` field, a missing value reports `REQUIRED` with the `@meta.required` message (the `@expect.message` text only when `@meta.required` has none).
+It replaces the message of `TYPE`, `TYPE_ARRAY`, `TYPE_OBJECT`, `TYPE_DECIMAL`, `TYPE_LONG`, `NOT_FINITE`, `DECIMAL_FORMAT`, `LONG_FORMAT`, `LITERAL`, `UNION`, `UNION_DISCRIMINATOR` and `TUPLE_LENGTH` errors at that node (errors inside the type a nullable or discriminated union picks keep their own messages). The error keeps its `code` and `params` with `custom: true`. Constraint failures keep their own messages. On a `@meta.required` field, a missing value reports `REQUIRED` with the `@meta.required` message (the `@expect.message` text only when `@meta.required` has none).
 
 ### Discriminated unions
 
@@ -438,7 +444,7 @@ Coercion rules:
 
 - **objects** — recurses into props when the input is a plain object (returns a new object, never mutates the input)
 - **arrays / tuples** — items coerced individually
-- **string / decimal** — string input is never changed
+- **string / decimal / long** — string input is never changed; a number is not converted to a `decimal` or `long` (the validator rejects it)
 
 Coercion converts representation only — constraint checks (`@expect.int`, `@expect.min`, patterns) remain the validator's job, so the intended flow is always `coerceForType` → `validate`. In Moost apps, prefer the ready-made [Coercion Pipe](/packages/moost-validator/coercion-pipe) over calling this directly.
 

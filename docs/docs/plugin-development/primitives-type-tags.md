@@ -1,6 +1,6 @@
 # Custom Primitives
 
-Primitives are the fundamental scalar types in Atscript — `string`, `number`, `boolean`, `decimal`, and their semantic extensions like `string.email` or `number.int`. Plugins can add new primitive types and extensions that work identically to built-in ones: they appear in IntelliSense, carry constraint annotations, and generate appropriate type tags at runtime.
+Primitives are the fundamental scalar types in Atscript — `string`, `number`, `boolean`, `decimal`, `long`, and their semantic extensions like `string.email` or `number.int`. Plugins can add new primitive types and extensions that work identically to built-in ones: they appear in IntelliSense, carry constraint annotations, and generate appropriate type tags at runtime.
 
 For a first plugin, keep the scope small:
 
@@ -12,7 +12,7 @@ For a first plugin, keep the scope small:
 
 A primitive in Atscript has:
 
-- An underlying **type** — one of the final scalar types (`string`, `number`, `boolean`, `decimal`, `void`, `null`, `phantom`) or a complex type definition
+- An underlying **type** — one of the final scalar types (`string`, `number`, `boolean`, `decimal`, `long`, `void`, `null`, `phantom`) or a complex type definition
 - Optional **documentation** — shown in hover tooltips in the editor
 - Optional **annotations** — applied automatically to every use of the primitive (e.g., `expect.min: 0`)
 - Optional **semantic tags** — string identifiers for runtime type discrimination
@@ -73,6 +73,7 @@ type TPrimitiveTypeFinal =
   | 'number'
   | 'boolean'
   | 'decimal'
+  | 'long'
   | 'void'
   | 'null'
   | 'phantom'
@@ -80,6 +81,7 @@ type TPrimitiveTypeFinal =
 
 - `string`, `number`, `boolean` — the standard scalars
 - `decimal` — string-backed arbitrary-precision numeric (`^[+-]?\d+(\.\d+)?$`). See [Validation Specification](/plugin-development/validation-spec#decimal-format-check).
+- `long` — string-backed signed 64-bit integer (canonical text, -2^63 … 2^63-1). See [Validation Specification](/plugin-development/validation-spec#long-format-check).
 - `void`, `null` — terminal value types
 - `phantom` — non-data primitive used for runtime-discoverable metadata fields (see [Phantom Primitives](#phantom-primitives))
 
@@ -201,6 +203,7 @@ type: 'string'   // textual data
 type: 'number'   // numeric data
 type: 'boolean'  // true/false
 type: 'decimal'  // arbitrary-precision string-backed numeric
+type: 'long'     // signed 64-bit integer, string-backed
 type: 'void'     // no value
 type: 'null'     // null value
 type: 'phantom'  // metadata-only (excluded from generated types and validation)

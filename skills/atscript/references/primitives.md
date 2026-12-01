@@ -5,8 +5,9 @@
 | Name        | TS shape    | Notes                                                                             |
 | ----------- | ----------- | --------------------------------------------------------------------------------- |
 | `string`    | `string`    |                                                                                   |
-| `number`    | `number`    | JS float. Use `number.int` for integers.                                          |
+| `number`    | `number`    | JS float: integers exact to 2^53, fractions binary (`0.1 + 0.2 ≠ 0.3`). Use `number.int` for integers. |
 | `decimal`   | `string`    | Arbitrary-precision. For money/financial. Maps to SQL `DECIMAL`. TS: see below.   |
+| `long`      | `string`    | Signed 64-bit integer as canonical text (`"9223372036854775807"`), exact in every language. Since 0.2.31. See below. |
 | `boolean`   | `boolean`   |                                                                                   |
 | `null`      | `null`      |                                                                                   |
 | `undefined` | `void`      |                                                                                   |
@@ -48,13 +49,13 @@ Chained via dots. Each narrows the parent with annotation-based constraints; TS 
 | `number.int.int8`        | tag `int8`, range −128…127.                                                           |
 | `number.int.int16`       | tag `int16`, range −32 768…32 767.                                                    |
 | `number.int.int32`       | tag `int32`, 32-bit signed range.                                                     |
-| `number.int.int64`       | tag `int64`, clamped to JS safe-int range.                                            |
+| `number.int.int64`       | tag `int64`, a JS number clamped to JS safe-int range (±2^53). Beyond: `long`.        |
 | `number.int.uint8`       | tag `uint8`, range 0…255.                                                             |
 | `number.int.uint8.byte`  | tag `byte` — alias for `uint8`.                                                       |
 | `number.int.uint16`      | tag `uint16`, range 0…65 535.                                                         |
 | `number.int.uint16.port` | tag `port` — network port (alias for `uint16`).                                       |
 | `number.int.uint32`      | tag `uint32`, range 0…4 294 967 295.                                                  |
-| `number.int.uint64`      | tag `uint64`, clamped to JS safe-int range.                                           |
+| `number.int.uint64`      | tag `uint64`, a JS number clamped to 0…2^53. Beyond: `long`.                          |
 | `number.timestamp`       | `expect.int true`.                                                                    |
 | `number.timestamp.created` | tag `created` + `@db.default.now` (directly and through aliases; not through a field ref like `Order.createdAt`). |
 | `number.timestamp.updated` | tag `updated` + `@db.default.now` + `@db.onUpdate.now` — set on insert and on every update (same scoping as `created`). Since 0.1.106. |
@@ -67,7 +68,20 @@ Chained via dots. Each narrows the parent with annotation-based constraints; TS 
 | `boolean.true`     | Documentation marker for a `true` value (no constraints attached).                  |
 | `boolean.false`    | Documentation marker for a `false` value (no constraints attached).                 |
 
-`decimal` in TS (since 0.2.30): a global `type decimal = string` declared by `@atscript/typescript/utils` (every generated `.d.ts` imports it). Write decimal values and DB filter operands as strings (`{ price: { $gt: '10' } }`; a number fails to compile). Hovers show `string`. Never declare your own global `decimal` — delete an old workaround (redundant; `Duplicate identifier 'decimal'`: in a `.d.ts` like `env.d.ts` under `skipLibCheck: false`, in a `.ts` module's `declare global` even under `skipLibCheck: true`). Two `@atscript/typescript` versions in one program each declare it (`Duplicate identifier` under `skipLibCheck: false`): keep one version. Before 0.2.30: undeclared → `any`.
+Pick a numeric type: `number` (JS double; exact integers to 2^53) · `number.int.int64` (JS number, ids/counters within ±2^53) · `decimal` (exact base-10 text) · `long` (exact int64 text). `decimal` / `long` are text in JS — no `+` / `*` on them; never `Number()` a long (rounds above 2^53), use `BigInt(v)`.
+
+`long` rules (0.2.31):
+
+| #   | Rule                                                                                                                                                                       |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Validator accepts ONLY canonical int64 text (`isLongText(s)` from `@atscript/typescript/utils` is the rule; codes, samples, JSON Schema: [validation.md](validation.md#long-format)). A JS number is refused. |
+| 2   | `@expect.min/max/exclusiveMin/exclusiveMax/int`, `@expect.pattern`, `@meta.required` on `long` = compile error (as on `decimal`).                                             |
+| 3   | A value arg (`@db.default 42`) on a `decimal`/`long` field is emitted as its exact text (`"42"`), so it must already be valid text, else compile error: decimal `0.5` not `.5`/`1e3`; long a safe integer in long form, beyond 2^53 a string literal (`@db.default '9223372036854775807'`), `'01'`/`'-0'` refused. `@meta.default`/`@meta.example` are plain strings, unchecked at compile time (invalid → no default at runtime). |
+| 4   | `long` is a reserved name: `type long` / `interface long` → `Reserved keyword "long"`. Props named `long` are fine.                                                         |
+| 5   | Served/serialized types carry `designType: "long"`; an older runtime throws `Unknown type "long"` → upgrade clients with servers.                                          |
+| 6   | Coercion (`coerceForType`, `@Query`) keeps long text as is and never turns a number into a long. In a union with `number` declare `long` / `decimal` FIRST (`number \| long` rounds big text): [validation.md](validation.md#coercefortype--string-transport-coercion) rule 1. |
+
+`decimal` / `long` in TS (`decimal` since 0.2.30, `long` since 0.2.31): global `type decimal = string` / `type long = string` declared by `@atscript/typescript/utils` (every generated `.d.ts` imports it). Write decimal / long values and DB filter operands as strings (`{ price: { $gt: '10' } }`; a number fails to compile). Hovers show `string`. Never declare your own global `decimal` or `long` — delete an old workaround (redundant; `Duplicate identifier 'decimal'`: in a `.d.ts` like `env.d.ts` under `skipLibCheck: false`, in a `.ts` module's `declare global` even under `skipLibCheck: true`). Two `@atscript/typescript` versions in one program each declare it (`Duplicate identifier` under `skipLibCheck: false`): keep one version. Before 0.2.30: undeclared → `any`.
 
 `phantom` exists at runtime for type-system purposes only; not serialized/validated. For branded types or metadata-only properties.
 
@@ -77,6 +91,7 @@ Chained via dots. Each narrows the parent with annotation-based constraints; TS 
 export interface Product {
   id: string.uuid
   price: decimal
+  views: long
   inStock: boolean
   legalAgreement: boolean.required
   quantity: number.int.positive

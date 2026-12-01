@@ -218,9 +218,9 @@ export const expectAnnotations: TAnnotationsTree = {
   message: new AnnotationSpec({
     description: annotationExample(
       'Custom error message for a type mismatch: wrong type (a non-finite number, a malformed ' +
-        "decimal), not the literal (or not one of a literal union's values), no union branch, " +
-        'unknown discriminator, wrong tuple length. Constraint failures keep their own messages ' +
-        '(`@expect.minLength` …, `@meta.required`).',
+        "decimal or long), not the literal (or not one of a literal union's values), no union " +
+        'branch, unknown discriminator, wrong tuple length. Constraint failures keep their own ' +
+        'messages (`@expect.minLength` …, `@meta.required`).',
       "@expect.message 'Choose a valid status'",
       "status: 'active' | 'blocked'"
     ),
@@ -461,7 +461,12 @@ export const expectAnnotations: TAnnotationsTree = {
         let wrongType = false
         if (isRef(definition)) {
           const def = doc.unwindRef(definition)?.def
-          if (isPrimitive(def) && !['string', 'number'].includes(def.config.type as string)) {
+          // (`long`: canonical text, so text equality is value equality; `decimal` is not:
+          // `1.0` and `1.00` are the same value)
+          if (
+            isPrimitive(def) &&
+            !['string', 'number', 'long'].includes(def.config.type as string)
+          ) {
             wrongType = true
           }
         } else {
@@ -469,7 +474,7 @@ export const expectAnnotations: TAnnotationsTree = {
         }
         if (wrongType) {
           errors.push({
-            message: `@expect.array.key must be of type string or number`,
+            message: `@expect.array.key must be of type string, number or long`,
             severity: 1,
             range: token.range,
           })

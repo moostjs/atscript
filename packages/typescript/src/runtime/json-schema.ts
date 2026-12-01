@@ -17,7 +17,7 @@ import { metaEmpty } from './layers'
 import { jsonSchemaPattern } from './stateless-regex'
 import { forAnnotatedType, runWalk, type TWalk } from './traverse'
 import { uniqueName } from './unique-name'
-import { arrayKeyProps, boundOf, DECIMAL_RE, VALIDATOR_KEYS } from './validator-keys'
+import { arrayKeyProps, boundOf, DECIMAL_RE, LONG_RE, VALIDATOR_KEYS } from './validator-keys'
 
 /** A JSON Schema object (draft-compatible). */
 export type TJsonSchema = Record<string, any>
@@ -49,6 +49,12 @@ export interface TJsonSchemaOptions {
    */
   strict?: TStrictProfile
 }
+
+/**
+ * The designTypes held as text, with the validator's format as their `pattern` (a long's int64
+ * range is not in its pattern).
+ */
+const TEXT_FORMATS: Partial<Record<string, RegExp>> = { decimal: DECIMAL_RE, long: LONG_RE }
 
 /** Annotations written as JSON Schema annotation keywords (`annotations` option). */
 const ANNOTATION_KEYWORDS = [
@@ -418,11 +424,11 @@ export function buildJsonSchema(
         }
         if (d.type.designType && d.type.designType !== 'any') {
           const dt = d.type.designType
-          schema.type = dt === 'undefined' ? 'null' : dt === 'decimal' ? 'string' : dt
-        }
-        if (d.type.designType === 'decimal' && d.type.value === undefined) {
-          // (the validator's decimal format)
-          schema.pattern = DECIMAL_RE.source
+          const format = TEXT_FORMATS[dt]
+          schema.type = dt === 'undefined' ? 'null' : format ? 'string' : dt
+          if (format && d.type.value === undefined) {
+            schema.pattern = format.source
+          }
         }
         applyScalarConstraints(schema, meta)
         return schema
@@ -859,7 +865,7 @@ function applyScalarConstraints(schema: TJsonSchema, meta: TMetadata): void {
       patterns.push('\\S')
     }
     if (schema.pattern !== undefined) {
-      // (a decimal's format)
+      // (a decimal's / long's format)
       patterns.unshift(schema.pattern)
       delete schema.pattern
     }

@@ -1051,6 +1051,44 @@ describe('built-in @emit annotations', () => {
   })
 })
 
+describe('built-in long primitive', () => {
+  let builtIns: TAtscriptDocConfig
+  beforeAll(async () => {
+    builtIns = await new PluginManager({}).getDocConfig()
+  })
+
+  // WHY: every db primitive ships with completion/hover; `long` gets both from the primitives
+  // table (no extension code) — this pins that the table entry reaches the editor.
+  it('is offered in a type position with its documentation', async () => {
+    const uri = 'file:///test.as'
+    const source = 'interface Row {\n  id: \n}'
+    const { handlers } = singleDocRepo(uri, source, builtIns)
+    const completion = await handlers.onCompletion!({
+      textDocument: { uri },
+      position: { line: 1, character: 6 },
+    })
+    const item = completion.find((i: any) => i.label === 'long')
+    expect(item?.kind).toBe(CompletionItemKind.Keyword)
+    expect(item?.documentation.value).toContain('Signed 64-bit integer')
+    // (the number docs point to it)
+    const num = completion.find((i: any) => i.label === 'number')
+    expect(num?.documentation.value).toContain('`long` for 64-bit integers')
+  })
+
+  // WHY: hover on a type reference shows the primitive's documentation (the standing LSP rule).
+  it('shows its documentation on hover', async () => {
+    const uri = 'file:///test.as'
+    const source = 'interface Row {\n  id: long\n}'
+    const { handlers } = singleDocRepo(uri, source, builtIns)
+    const hover = await handlers.onHover!({
+      textDocument: { uri },
+      position: { line: 1, character: 7 },
+    })
+    expect(hover.contents.value).toContain('**long** - Signed 64-bit integer')
+    expect(hover.contents.value).toContain('number.int.int64')
+  })
+})
+
 describe('signature help', () => {
   it('returns signature for annotation with args', async () => {
     const uri = 'file:///test.as'

@@ -192,7 +192,7 @@ interface Pricing {
 }
 ```
 
-`@expect.array.key` has compile-time constraints: the field must be `string` or `number`, cannot be optional, and multiple key fields form a **composite key**.
+`@expect.array.key` has compile-time constraints: the field must be `string`, `number` or `long` (not `decimal`: `1.0` and `1.00` are one value), cannot be optional, and multiple key fields form a **composite key**.
 
 All validation annotations accept an optional custom error message as the last argument. When validation fails, the custom message is used instead of the default error message.
 

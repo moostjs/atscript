@@ -105,6 +105,18 @@ const CASES: Array<
     '1.2.3',
     [{ path: '', code: 'DECIMAL_FORMAT', params: { value: '1.2.3' } }],
   ],
+  [
+    'TYPE_LONG',
+    () => $().designType('long').$type,
+    1,
+    [{ path: '', code: 'TYPE_LONG', params: { actual: 'number' } }],
+  ],
+  [
+    'LONG_FORMAT',
+    () => $().designType('long').$type,
+    '-0',
+    [{ path: '', code: 'LONG_FORMAT', params: { value: '-0' } }],
+  ],
   ['NEVER', () => $().designType('never').$type, 1, [{ path: '', code: 'NEVER', params: {} }]],
   [
     'LITERAL',

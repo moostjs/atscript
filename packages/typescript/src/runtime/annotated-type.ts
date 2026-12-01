@@ -139,6 +139,7 @@ export interface TAtscriptTypeFinal<DataType = unknown> {
     | 'never'
     | 'phantom'
     | 'decimal'
+    | 'long'
 
   /**
    * value for literals

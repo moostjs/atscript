@@ -25,10 +25,16 @@ export const VALIDATOR_MESSAGES = Object.freeze({
   TYPE_OBJECT: 'Expected object',
   /** A decimal that is not a string. `{ actual }`: the value's type name. */
   TYPE_DECIMAL: 'Expected string (decimal), got {actual}',
+  /** A long that is not a string. `{ actual }`: the value's type name. */
+  TYPE_LONG: 'Expected string (long), got {actual}',
   /** `NaN` or an infinity. `{ actual }`: the value as text. */
   NOT_FINITE: 'Expected finite number, got {actual}',
   /** A decimal string in the wrong format. `{ value }`: the string. */
   DECIMAL_FORMAT: 'Invalid decimal format: "{value}"',
+  /** A long string in the wrong format or out of the int64 range. `{ value }`: the string. */
+  LONG_FORMAT:
+    'Invalid long: "{value}" (an integer from -9223372036854775808 to 9223372036854775807, ' +
+    'no "+" or leading zeros)',
   /** A `never` type. */
   NEVER: 'This type is impossible, must be an internal problem',
   /** Not the literal value. `{ expected, actual }`: the literal, the value as text. */

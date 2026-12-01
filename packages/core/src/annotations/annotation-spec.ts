@@ -53,6 +53,23 @@ const BACKTICK_TYPE_MESSAGES: Record<TBacktickArgKind, string> = {
   order: 'order list expected (use backticks).',
 }
 
+/** The kind of literal a `value` argument's token is. */
+const VALUE_LITERAL_KINDS: Partial<Record<TLexicalToken['type'], string>> = {
+  text: 'string',
+  number: 'number',
+  identifier: 'boolean',
+}
+
+/**
+ * The text of a `decimal` (`DECIMAL_RE`) and of a `long` (`isLongText`, with its `LONG_FORMAT`
+ * message's rule): the validator's formats, copied from `@atscript/typescript`, whose runtime
+ * does not depend on core.
+ */
+const DECIMAL_TEXT_RE = /^[+-]?\d+(\.\d+)?$/
+const LONG_TEXT_RE = /^(?:0|-?[1-9]\d{0,18})$/
+const LONG_RULE =
+  'an integer from -9223372036854775808 to 9223372036854775807, no "+" or leading zeros'
+
 /**
  * One value a `string` / `number` annotation argument may take (returned by the `valueScope`
  * hook), for editor completion and go-to-definition.
@@ -404,11 +421,7 @@ export class AnnotationSpec {
     return messages.length > 0 ? messages : undefined
   }
 
-  /**
-   * `value` arguments written as a number or a boolean must fit the annotated field's type: a
-   * number literal a field that holds numbers, a boolean literal one that holds booleans (a
-   * union: one of its members; `unknown`: any). A string is accepted for any field.
-   */
+  /** `value` arguments must fit the annotated field's type (see `valueProblem`). */
   private validateValueArgs(mainToken: Token, args: Token[], doc: AtscriptDoc): TMessages {
     const messages: TMessages = []
     const specArgs = this.arguments
@@ -416,8 +429,7 @@ export class AnnotationSpec {
     let kinds: Set<string> | undefined | null = null
     for (let i = 0; i < args.length && i < specArgs.length; i++) {
       const token = args[i]
-      const kind =
-        token.type === 'number' ? 'number' : token.type === 'identifier' ? 'boolean' : undefined
+      const kind = VALUE_LITERAL_KINDS[token.type]
       if (specArgs[i].type !== 'value' || !kind) {
         continue
       }
@@ -427,10 +439,11 @@ export class AnnotationSpec {
       if (!kinds) {
         return messages
       }
-      if (!literalFits(kind, kinds)) {
+      const problem = valueProblem(kind, token.text, kinds)
+      if (problem) {
         messages.push({
           severity: 1,
-          message: `${mainToken.text} at argument #${i + 1} ("${specArgs[i].name}"): a ${kind} does not fit the field's type (${[...kinds].join(' | ') || 'unknown'}).`,
+          message: `${mainToken.text} at argument #${i + 1} ("${specArgs[i].name}"): ${problem}.`,
           range: token.range,
         })
       }
@@ -783,10 +796,10 @@ function annotatedFieldType(
 }
 
 /**
- * The scalar kinds a resolved type holds (`string`, `number`, `boolean`, `decimal`; `unknown`:
- * any value), through references and aliases: a union's members' (not `null` / `undefined`), a
- * scalar merge's kinds every member has (`unknown` takes no part: `unknown & number` is a
- * number), a literal's.
+ * The scalar kinds a resolved type holds (`string`, `number`, `boolean`, `decimal`, `long`;
+ * `unknown`: any value), through references and aliases: a union's members' (not `null` /
+ * `undefined`), a scalar merge's kinds every member has (`unknown` takes no part:
+ * `unknown & number` is a number), a literal's.
  */
 function valueKinds(
   def: SemanticNode,
@@ -836,18 +849,81 @@ function valueKinds(
 
 /**
  * The scalar kinds the field (or type) annotation `mainToken` is written on holds (see
- * `valueKinds`): `string`, `number`, `boolean`, `decimal`, `unknown` (any value), or another
- * kind name (`object`, `array`, …). `undefined` when the field does not resolve. Code generators
- * use it for `value` arguments: a number literal on a `decimal` field is written as its string.
+ * `valueKinds`): `string`, `number`, `boolean`, `decimal`, `long`, `unknown` (any value), or
+ * another kind name (`object`, `array`, …). `undefined` when the field does not resolve. Code
+ * generators use it for `value` arguments (see `numberLiteralIsText`).
  */
 export function annotatedValueKinds(mainToken: Token, doc: AtscriptDoc): Set<string> | undefined {
   const target = annotatedFieldType(mainToken, doc)
   return target ? valueKinds(target.def, target.doc) : undefined
 }
 
-/** Whether a literal of `kind` (`number`, `boolean`) fits a field of `kinds` (see `valueKinds`). */
-function literalFits(kind: string, kinds: Set<string>): boolean {
-  return kinds.has('unknown') || kinds.has(kind) || (kind === 'number' && kinds.has('decimal'))
+/**
+ * Whether a number literal in a `value` argument on a field of `kinds` (see
+ * `annotatedValueKinds`) is written as its text, digit for digit: the field holds a `decimal` or
+ * a `long` (text at runtime) and no number.
+ */
+export function numberLiteralIsText(kinds: Set<string>): boolean {
+  return (
+    (kinds.has('decimal') || kinds.has('long')) && !kinds.has('number') && !kinds.has('unknown')
+  )
+}
+
+/**
+ * Why a `value` literal of `kind` written as `text` does not fit a field of `kinds` (see
+ * `valueKinds`); `undefined` when it fits. On a field of one exact kind (`decimal`, `long`) the
+ * literal's text is the value itself (see `numberLiteralIsText`), so it must be that kind's text
+ * (see `exactTextProblem`); in a union with another member it keeps its meaning (elsewhere, by
+ * convention, a string on a non-string field is JSON).
+ */
+function valueProblem(kind: string, text: string, kinds: Set<string>): string | undefined {
+  if (kinds.has('unknown') || kinds.has(kind)) {
+    return undefined
+  }
+  const exact = kinds.size === 1 && numberLiteralIsText(kinds) ? [...kinds][0] : undefined
+  if (kind === 'string' || (kind === 'number' && numberLiteralIsText(kinds))) {
+    return exact ? exactTextProblem(exact, text, kind === 'string') : undefined
+  }
+  return `a ${kind} does not fit the field's type (${[...kinds].join(' | ') || 'unknown'})`
+}
+
+/**
+ * Why `text`, a number literal or the content of a string one (`quoted`), is not a value of
+ * exact kind `exact` (`decimal`, `long`). A number literal of a long must also be a safe integer:
+ * other runtimes read a number literal as a number.
+ */
+function exactTextProblem(exact: string, text: string, quoted: boolean): string | undefined {
+  const q = (t: string) => (quoted ? `'${t}'` : t)
+  if (exact === 'decimal') {
+    if (DECIMAL_TEXT_RE.test(text)) {
+      return undefined
+    }
+    const what = `${q(text)} is not a decimal${quoted ? '' : ' literal'}`
+    // (`.5`, `-.5`: the validator wants a digit before the point)
+    return /^[+-]?\.\d+$/.test(text)
+      ? `${what}: write ${q(text.replace('.', '0.'))}`
+      : `${what}: write digits with an optional sign and fraction (${q('-12.30')})`
+  }
+  if (!isLongText(text)) {
+    return `${q(text)} is not a long (${LONG_RULE})`
+  }
+  // (a long's text above 2^53 parses to 2^53 or more: exact for the text written)
+  return quoted || Number.isSafeInteger(Number(text))
+    ? undefined
+    : `${text} is beyond 2^53, where a number literal loses digits: write it as a string literal ('${text}')`
+}
+
+/** Whether `text` is a `long` value: the canonical text of a signed 64-bit integer. */
+function isLongText(text: string): boolean {
+  if (!LONG_TEXT_RE.test(text)) {
+    return false
+  }
+  const negative = text[0] === '-'
+  if (text.length < (negative ? 20 : 19)) {
+    return true
+  }
+  // (19 digits: compared as text — texts of the same length order as their values)
+  return negative ? text <= '-9223372036854775808' : text <= '9223372036854775807'
 }
 
 /**

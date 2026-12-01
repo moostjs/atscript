@@ -137,7 +137,9 @@ export const primitives: Record<string, TPrimitiveConfig> = {
 
   number: {
     type: 'number',
-    documentation: 'Represents numeric data.',
+    documentation:
+      'A JS number (IEEE 754 double): integers are exact up to 2^53, fractions are binary ' +
+      '(0.1 + 0.2 is not 0.3). Use `decimal` for exact decimals and `long` for 64-bit integers.',
     extensions: {
       ...positiveOrNegative,
       single: {
@@ -170,7 +172,8 @@ export const primitives: Record<string, TPrimitiveConfig> = {
           },
           int64: {
             tags: ['int64'],
-            documentation: 'Signed 64-bit integer (clamped to JS safe integer range).',
+            documentation:
+              'Signed 64-bit integer (clamped to JS safe integer range). Use `long` beyond 2^53.',
             annotations: {
               'expect.min': Number.MIN_SAFE_INTEGER,
               'expect.max': Number.MAX_SAFE_INTEGER,
@@ -205,7 +208,8 @@ export const primitives: Record<string, TPrimitiveConfig> = {
           },
           uint64: {
             tags: ['uint64'],
-            documentation: 'Unsigned 64-bit integer (clamped to JS safe integer range).',
+            documentation:
+              'Unsigned 64-bit integer (clamped to JS safe integer range). Use `long` beyond 2^53.',
             annotations: { 'expect.min': 0, 'expect.max': Number.MAX_SAFE_INTEGER },
           },
         },
@@ -234,6 +238,14 @@ export const primitives: Record<string, TPrimitiveConfig> = {
     type: 'decimal',
     documentation:
       'Decimal number stored as string to preserve precision. Use with @db.column.precision.',
+  },
+
+  long: {
+    type: 'long',
+    documentation:
+      'Signed 64-bit integer (-9223372036854775808 to 9223372036854775807), kept as its decimal ' +
+      'text ("9007199254740993") so every value is exact in every language (Java long, Python ' +
+      'int). For ids and counters a JS number holds, use number.int.int64.',
   },
 
   boolean: {

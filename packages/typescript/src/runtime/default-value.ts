@@ -81,7 +81,8 @@ function resolveValue(
 
 /**
  * An annotation's raw value as a valid value of `prop` (see {@link parseRawValue}); a string the
- * JSON reading does not fit is tried as the string itself (a `decimal` field, `decimal | null`).
+ * JSON reading does not fit is tried as the string itself (a `decimal` or `long` field,
+ * `decimal | null`).
  */
 function validRawValue(
   raw: string | number | boolean,

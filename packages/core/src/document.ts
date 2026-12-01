@@ -362,8 +362,8 @@ function isUnion(node?: SemanticNode): node is SemanticGroup {
 
 /**
  * The values a scalar definition (resolved: a primitive or a literal) is made of: a literal's
- * type, a primitive's final type (`decimal` is a string), `'never'` for `never`; `undefined`
- * when not a scalar, or not known (`phantom`, a primitive of a complex type).
+ * type, a primitive's final type (`decimal` and `long` are strings), `'never'` for `never`;
+ * `undefined` when not a scalar, or not known (`phantom`, a primitive of a complex type).
  */
 function scalarDomain(node?: SemanticNode): string | undefined {
   if (node?.entity === 'const') {
@@ -381,7 +381,8 @@ function scalarDomain(node?: SemanticNode): string | undefined {
       : node.config.type
   switch (type) {
     case 'string':
-    case 'decimal': {
+    case 'decimal':
+    case 'long': {
       return 'string'
     }
     case 'number':
@@ -443,8 +444,8 @@ function scalarsDisjoint(a: SemanticNode, b: SemanticNode): boolean {
 
 /**
  * Whether a primitive checks anything beyond the domain of its values: annotations (an
- * extension's built-in ones, `string.email`'s pattern) or a format of its own (`decimal`: a
- * string of digits).
+ * extension's built-in ones, `string.email`'s pattern) or a format of its own (`decimal`, `long`:
+ * a string of digits).
  */
 function primitiveChecks(node: SemanticPrimitiveNode): boolean {
   if ((node.annotations?.length ?? 0) > 0) {
@@ -454,7 +455,7 @@ function primitiveChecks(node: SemanticPrimitiveNode): boolean {
     typeof node.config.type === 'object' && node.config.type.kind === 'final'
       ? node.config.type.value
       : node.config.type
-  return type === 'decimal'
+  return type === 'decimal' || type === 'long'
 }
 
 /**
@@ -3378,9 +3379,9 @@ export class AtscriptDoc {
    * `string.email`, which carries the base's constraints too). A side is dropped only when it
    * checks nothing the other does not — no annotations of its own or of the aliases and props
    * its reference goes through (`@expect.minLength 3 type S3 = string`), no built-in checks
-   * (an extension's, `decimal`'s format) — so the result does not depend on the operand order.
-   * Otherwise (`string.email & string.uuid`, a literal and an extension, `S3 & L4`) both stay,
-   * a runtime intersection checking both.
+   * (an extension's, `decimal`'s or `long`'s format) — so the result does not depend on the
+   * operand order. Otherwise (`string.email & string.uuid`, a literal and an extension,
+   * `S3 & L4`) both stay, a runtime intersection checking both.
    */
   private mergeScalars(
     _left: SemanticNode,

@@ -15,6 +15,7 @@ import {
   ARRAY_KEYS,
   BOOLEAN_KEYS,
   DECIMAL_RE,
+  isLongText,
   NUMBER_KEYS,
   OBJECT_KEYS,
   STRING_KEYS,
@@ -246,6 +247,7 @@ export const COMPILED_ENV: TCompiledEnv = {
   // oxlint-disable-next-line @typescript-eslint/unbound-method
   ho: Object.prototype.hasOwnProperty,
   dec: DECIMAL_RE,
+  lng: isLongText,
   regex: getRegex,
   interp: fastCheck,
   rn: rejectsNullAsRequired,
@@ -560,6 +562,9 @@ function fastCheckFinal(def: TAtscriptAnnotatedType<TAtscriptTypeFinal>, value: 
     }
     case 'decimal': {
       return typeof value === 'string' && DECIMAL_RE.test(value) ? PASS : FAIL
+    }
+    case 'long': {
+      return typeof value === 'string' && isLongText(value) ? PASS : FAIL
     }
     default: {
       // Unknown design type — the walk throws.

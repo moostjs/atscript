@@ -157,7 +157,7 @@ Query expressions accept the comparison operators `=`, `!=`, `>`, `>=`, `<`, `<=
 
 A `'value'` argument takes a string, a number or a boolean literal and stores it as written: `@x.default 0` gives the number `0`, `@x.default true` the boolean `true`, `@x.default 'open'` the string `'open'`. Use it for default or example values, where the field's type decides which literal makes sense.
 
-A number or a boolean must fit the annotated field's type: a number literal needs a field that holds numbers, and a boolean literal needs one that holds booleans. A union fits when one of its members does, a scalar merge (`number & number.int`) when every member does, and `unknown` takes any literal. A number on a `decimal` field is accepted and stored as its string (`@x.default 12.50` gives `'12.50'`), the field's runtime type. A field of the wrong type gets an error such as `a number does not fit the field's type (string)`. A string is accepted for any field: by convention, a string on a non-string field is read as JSON (`'[1,2]'`). Readers of the metadata must therefore accept `string | number | boolean`, and `atscript.d.ts` types the key that way.
+A number or a boolean must fit the annotated field's type: a number literal needs a field that holds numbers, and a boolean literal needs one that holds booleans. A union fits when one of its members does, a scalar merge (`number & number.int`) when every member does, and `unknown` takes any literal. A number on a `decimal` or `long` field is accepted and stored as its string, digit for digit (`@x.default 12.50` gives `'12.50'`, `@x.default 42` on a `long` gives `'42'`), the field's runtime type. On a field that is only a `decimal` or only a `long` (`| null` allowed), the literal's text is the value, so a number or a string must already be valid text for that kind, or it is a compile error: `.5` or `1e3` on a `decimal` (`.5 is not a decimal literal: write 0.5`), and on a `long` anything but an integer within ±2^53 written as a long; a larger long is a string literal (`@x.default '9223372036854775807'`). In a union with another member the literal keeps its meaning. A field of the wrong type gets an error such as `a number does not fit the field's type (string)`. A string is accepted for any field: by convention, a string on a non-string field is read as JSON (`'[1,2]'`). Readers of the metadata must therefore accept `string | number | boolean`, and `atscript.d.ts` types the key that way.
 
 ```typescript
 default: new AnnotationSpec({
@@ -624,7 +624,7 @@ new AnnotationSpec({
 
 Available `defType` values:
 
-- Final scalar kinds: `'string'`, `'number'`, `'boolean'`, `'decimal'`, `'phantom'`, `'null'`, `'void'`, `'never'`
+- Final scalar kinds: `'string'`, `'number'`, `'boolean'`, `'decimal'`, `'long'`, `'phantom'`, `'null'`, `'void'`, `'never'`
 - Composite kinds: `'object'`, `'array'`, `'union'`, `'intersection'`
 
 `'object'` matches both interfaces and inline structures; `'union'` / `'intersection'` match group nodes.

@@ -11,11 +11,11 @@ import { schemaDisagreements, valuesFor } from './json-schema-oracle'
 /*
  * JSON schemas (runtime and bundled, compiled by ajv) accept exactly what the validator accepts
  * (`unknownProps: 'ignore'`), for every validation annotation × every kind of type it can
- * annotate (primitives, literals, `decimal`, primitive extensions, arrays, tuples, unions —
- * nullable ones and unions of literals —, objects) × where it is written (a type, a prop, an
- * optional prop, a union, an array element, an alias of an annotated type). The other generators
- * (merge pairs, declaration order, alias equivalence, pattern flags, dense schemas) check their
- * types the same way.
+ * annotate (primitives, literals, `decimal`, `long`, primitive extensions, arrays, tuples,
+ * unions — nullable ones and unions of literals —, objects) × where it is written (a type, a
+ * prop, an optional prop, a union, an array element, an alias of an annotated type). The other
+ * generators (merge pairs, declaration order, alias equivalence, pattern flags, dense schemas)
+ * check their types the same way.
  */
 
 const ANNOTATIONS = [
@@ -40,6 +40,7 @@ const KINDS = [
   'number',
   'boolean',
   'decimal',
+  'long',
   "'ab'",
   '2',
   'true',
@@ -82,6 +83,10 @@ const FIXED: unknown[] = [
   'abcd',
   'A C',
   '1.5',
+  '-0',
+  '+1',
+  '007',
+  '9223372036854775807',
   'x@y.co',
   0,
   1,

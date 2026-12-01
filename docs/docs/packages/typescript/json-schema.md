@@ -194,6 +194,7 @@ A schema accepts exactly the JSON values the validator accepts with `unknownProp
 | Optional prop `p?: T`     | Also accepts `null` (as the validator does): `{ "type": ["string", "null"] }` for a schema of one `type`, else `{ "anyOf": [<T>, { "type": "null" }] }`. Not with `@meta.required` (`null` is rejected there) |
 | Tuple `[A, B]`            | `items: [A, B]`, `additionalItems: false`, `minItems: 2`, `maxItems: 2`                                                                                                                                       |
 | `decimal`                 | `{ "type": "string", "pattern": "^[+-]?\\d+(\\.\\d+)?$" }`                                                                                                                                                    |
+| `long`                    | `{ "type": "string", "pattern": "^(?:0\|-?[1-9]\\d{0,18})$" }` (the int64 range is not in the pattern, see [differences](#differences-from-the-validator))                                                    |
 | `never`                   | `{ "not": {} }` (no value)                                                                                                                                                                                    |
 | `unknown`                 | `{}` (any value)                                                                                                                                                                                              |
 | Pattern props `[/^k/]: T` | `patternProperties`, each pattern excluding the declared prop names (the validator checks only keys the object does not declare)                                                                              |
@@ -207,6 +208,7 @@ JSON Schema cannot express these, so a schema accepts or rejects a few values th
 - **Uniqueness by key props.** `@expect.array.uniqueItems` on an array of objects with `@expect.array.key` props compares the key props only; the schema has no `uniqueItems` there (JSON Schema compares whole items), so it accepts items sharing their keys.
 - **Key order in unique items.** Without key props, the validator compares items as written: `{ "a": 1, "b": 2 }` and `{ "b": 2, "a": 1 }` are different items; JSON Schema `uniqueItems` ignores the order of keys and rejects them.
 - **A key matching several pattern props.** The validator wants it to pass one of them; `patternProperties` wants it to pass all of them.
+- **The range of a `long`.** The pattern allows up to 19 digits; the validator also rejects the 19-digit values beyond the int64 range (`"9223372036854775808"` and above, `"-9223372036854775809"` and below).
 
 `fromJsonSchema()` maps `exclusiveMinimum` / `exclusiveMaximum` back to `@expect.exclusiveMin` / `@expect.exclusiveMax`. It also reads the draft-4 boolean form (`minimum: 0, exclusiveMinimum: true`) as `@expect.exclusiveMin 0`.
 

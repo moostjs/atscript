@@ -60,7 +60,7 @@ A `@db.view.writable` view also gets `static __write: typeof <its @db.view.for t
 
 A type an inherited prop names (via `extends`) that is not in scope in the inheriting file — not imported there, imported but unused, or shadowed by a local declaration of that name — is reached through its file (a package's `.as` by the specifier it is imported by, `import("@acme/models/tables.as")`): `note: import("./tables.as").Status`, `"tags": import("./tables.as").Tags` in `__flat`, `TAtscriptField<import("./tables.as").Meta, "labels">` (since 0.2.30; earlier the bare name: TS2304, `any` under `skipLibCheck`, or the local type).
 
-`decimal` fields are written `decimal` — a global alias of `string` declared by `@atscript/typescript/utils` (every `.d.ts` imports it; since 0.2.30, earlier undeclared → `any`). See [primitives.md](primitives.md).
+`decimal` fields are written `decimal`, `long` fields `long` — global aliases of `string` declared by `@atscript/typescript/utils` (every `.d.ts` imports it; `decimal` since 0.2.30, earlier undeclared → `any`; `long` since 0.2.31). A number literal value arg on a `decimal` / `long` field is emitted as its exact text. See [primitives.md](primitives.md).
 
 The JSDoc blocks in generated `.d.ts` are produced by codegen (entity name + `@see` source link, deprecation notices); source `.as` comments are **not** preserved in output.
 

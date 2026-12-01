@@ -7,7 +7,8 @@ import { PluginManager } from '../plugin/plugin-manager'
 
 /*
  * The `value` argument kind: a string, number or boolean literal. A number / boolean must fit
- * the annotated field's type; a string fits any field.
+ * the annotated field's type; a string fits any field. On a `decimal`-only or `long`-only field
+ * either one is the value's text, so it must be valid text of that kind.
  */
 
 const plugin = {
@@ -162,5 +163,121 @@ annotate A {
   on: boolean
 }`)
     ).toEqual(['@x.default at argument #1 ("value") must be one of [true, false]'])
+  })
+
+  describe('on a long field: right or a compile error', () => {
+    const LONG_RULE =
+      'an integer from -9223372036854775808 to 9223372036854775807, no "+" or leading zeros'
+    const longErrors = (arg: string, type = 'long') =>
+      errors(`interface A {\n  @x.default ${arg}\n  a: ${type}\n}`)
+
+    // WHY: an ordinary small integer is a long's text as written (generators emit `"42"`).
+    it('accepts 42, 0 and the safe-integer bound as numbers', () => {
+      expect(longErrors('42')).toEqual([])
+      expect(longErrors('0', 'long | null')).toEqual([])
+      expect(longErrors('-9007199254740991')).toEqual([])
+    })
+
+    // WHY: "1.5" is no long's text — the validator would drop the default silently at runtime.
+    it('refuses 1.5', () => {
+      expect(longErrors('1.5')).toEqual([
+        `@x.default at argument #1 ("value"): 1.5 is not a long (${LONG_RULE}).`,
+      ])
+    })
+
+    // WHY: a number literal above 2^53 is rounded wherever it is read as a JS number.
+    it('refuses 9007199254740993 as a number, pointing to a string literal', () => {
+      expect(longErrors('9007199254740993')).toEqual([
+        '@x.default at argument #1 ("value"): 9007199254740993 is beyond 2^53, where a number literal loses digits: write it as a string literal (\'9007199254740993\').',
+      ])
+    })
+
+    // WHY: forms other than a long's text are emitted as written and refused by the validator.
+    it('refuses -0, 01, +5, 1e3 and 1.0 as numbers', () => {
+      for (const arg of ['-0', '01', '+5', '1e3', '1.0']) {
+        expect(longErrors(arg), arg).toEqual([
+          `@x.default at argument #1 ("value"): ${arg} is not a long (${LONG_RULE}).`,
+        ])
+      }
+    })
+
+    // WHY: a string literal keeps every digit — the way to write a long beyond 2^53.
+    it("accepts '9007199254740993' and the int64 bounds as strings", () => {
+      expect(longErrors("'9007199254740993'")).toEqual([])
+      expect(longErrors("'9223372036854775807'", 'long | null')).toEqual([])
+      expect(longErrors("'-9223372036854775808'")).toEqual([])
+    })
+
+    // WHY: a string on a long field is the value itself, checked by the validator's rule.
+    it("refuses '-0', '01', '+1' and strings out of the int64 range", () => {
+      expect(longErrors("'-0'")).toEqual([
+        `@x.default at argument #1 ("value"): '-0' is not a long (${LONG_RULE}).`,
+      ])
+      for (const arg of ["'01'", "'+1'", "'9223372036854775808'", "'-9223372036854775809'"]) {
+        expect(longErrors(arg), arg).toHaveLength(1)
+      }
+    })
+
+    // WHY: a boolean is never a long.
+    it('refuses a boolean', () => {
+      expect(longErrors('true')).toEqual([
+        '@x.default at argument #1 ("value"): a boolean does not fit the field\'s type (long).',
+      ])
+    })
+
+    // WHY: a union with another member keeps its literal meaning (a string reads as JSON, a
+    // number fits `number`) — only a long-only field is checked as long text.
+    it('leaves unions with string / number / decimal members as before', () => {
+      expect(longErrors("'auto'", "long | 'auto'")).toEqual([])
+      expect(longErrors('1.5', 'long | number')).toEqual([])
+      expect(longErrors('1.5', 'long | decimal')).toEqual([])
+      expect(longErrors('1.5', 'long | string')).toEqual([])
+    })
+  })
+
+  describe('on a decimal field: right or a compile error', () => {
+    const decimalErrors = (arg: string, type = 'decimal') =>
+      errors(`interface A {\n  @x.default ${arg}\n  a: ${type}\n}`)
+
+    // WHY: a literal in the validator's decimal grammar is emitted as its text and validates.
+    it('accepts 0.5, -12.30, 7 and +5 as numbers and as strings', () => {
+      for (const arg of ['0.5', '-12.30', '7', '+5']) {
+        expect(decimalErrors(arg, 'decimal | null'), arg).toEqual([])
+        expect(decimalErrors(`'${arg}'`), arg).toEqual([])
+      }
+    })
+
+    // WHY: `.5` / `1e3` are emitted as written, fail the validator's grammar and the default
+    // would be dropped silently at runtime.
+    it('refuses .5 and 1e3 with a hint', () => {
+      expect(decimalErrors('.5')).toEqual([
+        '@x.default at argument #1 ("value"): .5 is not a decimal literal: write 0.5.',
+      ])
+      expect(decimalErrors('-.5')).toEqual([
+        '@x.default at argument #1 ("value"): -.5 is not a decimal literal: write -0.5.',
+      ])
+      expect(decimalErrors('1e3')).toEqual([
+        '@x.default at argument #1 ("value"): 1e3 is not a decimal literal: write digits with an optional sign and fraction (-12.30).',
+      ])
+    })
+
+    // WHY: a string on a decimal field is the value itself, checked by the validator's grammar.
+    it("refuses '.5', '1e3' and 'abc' as strings", () => {
+      expect(decimalErrors("'.5'")).toEqual([
+        "@x.default at argument #1 (\"value\"): '.5' is not a decimal: write '0.5'.",
+      ])
+      for (const arg of ["'1e3'", "'abc'", "''"]) {
+        expect(decimalErrors(arg), arg).toHaveLength(1)
+      }
+    })
+
+    // WHY: a union with another member keeps its literal meaning — only a decimal-only field is
+    // checked as decimal text.
+    it('leaves unions with string / number / long members as before', () => {
+      expect(decimalErrors("'n/a'", "decimal | 'n/a'")).toEqual([])
+      expect(decimalErrors('1e3', 'decimal | number')).toEqual([])
+      expect(decimalErrors('.5', 'decimal | long')).toEqual([])
+      expect(decimalErrors("'abc'", 'decimal | number')).toEqual([])
+    })
   })
 })
