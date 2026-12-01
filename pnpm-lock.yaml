@@ -157,10 +157,10 @@ importers:
     devDependencies:
       '@atscript/db':
         specifier: ^0.1.208
-        version: 0.1.208(@atscript/core@packages+core)(@atscript/typescript@0.2.30)(@uniqu/core@0.2.3)
+        version: 0.1.208(@atscript/core@packages+core)(@atscript/typescript@0.2.30)(@uniqu/core@0.3.0)
       '@uniqu/core':
-        specifier: ^0.2.3
-        version: 0.2.3
+        specifier: ^0.3.0
+        version: 0.3.0
       ajv:
         specifier: 8.20.0
         version: 8.20.0
@@ -1854,8 +1854,8 @@ packages:
   '@ungap/structured-clone@1.3.3':
     resolution: {integrity: sha512-60YRaenCQcVjYEKOcG824+DRGGIQ3VKErcBoAEDJZz5bKIs2ZG+X/H9Nk+Q6EVkwJk5QNApxbrc5QtBSwtrXAg==}
 
-  '@uniqu/core@0.2.3':
-    resolution: {integrity: sha512-GQXldbAACfVN+YxkSWgeN5E9SrpYa1CcHDHBSshcNiYI7wua33Od3dK8jJrt2tsckF2WyKM1kZL/nedCujBolQ==}
+  '@uniqu/core@0.3.0':
+    resolution: {integrity: sha512-M7p02FAB5zMmw3Gh6TZ3s3TbgPPpdfDEl9PfAz4RifISHN1ubS0/tv+gqgMZyDCnk6ZzTF0o6uKA/lfR611x/w==}
 
   '@vitejs/plugin-vue@6.0.8':
     resolution: {integrity: sha512-0ZjgOg7oO6farnNGup7yvoM/YXZV84OZxHAwtflItNa/6zzQyVb5LNxyea3FEKEX2XlagIKzrlH7wwxkKgtiew==}
@@ -3587,11 +3587,11 @@ packages:
 
 snapshots:
 
-  '@atscript/db@0.1.208(@atscript/core@packages+core)(@atscript/typescript@0.2.30)(@uniqu/core@0.2.3)':
+  '@atscript/db@0.1.208(@atscript/core@packages+core)(@atscript/typescript@0.2.30)(@uniqu/core@0.3.0)':
     dependencies:
       '@atscript/core': link:packages/core
       '@atscript/typescript': 0.2.30(@atscript/core@packages+core)(@atscript/db@0.1.208)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.8)(wooks@0.8.8)
-      '@uniqu/core': 0.2.3
+      '@uniqu/core': 0.3.0
 
   '@atscript/typescript@0.2.30(@atscript/core@packages+core)(@atscript/db@0.1.208)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.8)(wooks@0.8.8)':
     dependencies:
@@ -3599,7 +3599,7 @@ snapshots:
       '@moostjs/event-cli': 0.7.13(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.8)(moost@0.7.13)(wooks@0.8.8)
       moost: 0.7.13
     optionalDependencies:
-      '@atscript/db': 0.1.208(@atscript/core@packages+core)(@atscript/typescript@0.2.30)(@uniqu/core@0.2.3)
+      '@atscript/db': 0.1.208(@atscript/core@packages+core)(@atscript/typescript@0.2.30)(@uniqu/core@0.3.0)
     transitivePeerDependencies:
       - '@prostojs/logger'
       - '@prostojs/router'
@@ -4817,7 +4817,7 @@ snapshots:
 
   '@ungap/structured-clone@1.3.3': {}
 
-  '@uniqu/core@0.2.3': {}
+  '@uniqu/core@0.3.0': {}
 
   '@vitejs/plugin-vue@6.0.8(vite@7.3.7(@types/node@22.20.1)(jiti@2.6.1)(lightningcss@1.33.0)(tsx@4.21.0)(yaml@2.8.2))(vue@3.5.44(typescript@5.9.3))':
     dependencies:
