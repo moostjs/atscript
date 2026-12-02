@@ -1,3 +1,9 @@
+## [0.2.32](https://github.com/moostjs/atscript/compare/v0.2.31...v0.2.32) (2026-12-02)
+
+
+### Bug Fixes
+
+* require glob ^14.0.7 and minimatch >=11.0.8 (security advisories); bump deps ([b0b215d](https://github.com/moostjs/atscript/commit/b0b215d2c6d65ece73eacaae938f1eb53abaf8fc))
 ## [0.2.31](https://github.com/moostjs/atscript/compare/v0.2.30...v0.2.31) (2026-12-01)
 
 
