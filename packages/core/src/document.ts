@@ -513,6 +513,8 @@ export interface TAtscriptDocConfig {
   plugins?: TAtscriptPlugin[]
   /** The project root of the config the document is read with (see `TAtscriptConfig`). */
   rootDir?: string
+  /** Whether a file (an absolute path) is generated: matched by the config's `generated`. */
+  isGenerated?: (file: string) => boolean
 }
 
 export class AtscriptDoc {
@@ -2988,6 +2990,10 @@ export class AtscriptDoc {
    * document using it without this one (another entry, the target's package built on its own)
    * would not have it. When the target and documents using it belong to another package (see
    * `packageOfFile`), those documents cannot import this one: they get a warning of their own.
+   * Generated documents (`generated` of this document's config: the one a build of this document
+   * uses, whatever config the editor reads another document with) cannot import it either: their
+   * uses do not count — except in the warning of another package's documents, unchanged — and the
+   * declaring document is not advised to import it when generated.
    */
   private unreachableBlockMessages(): TMessages {
     const messages: TMessages = []
@@ -3005,6 +3011,9 @@ export class AtscriptDoc {
     let own: { dir: string } | undefined
     let ownFound = false
     const places = new Map<AtscriptDoc, { other: boolean; path: string }>()
+    // (by this document's config, see above)
+    const isGenerated = (d: AtscriptDoc) =>
+      d.id.startsWith('file://') && !!this.config.isGenerated?.(fileUriToPath(d.id))
     const placeOf = (d: AtscriptDoc) => {
       let place = places.get(d)
       if (!place) {
@@ -3041,12 +3050,20 @@ export class AtscriptDoc {
       const name = owner.node.id
       const declared = placeOf(target)
       // (a type of another package: the files of that package cannot import this one — the
-      // declaring file of this package can, whoever uses the type)
-      const users = missing.map(placeOf)
-      const local = users.filter(u => !(declared.other && u.other))
-      const other = users.filter(u => declared.other && u.other)
+      // declaring file of this package can, whoever uses the type; a generated file is left out
+      // unless it gets the other package's warning)
+      const local: Array<{ path: string }> = []
+      const other: Array<{ path: string }> = []
+      for (const d of missing) {
+        const place = placeOf(d)
+        if (declared.other && place.other) {
+          other.push(place)
+        } else if (!isGenerated(d)) {
+          local.push(place)
+        }
+      }
       if (local.length > 0) {
-        const from = declared.other ? '' : `${declared.path} or from `
+        const from = declared.other || isGenerated(target) ? '' : `${declared.path} or from `
         messages.push({
           severity: 2,
           message: `"${name}" (declared in ${declared.path}) is used by ${pathList(local)} without importing this file (directly or not): this annotate applies only in builds including this file — import it from ${from}the files using "${name}"`,

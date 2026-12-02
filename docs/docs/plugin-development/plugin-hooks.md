@@ -94,6 +94,7 @@ Called at the start of a build, after every plugin's `config()` and before any `
 - **Be idempotent and write a file only when its content changes.** The hook runs again on every build and watch rebuild. A file you rewrite makes a watching bundler rebuild once more; when that run writes nothing, the rebuilds stop. Rewriting an unchanged file every time never stops.
 - **Write atomically.** Runs can overlap: a bundler building several outputs at once, or several test projects in one process sharing the plugin instance. Write each file to a temp file and rename it over the target, so no run reads a half-written file.
 - **Keep it cheap.** It runs before every build and dev server start. Skip the work when the source did not change since the last run (compare its modification time, for example).
+- **List the files you write in `generated`.** Return `{ generated: [...] }` from your `config()` hook: globs relative to `config.rootDir`, or absolute paths (since 0.2.33). They are added to the user's own [`generated`](/packages/typescript/configuration#generated) entries, so your files' uses of a type the user enriches with an `annotate` block do not trigger the warning that they do not import the block's file.
 - **Run a build after changing the source.** The editor does not run the hook: it reads the `.as` files a build left on disk. After you change the source schema, run `asc` (or restart the dev server) once; the editor and a running dev server pick up the rewritten `.as` files.
 
 **Example — Generate `.as` files from a schema document:**
@@ -122,6 +123,9 @@ function writeIfChanged(file: string, content: string) {
 export const schemaPlugin = (options: { source: string; output: string }) =>
   createAtscriptPlugin({
     name: 'schema',
+    config() {
+      return { generated: [options.output] }
+    },
     buildStart(config) {
       const source = readFileSync(path.resolve(config.rootDir, options.source), 'utf8')
       // (`schemaToAtscript`: your converter from the schema document to `.as` text)

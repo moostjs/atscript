@@ -21,6 +21,20 @@ export interface TAtscriptConfigInput {
   plugins?: TAtscriptPlugin[]
   include?: string[]
   exclude?: string[]
+  /**
+   * Generated `.as` files (written by a tool or a plugin, never edited by hand): globs, like
+   * `include`, relative to `rootDir` (absolute paths allowed) — `['src/generated/**']`.
+   *
+   * Each entry names files (a directory needs `/**`); `**` skips dot files, as in `include`; an
+   * entry is never a negation.
+   *
+   * A generated file cannot import the app's files, so its own uses of a type do not count for
+   * the warning of a mutating `annotate` block whose file is not imported by every file using
+   * the type (judged by the config of the block's file). Files of the app using the type
+   * directly still do; a file using it only through generated types is not checked. A plugin's
+   * `config` hook may add entries.
+   */
+  generated?: string[]
   db?: TDbConfig
   /**
    * Extra Atscript models to include in `asc db sync` on top of the compiled

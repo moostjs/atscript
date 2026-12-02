@@ -5,11 +5,13 @@ import path from 'path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { build } from '../build'
+import type { TAtscriptConfig } from '../config'
 
 // The warning of a mutating `annotate` block whose target is used by files that do not import
 // the block's file: files of the block's own package can import it; files of another package
 // (a dependency, a linked workspace package) cannot — they get advice of their own, and are
-// named by package instead of by a relative path.
+// named by package instead of by a relative path. Generated files (the config's `generated`)
+// cannot import it either: their uses do not count.
 
 const dirs: string[] = []
 
@@ -20,7 +22,7 @@ afterEach(() => {
 })
 
 function makeTree(files: Record<string, string>): string {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'atscript-block-pkg-')))
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'atscript-block-')))
   dirs.push(root)
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(root, name)), { recursive: true })
@@ -36,9 +38,14 @@ const BLOCK = (from: string) =>
 const USES = (name: string, from: string) =>
   `import { T } from '${from}'\nexport interface ${name} {\n  t: T\n}\n`
 
-/** The warnings of `file` after building `entries` of `rootDir`. */
-async function warnings(rootDir: string, entries: string[], file: string) {
-  const repo = await build({ rootDir, entries })
+/** The warnings of `file` after building `entries` of `rootDir` (with `config`). */
+async function warnings(
+  rootDir: string,
+  entries: string[],
+  file: string,
+  config?: TAtscriptConfig
+) {
+  const repo = await build({ ...config, rootDir, entries })
   const diagnostics = await repo.diagnostics()
   const messages = diagnostics.get(`file://${path.join(rootDir, file)}`) ?? []
   return messages.filter(m => m.severity === 2).map(m => m.message)
@@ -153,6 +160,75 @@ describe('the warning of a block not reachable from the files using its target',
     expect(await warnings(root, ['main.as', 'p.as', 'r.as'], 'r.as')).toEqual([
       LOCAL('lib-a/t.as', './p.as', 'the files using "T"'),
       OTHER('lib-a/t.as', 'lib-a/u.as'),
+    ])
+  })
+})
+
+describe("the config's generated files", () => {
+  /** A generated file declaring `T` and using it. */
+  const GEN = `${T}export interface G {\n  t: T\n}\n`
+  const tree = (files: Record<string, string> = {}) =>
+    makeTree({ 'gen/t.as': GEN, 'r.as': BLOCK('./gen/t'), ...files })
+
+  it('their uses do not count', async () => {
+    const root = tree()
+    const entries = ['gen/t.as', 'r.as']
+    expect(await warnings(root, entries, 'r.as')).toEqual([
+      LOCAL('./gen/t.as', './gen/t.as', './gen/t.as or from the files using "T"'),
+    ])
+    expect(await warnings(root, entries, 'r.as', { generated: ['gen/**'] })).toEqual([])
+  })
+
+  it('files of the app still warn, not advised to import from the generated file', async () => {
+    const root = tree({ 'p.as': USES('P', './gen/t') })
+    expect(
+      await warnings(root, ['gen/t.as', 'p.as', 'r.as'], 'r.as', { generated: ['gen/**'] })
+    ).toEqual([LOCAL('./gen/t.as', './p.as', 'the files using "T"')])
+  })
+
+  it('a declaring file not generated: still advised, a generated file using the type not named', async () => {
+    const root = makeTree({
+      't.as': T,
+      'gen/u.as': USES('U', '../t'),
+      'p.as': USES('P', './t'),
+      'r.as': BLOCK('./t'),
+    })
+    expect(
+      await warnings(root, ['gen/u.as', 'p.as', 'r.as'], 'r.as', { generated: ['gen/**'] })
+    ).toEqual([LOCAL('./t.as', './p.as', './t.as or from the files using "T"')])
+  })
+
+  it('files of another package: their warning stays, even when matched', async () => {
+    const root = makeTree({
+      'app/package.json': pkg('app'),
+      'app/main.as': "import { U } from '../lib/u'\nexport interface M {\n  u: U\n}\n",
+      'app/gen/p.as': USES('P', '../../lib/t'),
+      'app/r.as': BLOCK('../lib/t'),
+      'lib/package.json': pkg('lib'),
+      'lib/t.as': T,
+      'lib/u.as': USES('U', './t'),
+    })
+    const app = path.join(root, 'app')
+    const entries = ['main.as', 'gen/p.as', 'r.as']
+    expect(await warnings(app, entries, 'r.as')).toEqual([
+      LOCAL('lib/t.as', './gen/p.as', 'the files using "T"'),
+      OTHER('lib/t.as', 'lib/u.as'),
+    ])
+    // (the generated file of the block's own package no longer counts; the other package's does)
+    expect(await warnings(app, entries, 'r.as', { generated: ['gen/**', '../lib/**'] })).toEqual([
+      OTHER('lib/t.as', 'lib/u.as'),
+    ])
+  })
+
+  it("a plugin's entries are added to the config's", async () => {
+    const root = tree({ 'plugin/u.as': USES('U', '../gen/t') })
+    const entries = ['gen/t.as', 'plugin/u.as', 'r.as']
+    const plugin = { name: 'gen', config: () => ({ generated: ['plugin/**'] }) }
+    expect(
+      await warnings(root, entries, 'r.as', { generated: ['gen/**'], plugins: [plugin] })
+    ).toEqual([])
+    expect(await warnings(root, entries, 'r.as', { generated: ['gen/**'] })).toEqual([
+      LOCAL('./gen/t.as', './plugin/u.as', 'the files using "T"'),
     ])
   })
 })

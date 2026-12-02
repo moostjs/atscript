@@ -7,6 +7,7 @@ import type { AnnotationSpec } from '../annotations'
 import { forEachAnnotationSpec } from '../annotations'
 import type { TOutput } from '../build'
 import type { TAtscriptConfig } from '../config'
+import { generatedMatcher } from '../config/generated'
 import { getDefaultAtscriptConfig } from '../default-atscript-config'
 import type { AtscriptDoc, TAtscriptDocConfig } from '../document'
 import { SemanticPrimitiveNode } from '../parser/nodes'
@@ -53,6 +54,7 @@ export class PluginManager {
         this._docConfig.annotations = { ...raw.annotations }
       }
       this._docConfig.unknownAnnotation = raw?.unknownAnnotation
+      this._docConfig.isGenerated = generatedMatcher(raw.generated, raw.rootDir)
       this._docConfig.rootDir =
         this.root ??
         (this.cfg.rootDir && path.isAbsolute(this.cfg.rootDir) ? this.cfg.rootDir : undefined)

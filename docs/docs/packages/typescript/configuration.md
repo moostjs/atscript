@@ -22,11 +22,31 @@ export default defineConfig({
 | `rootDir`           | `string`                            | Config file's directory | Directory containing your `.as` files. A relative path is relative to the config file's directory, wherever `asc`, the bundler or the editor runs from                                                                                      |
 | `include`           | `string[]`                          | `['**/*.as']`           | Glob patterns for `.as` files to compile. Exclude test-fixture directories (`**/test/**`, `**/__test__/**`, `**/__tests__/**`) — see [Testing Fixtures](/packages/typescript/testing-fixtures) for the dedicated fixture-compilation helper |
 | `exclude`           | `string[]`                          | `['node_modules']`      | Glob patterns to ignore                                                                                                                                                                                                                     |
+| `generated`         | `string[]`                          | —                       | `.as` files a tool or plugin generates — see [`generated`](#generated) (since 0.2.33)                                                                                                                                                       |
 | `format`            | `string`                            | Plugin-dependent        | Default output format for [CLI](/packages/typescript/cli). The TypeScript plugin supports `'dts'` (type declarations) and `'js'` (runtime code); defaults to `dts` when omitted                                                             |
 | `unknownAnnotation` | `'error' \| 'warn' \| 'allow'`      | `'error'`               | How to handle annotations not defined in config                                                                                                                                                                                             |
 | `plugins`           | `TAtscriptPlugin[]`                 | `[]`                    | Active plugins                                                                                                                                                                                                                              |
 | `annotations`       | `object`                            | —                       | Custom annotation definitions (see [Custom Annotations](/packages/typescript/custom-annotations))                                                                                                                                           |
 | `models`            | `() => unknown \| Promise<unknown>` | —                       | Extra Atscript models for [`asc db sync`](/packages/typescript/cli#models-that-ship-inside-packages), on top of the compiled `.as` files (since 0.1.90)                                                                                     |
+
+### `generated`
+
+List the `.as` files that a tool or a plugin writes and you never edit by hand, for example types generated from an OpenAPI or OData document:
+
+```typescript
+export default defineConfig({
+  plugins: [ts()],
+  generated: ['src/generated/**'],
+})
+```
+
+The globs are relative to `rootDir`, like `include`. Absolute paths are allowed too.
+
+- **An entry names files.** A directory needs `/**`: `src/generated/**`, not `src/generated`.
+- **`**` does not match dot files and folders**, as in `include`. Name them: `.generated/**`.
+- **An entry is never a negation.** A leading `!` is part of the path; there is no way to leave files out of an entry.
+
+A generated file cannot import your own files, so its uses of a type you enrich with an `annotate` block of your own do not count for the warning about files using the type without importing the block's file — see [Enriching generated types](/packages/typescript/ad-hoc-annotations#enriching-generated-types). The entries are read from the config of the block's file, in a build and in the editor alike. A plugin can add entries from its [`config()` hook](/plugin-development/plugin-hooks#config).
 
 ### `models`
 

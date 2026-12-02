@@ -62,8 +62,10 @@ entries: ['types/user.as', 'types/product.as']
 - **Description:** Glob patterns for files to include
 
 ```javascript
-include: ['**/*.as', '!**/*.test.as']
+include: ['src/**/*.as']
 ```
+
+Entries are never negations — list files to skip in `exclude`.
 
 #### `exclude`
 
@@ -74,6 +76,18 @@ include: ['**/*.as', '!**/*.test.as']
 ```javascript
 exclude: ['**/temp/**', '**/*.draft.as']
 ```
+
+#### `generated`
+
+- **Type:** `string[]`
+- **Default:** —
+- **Description:** Glob patterns for `.as` files a tool or a plugin generates, which you never edit by hand (since 0.2.33). Like `include`, they are relative to `rootDir`; absolute paths are allowed too. Each entry names files, so a directory needs `/**` (`src/generated/**`, not `src/generated`). As in `include`, `**` does not match dot files and folders: name them (`.generated/**`). An entry is never a negation: a leading `!` is part of the path.
+
+```javascript
+generated: ['src/generated/**']
+```
+
+See [Enriching generated types](/packages/typescript/ad-hoc-annotations#enriching-generated-types). A plugin can add entries from its [`config()` hook](/plugin-development/plugin-hooks#config).
 
 #### `unknownAnnotation`
 

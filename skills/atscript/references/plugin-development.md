@@ -63,7 +63,8 @@ Since 0.2.19. Write `.as` files generated from another source (OpenAPI document,
 | 2 | Called by `build()` / `asc` (once per build) and `unplugin-atscript` (every build, every watch rebuild, dev server start). The editor **never** calls it: after changing the source schema, run `asc` once. |
 | 3 | May run several times per process, and runs may overlap (parallel builds, test projects sharing a plugin instance) → idempotent; write each file atomically (temp file + rename) and only when its content changes (a rewrite of an unchanged file re-triggers a watching bundler forever). |
 | 4 | Array order, each awaited; a throw fails the build. Keep it cheap (skip when the source is unchanged). |
-| 5 | Do not generate in the plugin factory: it runs whenever the config is evaluated (editor, every tool), has no resolved root, and a throw there fails the config load. |
+| 5 | List the files you write: `config() { return { generated: [...] } }` — globs relative to `config.rootDir` or absolute (since 0.2.33), added to the user's `generated`. Users enriching your types with their own `annotate` blocks then get no warning for your files' uses (they can't import user files). |
+| 6 | Do not generate in the plugin factory: it runs whenever the config is evaluated (editor, every tool), has no resolved root, and a throw there fails the config load. |
 
 ### `resolve(id)` / `load(id)`
 

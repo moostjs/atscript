@@ -3,6 +3,7 @@ import { tmpdir } from 'os'
 import path from 'path'
 import { pathToFileURL } from 'url'
 
+import { build } from '@atscript/core'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TextDocument } from 'vscode-languageserver-textdocument'
@@ -505,4 +506,80 @@ describe('the config files the language server watches', () => {
       expect((s.repo as any).atscripts.size).toBe(2)
     })
   }
+})
+
+/** A generated file: `Books`, used by `Authors`. */
+const CATALOG =
+  'export interface Books {\n  title: string\n}\nexport interface Authors {\n  books: Books[]\n}\n'
+
+/** A block annotating the `Books` of `from`. */
+const ANNOTATE = (from: string) =>
+  `import { Books } from '${from}'\nannotate Books {\n  @meta.label 'T'\n  title\n}\n`
+
+/** The warnings sent for `file` of `dir`. */
+const warnings = (s: ReturnType<typeof server>, dir: string, file: string) =>
+  (s.sent.get(uriOf(dir, file)) ?? [])
+    .filter((m: any) => m.severity === 2)
+    .map((m: any) => m.message as string)
+
+/*
+ * The config's `generated` files, resolved against the root of the config file: their uses of a
+ * type do not count for the warning of a mutating `annotate` block whose file they do not import.
+ * Every document is judged by the config of the block's document (the one a build of it uses),
+ * whatever config the editor reads that document with.
+ */
+describe("the config's generated files in the language server", () => {
+  it('matched: no warning; the entry removed: the warning', async () => {
+    const dir = tmpProject({
+      'atscript.config.mjs': configSource("{ generated: ['generated/**'] }"),
+      'generated/catalog.as': CATALOG,
+      'catalog.ui.as': ANNOTATE('./generated/catalog'),
+    })
+    const s = server(dir)
+
+    await s.handlers['workspace/files'](
+      ['generated/catalog.as', 'catalog.ui.as'].map(f => uriOf(dir, f))
+    )
+    await s.settle()
+    expect(s.sent.has(uriOf(dir, 'catalog.ui.as'))).toBe(true)
+    expect(warnings(s, dir, 'catalog.ui.as')).toEqual([])
+
+    await configFile(
+      s,
+      path.join(dir, 'atscript.config.mjs'),
+      configSource('{}'),
+      FileChangeType.Changed
+    )
+    expect(warnings(s, dir, 'catalog.ui.as')).toEqual([
+      expect.stringContaining(
+        '"Books" (declared in ./generated/catalog.as) is used by ./generated/catalog.as without importing this file'
+      ),
+    ])
+  })
+
+  it("a generated file outside the block's config, with no config of its own: as in a build", async () => {
+    const dir = tmpProject({
+      'app/atscript.config.mjs': configSource("{ generated: ['../shared/gen/**'] }"),
+      'app/catalog.ui.as': ANNOTATE('../shared/gen/catalog'),
+      'shared/gen/catalog.as': CATALOG,
+    })
+    const s = server(dir)
+
+    await s.handlers['workspace/files'](
+      ['shared/gen/catalog.as', 'app/catalog.ui.as'].map(f => uriOf(dir, f))
+    )
+    await s.settle()
+    expect(s.sent.has(uriOf(dir, 'app/catalog.ui.as'))).toBe(true)
+    expect(warnings(s, dir, 'app/catalog.ui.as')).toEqual([])
+
+    // (a build with the block's config: no warning either)
+    const repo = await build({
+      rootDir: path.join(dir, 'app'),
+      entries: ['catalog.ui.as'],
+      generated: ['../shared/gen/**'],
+    })
+    const diagnostics = await repo.diagnostics()
+    const built = diagnostics.get(uriOf(dir, 'app/catalog.ui.as')) ?? []
+    expect(built.filter(m => m.severity === 2)).toEqual([])
+  })
 })
