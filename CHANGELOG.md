@@ -1,3 +1,9 @@
+## [0.2.33](https://github.com/moostjs/atscript/compare/v0.2.32...v0.2.33) (2026-12-02)
+
+
+### Features
+
+* **core:** generated config key, uses inside generated files no longer warn about unimported annotate ([627ca3c](https://github.com/moostjs/atscript/commit/627ca3c6a67516a5fd7465ac2c1c47e455c489f7))
 ## [0.2.32](https://github.com/moostjs/atscript/compare/v0.2.31...v0.2.32) (2026-12-02)
 
 
