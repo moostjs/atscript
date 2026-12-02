@@ -2,6 +2,7 @@
 import asLogo from '../../public/logo.svg?raw'
 import asUiLogo from '../../public/atscript-ui-logo.svg?raw'
 import asDbLogo from '../../public/atscript-db-logo.svg?raw'
+import asOdataLogo from '../../public/atscript-odata-logo.svg?raw'
 import code from './icons/code.svg?raw'
 import mongodb from './icons/mongodb.svg?raw'
 import mysql from './icons/mysql.svg?raw'
@@ -68,6 +69,11 @@ export const roadmapIcons = {
     svg: asDbLogo,
     color: '#0F80CC',
     background: 'rgba(15, 128, 204, 0.11)',
+  },
+  atscriptOdata: {
+    svg: asOdataLogo,
+    color: '#471AEC',
+    background: 'rgba(71, 26, 236, 0.11)',
   },
   framework: {
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 3l8.5 4.9v8.2L12 21l-8.5-4.9V7.9z"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.5 7.9L12 12.8m0 0l8.5-4.9M12 12.8V21"/></svg>',

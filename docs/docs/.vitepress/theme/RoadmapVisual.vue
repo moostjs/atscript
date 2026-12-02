@@ -36,6 +36,14 @@ const todayItems = [
     href: 'https://ui.atscript.dev/',
     accent: true,
   },
+  {
+    icon: 'atscriptOdata',
+    title: 'Atscript OData',
+    desc: 'Typed OData v2/v4 apps: models from $metadata, Vue tables, forms and value helps.',
+    chips: ['OData v2', 'OData v4', 'Value helps'],
+    href: 'https://odata.atscript.dev/',
+    accent: true,
+  },
 ]
 
 const plannedItems = [

@@ -347,14 +347,22 @@ export default defineConfig({
 
     nav: [
       { text: 'TypeScript', link: '/packages/typescript/' },
-      { text: 'Database', link: 'https://db.atscript.dev/' },
-      { text: 'UI', link: 'https://ui.atscript.dev/' },
-      { text: 'Ecosystem', link: '/roadmap' },
       { text: 'VSCode', link: '/packages/vscode/' },
       { text: 'Moost Validator', link: '/packages/moost-validator/' },
       {
         text: 'Plugin Dev (Early)',
         items: [{ text: 'Creating a Plugin (Early)', link: '/plugin-development/' }],
+      },
+      {
+        text: 'Ecosystem',
+        items: [
+          { text: 'Overview', link: '/roadmap' },
+          { text: 'Atscript DB', link: 'https://db.atscript.dev/' },
+          { text: 'Atscript UI', link: 'https://ui.atscript.dev/' },
+          { text: 'Atscript OData', link: 'https://odata.atscript.dev/' },
+          { text: 'Moost', link: 'https://moost.org/' },
+          { text: 'Aooth', link: 'https://aooth.moost.org/' },
+        ],
       },
     ],
 

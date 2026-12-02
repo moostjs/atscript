@@ -19,4 +19,5 @@ The Atscript stack is built on three layers:
 - [TypeScript Quick Start](/packages/typescript/quick-start)
 - [DB Quick Start](https://db.atscript.dev/guide/quick-start)
 - [UI Quick Start](https://ui.atscript.dev/guide/quick-start)
+- [OData Quick Start](https://odata.atscript.dev/guide/quick-start)
 - [Why Atscript?](/packages/typescript/why-atscript)
