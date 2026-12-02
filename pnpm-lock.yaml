@@ -159,8 +159,8 @@ importers:
         version: 0.7.14
     devDependencies:
       '@atscript/db':
-        specifier: ^0.1.210
-        version: 0.1.210(@atscript/core@packages+core)(@atscript/typescript@0.2.32)(@uniqu/core@0.3.0)
+        specifier: ^0.1.211
+        version: 0.1.211(@atscript/core@packages+core)(@atscript/typescript@0.2.33)(@uniqu/core@0.3.0)
       '@uniqu/core':
         specifier: ^0.3.0
         version: 0.3.0
@@ -220,18 +220,18 @@ importers:
 
 packages:
 
-  '@atscript/db@0.1.210':
-    resolution: {integrity: sha512-NB3gBbdr5nGZxEDjhf8nFJdeAszblk+hF5du1DT9QVGapcqObLLgHMPosqZ7olMWsvVPi33zGr28JDqAO69TWg==}
+  '@atscript/db@0.1.211':
+    resolution: {integrity: sha512-pSd62FDiYbIAi/ahABjETgt9qkQipNEJka581FuCrKIf8E9Ybt80kAArRO0g91acLeG1iO4sCjH1/YY6EPM17g==}
     peerDependencies:
-      '@atscript/core': ^0.2.32
-      '@atscript/typescript': ^0.2.32
+      '@atscript/core': ^0.2.33
+      '@atscript/typescript': ^0.2.33
       '@uniqu/core': ^0.3.0
 
-  '@atscript/typescript@0.2.32':
-    resolution: {integrity: sha512-dWBu47sXGfSTVIlr7xzXeND7vPBFe/LyatI+kDxTES7TJMt6AxLziobc+qt9GWIRU2AaxMVcmXjy982jvmg8Iw==}
+  '@atscript/typescript@0.2.33':
+    resolution: {integrity: sha512-pi1sidj6q14c+LWx4Nv3eTHEZ8yAhHzitsvcAuRiFRt40ugkkhg2K4AbZ+mhNkc0M/lMtyuZaY+OXeVkg+lHlw==}
     hasBin: true
     peerDependencies:
-      '@atscript/core': ^0.2.32
+      '@atscript/core': ^0.2.33
       '@atscript/db': ^0.1.159
     peerDependenciesMeta:
       '@atscript/db':
@@ -3590,19 +3590,19 @@ packages:
 
 snapshots:
 
-  '@atscript/db@0.1.210(@atscript/core@packages+core)(@atscript/typescript@0.2.32)(@uniqu/core@0.3.0)':
+  '@atscript/db@0.1.211(@atscript/core@packages+core)(@atscript/typescript@0.2.33)(@uniqu/core@0.3.0)':
     dependencies:
       '@atscript/core': link:packages/core
-      '@atscript/typescript': 0.2.32(@atscript/core@packages+core)(@atscript/db@0.1.210)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.9)(wooks@0.8.9)
+      '@atscript/typescript': 0.2.33(@atscript/core@packages+core)(@atscript/db@0.1.211)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.9)(wooks@0.8.9)
       '@uniqu/core': 0.3.0
 
-  '@atscript/typescript@0.2.32(@atscript/core@packages+core)(@atscript/db@0.1.210)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.9)(wooks@0.8.9)':
+  '@atscript/typescript@0.2.33(@atscript/core@packages+core)(@atscript/db@0.1.211)(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.9)(wooks@0.8.9)':
     dependencies:
       '@atscript/core': link:packages/core
       '@moostjs/event-cli': 0.7.14(@prostojs/logger@0.4.3)(@prostojs/router@0.3.7)(@wooksjs/event-core@0.8.9)(moost@0.7.14)(wooks@0.8.9)
       moost: 0.7.14
     optionalDependencies:
-      '@atscript/db': 0.1.210(@atscript/core@packages+core)(@atscript/typescript@0.2.32)(@uniqu/core@0.3.0)
+      '@atscript/db': 0.1.211(@atscript/core@packages+core)(@atscript/typescript@0.2.33)(@uniqu/core@0.3.0)
     transitivePeerDependencies:
       - '@prostojs/logger'
       - '@prostojs/router'
