@@ -1,3 +1,9 @@
+## [0.2.34](https://github.com/moostjs/atscript/compare/v0.2.33...v0.2.34) (2026-12-03)
+
+
+### Features
+
+* **core:** export annotate X re-exports the annotated type, so importing it loads the block; re-export cycles are compile errors ([a555dad](https://github.com/moostjs/atscript/commit/a555dadd4adbc6f2e3e4b023624db15b3465d88a))
 ## [0.2.33](https://github.com/moostjs/atscript/compare/v0.2.32...v0.2.33) (2026-12-02)
 
 
