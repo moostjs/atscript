@@ -227,4 +227,36 @@ export interface CH {
     expect(line('a')).toBe('  a?: string /* k */')
     expect(line('b')).toBe('  b?: string /* k */')
   })
+
+  // WHY: the type-only marker of `decimal` / `long` makes them extend `object`; a step through
+  // them must still give nothing, like through any scalar (not `length`, not the marker).
+  it('a decimal / long branch gives no field', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'atscript-dts-paths-'))
+    dirs.push(dir)
+    writeFileSync(
+      path.join(dir, 'use.ts'),
+      [
+        "import type { TAtscriptField } from '@atscript/typescript/utils'",
+        'type Eq<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false',
+        "export const a: Eq<TAtscriptField<{ length: string } | decimal, 'length'>, string> = true",
+        "export const b: Eq<TAtscriptField<decimal, '__exactNumeric'>, never> = true",
+        "export const c: Eq<TAtscriptField<long | { work: number }, 'work'>, number> = true",
+        "export const d: Eq<TAtscriptField<long, 'length'>, never> = true",
+      ].join('\n')
+    )
+    const program = ts.createProgram([path.join(dir, 'use.ts')], {
+      strict: true,
+      noEmit: true,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      target: ts.ScriptTarget.ES2022,
+      types: [],
+      paths: { '@atscript/typescript/utils': [path.resolve(__dirname, '../utils.ts')] },
+    })
+    const messages = ts
+      .getPreEmitDiagnostics(program)
+      .filter(d => d.file?.fileName.endsWith('use.ts'))
+      .map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'))
+    expect(messages).toEqual([])
+  }, 60_000)
 })

@@ -20,8 +20,9 @@ import { block } from './dts-flat'
 /*
  * What the `.d.ts` gives the DB layer's typings, compiled with tsc (`skipLibCheck: false`, no
  * global declaring `decimal` but the one `@atscript/typescript/utils` ships):
- * - `decimal` is `string` (a global type of `@atscript/typescript/utils`, which every generated
- *   `.d.ts` imports);
+ * - `decimal` / `long` are `string` with a type-only `__exactNumeric` marker (global types of
+ *   `@atscript/typescript/utils`, which every generated `.d.ts` imports): plain strings assign to
+ *   them, they read as strings, and typed queries tell them from `string`;
  * - `__navProps` holds the target classes (`typeof Author`), so a relation's filter and `$with`
  *   read the target's statics — an inherited nav prop whose table is not in scope is reached
  *   through `import("./x.as")`;
@@ -104,9 +105,16 @@ function check(dir: string, use: string[]): string[] {
 }
 
 const EQ = 'type Eq<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false'
+/**
+ * Whether a field type carries the exact-number marker (`@uniqu/core`'s `ExactNumeric` check,
+ * which lets `sum` / `avg` take it): `Eq` alone can't tell, a plain `string` and `decimal` assign
+ * both ways.
+ */
+const EXACT =
+  'type Exact<T> = [NonNullable<T>] extends [{ readonly __exactNumeric?: true }] ? true : false'
 
 describe('.d.ts: decimal', () => {
-  it('is `string`, from the global type of @atscript/typescript/utils', async () => {
+  it('is a marked `string`, from the global type of @atscript/typescript/utils', async () => {
     const { dir, text } = await dts({
       'a.as': `
 export interface Price {
@@ -130,10 +138,23 @@ export interface Coffee {
         "import type { FlatOf, OwnPropsOf } from '@atscript/typescript/utils'",
         "import type { FilterExpr } from '@uniqu/core'",
         EQ,
-        "export const a: Eq<Price['price'], string> = true",
-        "export const b: Eq<Price['score'], string | undefined> = true",
-        "export const c: Eq<FlatOf<typeof Coffee>['price'], string> = true",
+        EXACT,
+        "export const a: Eq<Price['price'], decimal> = true",
+        "export const b: Eq<Price['score'], decimal | undefined> = true",
+        "export const c: Eq<FlatOf<typeof Coffee>['price'], decimal> = true",
+        // (the marker reaches every typing a query layer reads; a plain string has none)
+        "export const xa: Exact<Price['price']> = true",
+        "export const xb: Exact<Price['score']> = true",
+        "export const xc: Exact<FlatOf<typeof Coffee>['price']> = true",
+        "export const xd: Exact<OwnPropsOf<typeof Coffee>['price']> = true",
+        'export const xs: Exact<string> = false',
         "export const ok: Price = { price: '12.50' }",
+        // (a plain string assigns to a decimal; a decimal reads as a string)
+        "declare const text: string, price: Price['price']",
+        'export const fromText: Price = { price: text }',
+        'export const asText: string = price',
+        'export const len: number = price.length',
+        `export const tpl: \`\${string} EUR\` = \`\${price} EUR\``,
         '// @ts-expect-error a decimal is its text',
         'export const num: Price = { price: 1 }',
         // (peer probe P02d: a wrong value in a decimal field's filter)
@@ -158,7 +179,7 @@ export interface Coffee {
 
 describe('.d.ts: long', () => {
   // WHY: a long is its text in TS too — the global alias must ship and type fields and filters.
-  it('is `string`, from the global type of @atscript/typescript/utils', async () => {
+  it('is a marked `string`, from the global type of @atscript/typescript/utils', async () => {
     const { dir, text } = await dts({
       'a.as': `
 export interface Counter {
@@ -183,12 +204,23 @@ export interface Event {
         "import type { FlatOf, OwnPropsOf, PrimaryKeyOf } from '@atscript/typescript/utils'",
         "import type { FilterExpr } from '@uniqu/core'",
         EQ,
-        "export const a: Eq<Counter['value'], string> = true",
-        "export const b: Eq<Counter['peak'], string | undefined> = true",
-        "export const c: Eq<Counter['history'], string[]> = true",
-        "export const d: Eq<FlatOf<typeof Event>['seq'], string> = true",
-        'export const e: Eq<PrimaryKeyOf<typeof Event>, string> = true',
+        EXACT,
+        "export const a: Eq<Counter['value'], long> = true",
+        "export const b: Eq<Counter['peak'], long | undefined> = true",
+        "export const c: Eq<Counter['history'], long[]> = true",
+        "export const d: Eq<FlatOf<typeof Event>['seq'], long> = true",
+        'export const e: Eq<PrimaryKeyOf<typeof Event>, long> = true',
+        "export const xa: Exact<Counter['value']> = true",
+        "export const xb: Exact<Counter['peak']> = true",
+        "export const xc: Exact<Counter['history'][number]> = true",
+        "export const xd: Exact<OwnPropsOf<typeof Event>['seq']> = true",
+        'export const xe: Exact<PrimaryKeyOf<typeof Event>> = true',
+        'export const xs: Exact<string> = false',
         "export const ok: Counter = { value: '9223372036854775807', history: [] }",
+        "declare const id: string, seq: Event['seq']",
+        'export const fromText: Counter = { value: id, history: [id] }',
+        'export const len: number = seq.length',
+        'export const big: bigint = BigInt(seq)',
         '// @ts-expect-error a long is its text',
         'export const num: Counter = { value: 1, history: [] }',
         "export const fOk: FilterExpr<OwnPropsOf<typeof Event>> = { seq: { $gt: '10' } }",

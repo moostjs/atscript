@@ -39,21 +39,23 @@ export type FlatOf<T> = T extends { __flat: infer F }
 /**
  * The type of field `K` of `T`: one step of a type path (`T.a.b`) in generated `.d.ts` files.
  * Each object branch of `T` that declares `K` gives its field (an optional field:
- * `| undefined`); other branches (`null`, scalars, arrays, objects without `K` — a key only
- * pattern props match is not a field) give nothing. A path through a union names the union of
- * the fields, as in the `.as` file.
+ * `| undefined`); other branches (`null`, scalars including `decimal` / `long`, arrays, objects
+ * without `K` — a key only pattern props match is not a field) give nothing. A path through a
+ * union names the union of the fields, as in the `.as` file.
  */
 export type TAtscriptField<T, K extends PropertyKey> = T extends readonly unknown[]
   ? never
-  : T extends object
-    ? string extends keyof T
-      ? TDeclaredField<T, K>
-      : number extends keyof T
+  : T extends string
+    ? never
+    : T extends object
+      ? string extends keyof T
         ? TDeclaredField<T, K>
-        : K extends keyof T
-          ? T[K]
-          : never
-    : never
+        : number extends keyof T
+          ? TDeclaredField<T, K>
+          : K extends keyof T
+            ? T[K]
+            : never
+      : never
 
 /** {@link TAtscriptField} of `T` with an index signature: its declared keys only. */
 type TDeclaredField<T, K extends PropertyKey> = K extends keyof {

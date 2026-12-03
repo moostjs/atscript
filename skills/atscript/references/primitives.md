@@ -6,8 +6,8 @@
 | ----------- | ----------- | --------------------------------------------------------------------------------- |
 | `string`    | `string`    |                                                                                   |
 | `number`    | `number`    | JS float: integers exact to 2^53, fractions binary (`0.1 + 0.2 ≠ 0.3`). Use `number.int` for integers. |
-| `decimal`   | `string`    | Arbitrary-precision. For money/financial. Maps to SQL `DECIMAL`. TS: see below.   |
-| `long`      | `string`    | Signed 64-bit integer as canonical text (`"9223372036854775807"`), exact in every language. Since 0.2.31. See below. |
+| `decimal`   | `decimal` (marked `string`) | Arbitrary-precision. For money/financial. Maps to SQL `DECIMAL`. TS: see below.   |
+| `long`      | `long` (marked `string`) | Signed 64-bit integer as canonical text (`"9223372036854775807"`), exact in every language. Since 0.2.31. See below. |
 | `boolean`   | `boolean`   |                                                                                   |
 | `null`      | `null`      |                                                                                   |
 | `undefined` | `void`      |                                                                                   |
@@ -81,7 +81,7 @@ Pick a numeric type: `number` (JS double; exact integers to 2^53) · `number.int
 | 5   | Served/serialized types carry `designType: "long"`; an older runtime throws `Unknown type "long"` → upgrade clients with servers.                                          |
 | 6   | Coercion (`coerceForType`, `@Query`) keeps long text as is and never turns a number into a long. In a union with `number` declare `long` / `decimal` FIRST (`number \| long` rounds big text): [validation.md](validation.md#coercefortype--string-transport-coercion) rule 1. |
 
-`decimal` / `long` in TS (`decimal` since 0.2.30, `long` since 0.2.31): global `type decimal = string` / `type long = string` declared by `@atscript/typescript/utils` (every generated `.d.ts` imports it). Write decimal / long values and DB filter operands as strings (`{ price: { $gt: '10' } }`; a number fails to compile). Hovers show `string`. Never declare your own global `decimal` or `long` — delete an old workaround (redundant; `Duplicate identifier 'decimal'`: in a `.d.ts` like `env.d.ts` under `skipLibCheck: false`, in a `.ts` module's `declare global` even under `skipLibCheck: true`). Two `@atscript/typescript` versions in one program each declare it (`Duplicate identifier` under `skipLibCheck: false`): keep one version. Before 0.2.30: undeclared → `any`.
+`decimal` / `long` in TS (`decimal` since 0.2.30, `long` since 0.2.31): global `type decimal = string & { readonly __exactNumeric?: true }` (`long` the same) declared by `@atscript/typescript/utils` (every generated `.d.ts` imports it). The marker is type-only (never set): a plain string assigns to it and it reads as a string, but typed queries tell it from `string` (typed aggregates: `sum` / `avg` take number, decimal and long fields, not `string` ones; since 0.2.35, earlier a plain `string` alias). Write decimal / long values and DB filter operands as strings (`{ price: { $gt: '10' } }`; a number fails to compile). Hovers and errors show `decimal` / `long` (`string` before 0.2.35). Never declare your own global `decimal` or `long` — delete an old workaround (redundant; `Duplicate identifier 'decimal'`: in a `.d.ts` like `env.d.ts` under `skipLibCheck: false`, in a `.ts` module's `declare global` even under `skipLibCheck: true`). Two `@atscript/typescript` versions in one program each declare it (`Duplicate identifier` under `skipLibCheck: false`): keep one version. Before 0.2.30: undeclared → `any`.
 
 `phantom` exists at runtime for type-system purposes only; not serialized/validated. For branded types or metadata-only properties.
 

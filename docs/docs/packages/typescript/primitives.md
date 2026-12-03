@@ -31,20 +31,20 @@ These tags can be used by:
 
 ## `decimal` and `long` in TypeScript
 
-The generated `.d.ts` writes a `decimal` field as `decimal` and a `long` field as `long`. Both names are global type aliases of `string`, declared by `@atscript/typescript/utils`, which every generated `.d.ts` imports, so a decimal or long value is its text:
+The generated `.d.ts` writes a `decimal` field as `decimal` and a `long` field as `long`. Both names are global types declared by `@atscript/typescript/utils`, which every generated `.d.ts` imports: `string` with a type-only marker (`string & { readonly __exactNumeric?: true }`), so a decimal or long value is its text:
 
 ```typescript
 // Generated TypeScript
 export declare class Product {
-  price: decimal // a global alias of string
-  views: long // a global alias of string
+  price: decimal // a string, marked as an exact number
+  views: long // a string, marked as an exact number
 }
 
 const ok: Product = { price: '19.99', views: '9007199254740993' }
-const bad: Product = { price: 19.99, views: 1 } // Type 'number' is not assignable to type 'string'
+const bad: Product = { price: 19.99, views: 1 } // Type 'number' is not assignable to type 'decimal'
 ```
 
-Editor hovers and error messages show `string`: TypeScript does not keep the name of an alias of a primitive. Before 0.2.30 the `decimal` name was not declared, so a decimal field was `any` (and `Cannot find name 'decimal'` with `skipLibCheck: false`). `long` exists since 0.2.31.
+The marker is never set: a plain string is assignable to a decimal or long field and its value reads as a `string`, but typed queries tell an exact number from a plain `string` (typed aggregates take `sum` / `avg` over a `decimal` or `long` field, not over a `string` one). Editor hovers and error messages show `decimal` and `long` (`string` before 0.2.35). Before 0.2.30 the `decimal` name was not declared, so a decimal field was `any` (and `Cannot find name 'decimal'` with `skipLibCheck: false`). `long` exists since 0.2.31.
 
 To check a long's text yourself (a route param, an id from another system), use `isLongText` from `@atscript/typescript/utils`: the validator's own rule.
 
