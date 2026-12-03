@@ -1,3 +1,9 @@
+## [0.2.35](https://github.com/moostjs/atscript/compare/v0.2.34...v0.2.35) (2026-12-03)
+
+
+### Features
+
+* **typescript:** decimal and long carry an exact-numeric marker for typed aggregates ([2d71ee7](https://github.com/moostjs/atscript/commit/2d71ee7abf73444e38f537c226702dec7a67a46c))
 ## [0.2.34](https://github.com/moostjs/atscript/compare/v0.2.33...v0.2.34) (2026-12-03)
 
 
