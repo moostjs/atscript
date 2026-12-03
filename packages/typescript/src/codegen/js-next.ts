@@ -72,9 +72,17 @@ const MAX_CHAIN = 500
 /** A statement's text; one starting with `(` (a split chain) must not continue the previous line. */
 const stmt = (text: string) => (text.startsWith('(') ? `;${text}` : text)
 
-/** Whether a declaration is exported from its module. */
+/**
+ * The names `doc` re-exports from its imports (`export annotate X {}` with X imported: the module
+ * writes `export { X }`), in order.
+ */
+export function importedReExports(doc: AtscriptDoc): string[] {
+  return [...doc.exports.keys()].filter(name => doc.registry.definitions.get(name)?.imported)
+}
+
+/** Whether a declaration is exported from its module (by an `export annotate` block too). */
 function isExported(d: TStructDecl): boolean {
-  return d.node.token('export')?.text === 'export'
+  return d.doc.isExported(d.node)
 }
 
 /** A builder statement of the module: what it builds, and whose finished defs it reads. */
@@ -682,11 +690,7 @@ export class JsNextRenderer extends JsRenderer {
       // (exported under its reserved name: another module's merge may read its fields)
       const exported = hiddenExportNames(this.model, this.doc).get(def.key)
       if (exported) {
-        this.aliasExports.push({
-          line: `export { ${h.name} as ${exported} }`,
-          name: exported,
-          local: h.name,
-        })
+        this.exportAs(h.name, exported)
       }
       this.printHidden(h.name, def)
     }
@@ -1400,7 +1404,7 @@ export class JsNextRenderer extends JsRenderer {
         this.getSynthTaken().add(name)
         this.inPlace.set(key, name)
         if (isExported(U)) {
-          this.aliasExports.push({ line: `export { ${name} }`, name, local: name })
+          this.exportAs(name)
         }
         this.statement(`const:${name}`, () => `${name} = ${this.expr(x, U, steps)}.$type`)
         this.needs.add(`const:${name}`)
@@ -2862,14 +2866,23 @@ export class JsNextRenderer extends JsRenderer {
 
   // ── the module ──────────────────────────────────────────────────────────────────────────
 
+  /** Exports `local` from the module (as `name`). */
+  private exportAs(local: string, name?: string) {
+    const line = name ? `export { ${local} as ${name} }` : `export { ${local} }`
+    this.aliasExports.push({ line, name: name ?? local, local })
+  }
+
   override post() {
     const decls = this.model.decls.filter(d => d.doc === this.doc)
     for (const d of decls) {
       if (this.isBare(d) && isExported(d)) {
-        const local = this.nameOf(d)
-        const line = `export { ${local} as ${d.name} }`
-        this.aliasExports.push({ line, name: d.name, local })
+        this.exportAs(this.nameOf(d), d.name)
       }
+    }
+    // (`export annotate X {}` with X imported: the import re-exported — a declaration here is
+    // exported by its own class, or above)
+    for (const name of importedReExports(this.doc)) {
+      this.exportAs(name)
     }
     // (only aliases, chain refs and `as` copies replace their def: the rest build in place)
     for (const d of decls) {

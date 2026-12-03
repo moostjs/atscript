@@ -22,8 +22,8 @@ No configuration needed — walks up from the open `.as` to find `atscript.confi
   - Inside `import { … } from ''` → file paths + exported identifiers (auto-import on type references).
   - Annotate-block property completions + context-aware keywords.
   - Annotation arguments: `values` enums, `true`/`false`, type names for `ref` args, fields inside `query` / `expr` / `order` backticks (plus `coalesce(`, `+ - * /`, `asc` / `desc` by position) and field-path strings — scoped by the spec's `fieldScope` / `refFilter` hooks ([annotations.md](annotations.md#custom-annotations)).
-- **Hover** — annotation → `AnnotationSpec.description`; type/interface → one-line summary.
-- **Go-to-definition** — cross-file.
+- **Hover** — annotation → `AnnotationSpec.description`; type reference → its documentation + the named type's type-level annotations as the build reads them (its own, its `annotate` blocks' over them, any file; since 0.2.34).
+- **Go-to-definition** — cross-file, through `export annotate` re-exports to the declaration.
 - **Find-references** — all usages of a type/primitive.
 - **Rename** — refactor-safe across all `.as`.
 - **Signature help** — inside annotation args, shows expected parameter types. Triggers: `,` and space.

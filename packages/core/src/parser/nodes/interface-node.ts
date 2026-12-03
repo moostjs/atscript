@@ -30,7 +30,6 @@ export class SemanticInterfaceNode extends SemanticNode {
     const token = this.token('identifier')
     doc.registerDefinition(token)
     if (token && this.token('export')) {
-      token.exported = true
       doc.registerExport(this)
     }
     // Register extends tokens as references for go-to-definition and find-usages

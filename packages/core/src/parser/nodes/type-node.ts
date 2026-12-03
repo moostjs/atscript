@@ -12,7 +12,6 @@ export class SemanticTypeNode extends SemanticNode {
     const token = this.token('identifier')
     doc.registerDefinition(token)
     if (token && this.token('export')) {
-      token.exported = true
       doc.registerExport(this)
     }
     if (this.definition) {

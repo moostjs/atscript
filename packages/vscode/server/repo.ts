@@ -26,6 +26,7 @@ import {
   getRelPath,
   isAnnotate,
   isAnnotationSpec,
+  isDeclarationNode,
   isInterface,
   isPhantomNode,
   isPhantomPath,
@@ -92,6 +93,35 @@ function isWithin(dir: string, p: string): boolean {
 
 const IGNORED_DIR_RE =
   /\/(?:node_modules|dist|build|out|cdk\.out|\.cdk\.staging|coverage|\.next|\.nuxt|\.turbo|\.cache)\//u
+
+/** An annotation argument as written: a string quoted, any other as it is. */
+function annotationArgText(t: Token): string {
+  return t.type === 'text' ? `'${t.text.replace(/'/g, "\\'")}'` : t.text
+}
+
+/**
+ * The type-level annotations of the declaration a type reference names (an interface, a type, an
+ * `annotate … as` copy), as build-time readers see them: its own over what it references, with
+ * its mutating blocks' — in a fenced block, one per line (none: undefined).
+ */
+function declarationAnnotationsDoc(owner: { doc: AtscriptDoc; node?: SemanticNode } | undefined) {
+  const node = owner?.node
+  if (!node || !isDeclarationNode(node)) {
+    return undefined
+  }
+  const annotations = owner.doc.evalAnnotationsForNode(
+    node,
+    owner.doc.declarationAnnotations(node),
+    true
+  )
+  if (!annotations?.length) {
+    return undefined
+  }
+  const lines = annotations.map(a =>
+    [`@${a.name}`, a.args.map(annotationArgText).join(', ')].filter(Boolean).join(' ')
+  )
+  return ['```atscript', ...lines, '```'].join('\n')
+}
 
 export class VscodeAtscriptRepo extends AtscriptRepo {
   private readonly changeQueue = [] as string[]
@@ -659,6 +689,14 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
             docs.push(def.documentation)
           }
         }
+        // (a declared type: its annotations with its blocks' — wherever they are, a block
+        // re-exporting the type too)
+        const declared = token.parentNode.hasChain
+          ? undefined
+          : declarationAnnotationsDoc(atscript.resolveRefOwner(token.parentNode))
+        if (declared) {
+          docs.push(declared)
+        }
         if (docs.length > 0) {
           return {
             contents: {
@@ -1000,8 +1038,10 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
     const exporters = new Map<string, AtscriptDoc>()
     const importSet = new Set<string>()
     for (const [key, token] of defs) {
-      let t = token
-      let owner = atscript
+      let owner: { doc: AtscriptDoc; node?: SemanticNode } | undefined = {
+        doc: atscript,
+        node: token.parentNode,
+      }
       if (token.fromPath) {
         let exporter = exporters.get(token.fromPath)
         if (!exporter) {
@@ -1010,17 +1050,17 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
           )
           exporters.set(token.fromPath, exporter)
         }
-        t = exporter.registry.definitions.get(token.text)!
-        owner = exporter
+        // (its declaration — through the documents re-exporting it, `export annotate X {}`)
+        owner = exporter.getDeclarationOwnerNode(token.text)
         importSet.add(token.text)
       }
-      if (filter && !(t?.parentNode && filter(t.parentNode, owner))) {
+      if (filter && !(owner?.node && filter(owner.node, owner.doc))) {
         continue
       }
       items.push({
         label: key,
         kind:
-          t.parentNode?.entity === 'interface'
+          owner?.node?.entity === 'interface'
             ? CompletionItemKind.Interface
             : CompletionItemKind.TypeParameter,
         detail: token.fromPath ? `imported from '${token.fromPath}'` : undefined,
@@ -1030,14 +1070,18 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
     for (const doc of allDocs) {
       if (doc !== atscript) {
         for (const node of doc.exports.values()) {
-          const token = node.token('identifier')
-          if (token && !importSet.has(token.text) && (!filter || filter(node, doc))) {
+          const name = node.id
+          if (!name || importSet.has(name)) {
+            continue
+          }
+          const decl = doc.exportedDeclaration(name) ?? { doc, node }
+          if (!filter || filter(decl.node, decl.doc)) {
             const fromPath = this.resolvedToBare.get(doc.id) ?? getRelPath(atscript.id, doc.id)
-            const importEdit = addImport(text, token.text, fromPath)
+            const importEdit = addImport(text, name, fromPath)
             items.push({
-              label: token.text,
+              label: name,
               kind:
-                node.entity === 'interface'
+                decl.node.entity === 'interface'
                   ? CompletionItemKind.Interface
                   : CompletionItemKind.TypeParameter,
               detail: `add import from '${fromPath}'`,
@@ -1092,15 +1136,19 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
       const importsSet = new Set(imports.map(i => i.text))
       return Array.from(target.exports.values())
         .filter(n => !importsSet.has(n.id!) && rule.test(n.id!))
-        .map(node => ({
-          label: node.id,
-          kind:
-            node.entity === 'interface'
-              ? CompletionItemKind.Interface
-              : CompletionItemKind.TypeParameter,
-          labelDetails: { description: `${node.id} [${node.entity}]` },
-          insertText: rule.apply(node.id!),
-        })) as CompletionItem[]
+        .map(node => {
+          // (a re-export, `export annotate X {}`: the declaration's kind)
+          const { entity } = target.exportedDeclaration(node.id!)?.node ?? node
+          return {
+            label: node.id,
+            kind:
+              entity === 'interface'
+                ? CompletionItemKind.Interface
+                : CompletionItemKind.TypeParameter,
+            labelDetails: { description: `${node.id} [${entity}]` },
+            insertText: rule.apply(node.id!),
+          }
+        }) as CompletionItem[]
     }
   }
 

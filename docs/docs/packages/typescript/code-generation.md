@@ -48,6 +48,7 @@ Key points:
 - `toExampleData` is always optional — when `exampleData: true` is set in plugin options, it's rendered without deprecation; otherwise it's marked `@deprecated`
 - `Product.DataType` is a type alias for the data shape — useful for generic utilities
 - A `decimal` field is written `decimal` and a `long` field `long`: global aliases of `string` that `@atscript/typescript/utils` declares (see [`decimal` and `long` in TypeScript](/packages/typescript/primitives#decimal-and-long-in-typescript))
+- A file that re-exports an imported type (`export annotate User { … }`, see [Export Rules](/packages/typescript/ad-hoc-annotations#export-rules)) gets `export { User }`, and every declaration of its `.d.ts` is written `export`, exported or not: a `.d.ts` with an `export { … }` statement exports only what it marks. The file exports the same names as without the re-export (since 0.2.34)
 
 ### DB entity statics
 

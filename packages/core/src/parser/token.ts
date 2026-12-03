@@ -53,11 +53,6 @@ export class Token {
   public fromPath?: string
 
   /**
-   * All definitions that exported must be marked with this flag
-   */
-  public exported?: boolean
-
-  /**
    * All the definitions must be marked with this flag
    */
   public isDefinition?: boolean

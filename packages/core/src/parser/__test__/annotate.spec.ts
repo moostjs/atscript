@@ -68,22 +68,59 @@ export annotate MyInterface as MyInterface2 {
     expect(annotateNode.id).toBe('MyInterface2')
   })
 
-  it('export mutating annotate produces error', () => {
+  // WHY: `export annotate X {}` is a mutating block that re-exports its target (since 0.2.34):
+  // accepted, and the document exports the target's name — the block's own target, not a copy.
+  it('export mutating annotate re-exports its target', () => {
     const source = `
-interface MyInterface {
-  prop1: string
-}
+import { MyInterface } from './other'
 export annotate MyInterface {
-  @meta.label 'prop1'
   prop1
 }
 `
     const doc = new AtscriptDoc('test', {})
     doc.update(source)
-    const messages = doc.messages
-    expect(
-      messages.some(m => m.message.includes('Cannot export mutating ad-hoc annotations'))
-    ).toBe(true)
+    expect(doc.messages).toEqual([])
+    const block = doc.nodes[1] as SemanticAnnotateNode
+    expect(block.isMutating).toBe(true)
+    expect(block.isReExport).toBe(true)
+    expect(doc.exports.get('MyInterface')).toBe(block)
+    // (no definition of its own: the name stays the import's)
+    expect(doc.registry.definitions.get('MyInterface')?.imported).toBe(true)
+  })
+
+  // WHY: one name, one export — a block re-exporting a name the document already exports
+  // (an exported declaration, before or after it, or another such block) is an error on the
+  // block; the declaration keeps the export.
+  it.each([
+    [
+      'an exported declaration before it',
+      'export interface A {\n  p: string\n}\nexport annotate A {}\n',
+    ],
+    [
+      'an exported declaration after it',
+      'export annotate A {}\nexport interface A {\n  p: string\n}\n',
+    ],
+    [
+      'another re-export of it',
+      'interface A {\n  p: string\n}\nexport annotate A {}\nexport annotate A {}\n',
+    ],
+  ])('export mutating annotate: a duplicate export (%s) is an error', (_, source) => {
+    const doc = new AtscriptDoc('test', {})
+    doc.update(source)
+    expect(doc.messages.map(m => m.message)).toEqual(['Duplicate export "A"'])
+    const exported = doc.exports.get('A')!
+    if (source.includes('export interface')) {
+      expect(exported.entity).toBe('interface')
+    }
+  })
+
+  it('export mutating annotate of a local declaration not exported: the block exports it', () => {
+    const doc = new AtscriptDoc('test', {})
+    doc.update('interface A {\n  p: string\n}\nexport annotate A {}\n')
+    expect(doc.messages).toEqual([])
+    const decl = doc.nodes[0]
+    expect(doc.isExported(decl)).toBe(true)
+    expect(doc.getUnusedTokens()).toEqual([])
   })
 
   it('entries with dot-chain references', () => {

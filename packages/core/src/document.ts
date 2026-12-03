@@ -683,17 +683,23 @@ export class AtscriptDoc {
 
   /**
    * The documents reachable from this one through `edge` (imports, or importers), breadth-first
-   * — this one itself only through a cycle.
+   * — this one itself only through a cycle. `through`: the documents the walk continues from
+   * (the others are reached, not passed).
    */
-  transitive(edge: 'dependencies' | 'dependants'): Set<AtscriptDoc> {
+  transitive(
+    edge: 'dependencies' | 'dependants',
+    through: (doc: AtscriptDoc) => boolean = () => true
+  ): Set<AtscriptDoc> {
     const out = new Set(this[edge])
     // The array iterator also visits the documents pushed meanwhile.
-    const queue = [...out]
+    const queue = [...out].filter(through)
     for (const doc of queue) {
       for (const next of doc[edge]) {
         if (!out.has(next)) {
           out.add(next)
-          queue.push(next)
+          if (through(next)) {
+            queue.push(next)
+          }
         }
       }
     }
@@ -2132,21 +2138,16 @@ export class AtscriptDoc {
           range: r.range,
           token: r,
         }))
-      if (token.exported) {
-        for (const d of this.dependants) {
-          const imp = d.imports.get(this.id)
-          if (imp?.imports.find(t => t.text === token.text)) {
-            refs.push(
-              ...d.referred
-                .filter(t => t.text === token.text)
-                .map(r => ({
-                  uri: d.id,
-                  range: r.range,
-                  token: r,
-                }))
-            )
-          }
-        }
+      for (const d of this.importersNaming(token.parentNode)) {
+        refs.push(
+          ...d.referred
+            .filter(t => t.text === token.text)
+            .map(r => ({
+              uri: d.id,
+              range: r.range,
+              token: r,
+            }))
+        )
       }
       return refs
       // eslint-disable-next-line max-statements-per-line
@@ -2232,16 +2233,9 @@ export class AtscriptDoc {
 
       searchDoc(this, this.id)
 
-      // Cross-file: search dependants if parent type is exported
-      const parentDefToken = this.registry.definitions.get(parentName)
-      if (parentDefToken?.exported) {
-        const targetName = parentName
-        for (const d of this.dependants) {
-          const imp = d.imports.get(this.id)
-          if (imp?.imports.find(t => t.text === targetName)) {
-            searchDoc(d, d.id)
-          }
-        }
+      // Cross-file: the documents importing the parent type
+      for (const d of this.importersNaming(this.registry.definitions.get(parentName)?.parentNode)) {
+        searchDoc(d, d.id)
       }
 
       return refs
@@ -2260,7 +2254,8 @@ export class AtscriptDoc {
    *
    * This method provides a **single-step** resolution of the defining token:
    *  - If the token is defined in the same document, returns that definition.
-   *  - If the token is imported, follows the import to return the defining token from the relevant document.
+   *  - If the token is imported, follows the import to return the defining token from the relevant document
+   *    (through the documents re-exporting it, `export annotate X {}`).
    *  - If the token is a reference to a locally defined identifier, retrieves the local definition.
    *
    * @param {Token} token - The token for which to locate the definition.
@@ -2277,8 +2272,14 @@ export class AtscriptDoc {
     }
     if (token.fromPath) {
       const absolutePath = this.resolveImportId(resolveAtscriptFromPath(token.fromPath, this.id))
-
-      return { uri: absolutePath, doc: this.dependenciesMap.get(absolutePath), token }
+      const doc = this.dependenciesMap.get(absolutePath)
+      // (a name an import statement imports: its declaration — through the documents
+      // re-exporting it, `export annotate X {}`; the path: the file)
+      const owner = token.imported ? doc?.getDeclarationOwnerNode(token.text) : undefined
+      if (owner?.token) {
+        return { uri: owner.doc.id, doc: owner.doc, token: owner.token }
+      }
+      return { uri: absolutePath, doc, token }
     }
     if (
       (token.isReference || token.imported) &&
@@ -2289,14 +2290,9 @@ export class AtscriptDoc {
       const absolutePath = this.resolveImportId(resolveAtscriptFromPath(from, this.id))
       const targetDoc = this.dependenciesMap.get(absolutePath)
       if (targetDoc) {
-        const target = targetDoc.registry.definitions.get(token.text)
-        return target
-          ? {
-              uri: targetDoc.id,
-              doc: targetDoc,
-              token: target,
-            }
-          : undefined
+        // (through the documents re-exporting it, `export annotate X {}`)
+        const owner = targetDoc.getDeclarationOwnerNode(token.text)
+        return owner?.token && { uri: owner.doc.id, doc: owner.doc, token: owner.token }
       }
     }
     if (token.isReference) {
@@ -2476,7 +2472,9 @@ export class AtscriptDoc {
    * 1. Whether the identifier is a known primitive (from this document’s config).
    * 2. If there's a local definition in this document's registry.
    *    - If the definition is imported, it resolves the `fromPath`, locates the correct `AtscriptDoc`
-   *      in the dependency map, and recursively tries to get the declaration owner there.
+   *      in the dependency map, and tries to get the declaration owner there — on through the
+   *      documents re-exporting it (`export annotate X {}`); a cycle of those declares nothing
+   *      (see `unreachedImport`).
    *    - If the definition is local (not imported), it returns the current document (`this`) along with
    *      the parent node that owns the definition and the token itself.
    *
@@ -2495,33 +2493,95 @@ export class AtscriptDoc {
         token?: Token
       }
     | undefined {
-    if (this.config.primitives?.has(identifier)) {
-      return {
-        doc: this,
-        node: this.config.primitives.get(identifier),
-      }
+    return declarationOwner(this, identifier)
+  }
+
+  /**
+   * Why import `imported` (`X` of `import { X } from './x'`) reaches no declaration through the
+   * documents re-exporting it (`export annotate X {}`): a cycle of them (from this document to the
+   * first one met again), or one annotating no declaration. None when it reaches one, or when its
+   * file is not found or does not export it (the import check's, see `AtscriptRepo.checkImport`).
+   * A diagnostic, not part of the import check: the documents it passes are all wired by now.
+   */
+  private unreachedImport(imported: Token): string | undefined {
+    const name = imported.text
+    const source = importSource(this, imported)
+    if (!source?.exports.has(name) || source.exportedDeclaration(name)) {
+      return undefined
     }
-    const def = this.registry.definitions.get(identifier)
-    if (def?.imported && def.fromPath) {
-      const absolutePath = this.resolveImportId(resolveAtscriptFromPath(def.fromPath, this.id))
-      const doc = this.dependenciesMap.get(absolutePath)
-      return doc?.getDeclarationOwnerNode(identifier)
-    } else if (!def?.imported) {
-      return def
-        ? {
-            doc: this,
-            node: def.parentNode,
-            token: def,
-          }
-        : undefined
+    const path: AtscriptDoc[] = [this]
+    let doc: AtscriptDoc | undefined = source
+    while (doc && !path.includes(doc)) {
+      path.push(doc)
+      const def = doc.registry.definitions.get(name)
+      doc = def?.imported ? importSource(doc, def) : undefined
     }
+    if (!doc) {
+      return `"${name}" exported by ${relDocPath(this.id, source.id)} does not reach a declaration`
+    }
+    const chain = [...path, doc].map(d => relDocPath(this.id, d.id)).join(' → ')
+    return `Circular import of "${name}": ${chain} never reaches its declaration`
   }
 
   registerExport(node: SemanticNode) {
     // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions
-    if (node.id) {
-      this.exports.set(node.id, node)
+    if (!node.id) {
+      return
     }
+    // (`export annotate X {}` exporting a name this document exports already — a declaration, or
+    // another such block: an error on the block, the declaration keeps the name; two declarations
+    // are a duplicate identifier)
+    const known = this.exports.get(node.id)
+    if (known && isReExport(node)) {
+      this.registerMessage(node.token('export')!, `Duplicate export "${node.id}"`)
+      return
+    }
+    if (known && isReExport(known)) {
+      this.registerMessage(known.token('export')!, `Duplicate export "${node.id}"`)
+    }
+    this.exports.set(node.id, node)
+  }
+
+  /**
+   * The declaration this document exports as `name`, resolved as its importers resolve it: an
+   * exported declaration, or the one an `export annotate name {}` block re-exports (declared here,
+   * or imported).
+   */
+  exportedDeclaration(name: string): { doc: AtscriptDoc; node: SemanticNode } | undefined {
+    const owner = this.exports.has(name) ? this.getDeclarationOwnerNode(name) : undefined
+    return owner?.node && { doc: owner.doc, node: owner.node }
+  }
+
+  /**
+   * Whether declaration `node` (of this document) is exported: by its own `export`, or by an
+   * `export annotate` block on it.
+   */
+  isExported(node: SemanticNode): boolean {
+    return node.id !== undefined && this.exportedDeclaration(node.id)?.node === node
+  }
+
+  /**
+   * The documents where declaration `decl` (of this document) may be used under its name besides
+   * this one: those importing this document and, through a document re-exporting it
+   * (`export annotate X {}`, see {@link exportedDeclaration}), those importing that document —
+   * directly or not. Each once, nearest first; every one is read (what is derived from them
+   * depends on them, see `recordDocumentReads`).
+   */
+  importersOf(decl: SemanticNode): AtscriptDoc[] {
+    const out = this.transitive('dependants', d => d.exportedDeclaration(decl.id!)?.node === decl)
+    out.delete(this)
+    out.forEach(recordRead)
+    return [...out]
+  }
+
+  /**
+   * The documents importing declaration `decl` (of this document) under its name: from this
+   * document, or from one re-exporting it (see {@link importersOf}); none when it is not exported.
+   */
+  private importersNaming(decl: SemanticNode | undefined): AtscriptDoc[] {
+    return decl && this.isExported(decl)
+      ? this.importersOf(decl).filter(d => d.getDeclarationOwnerNode(decl.id!)?.node === decl)
+      : []
   }
 
   // eslint-disable-next-line max-params
@@ -2635,6 +2695,15 @@ export class AtscriptDoc {
         ...this.messages,
         ...this.importMessages,
       ] as TMessages
+      // (an import reaching no declaration through re-exports, `export annotate X {}`)
+      for (const { imports } of this.imports.values()) {
+        for (const t of imports) {
+          const message = this.unreachedImport(t)
+          if (message) {
+            this._allMessages.push({ severity: TSeverity.Error, message, range: t.range })
+          }
+        }
+      }
       // Validate interface extends targets
       for (const node of this.nodes) {
         if (isInterface(node) && (node as SemanticInterfaceNode).hasExtends) {
@@ -2993,7 +3062,9 @@ export class AtscriptDoc {
    * Generated documents (`generated` of this document's config: the one a build of this document
    * uses, whatever config the editor reads another document with) cannot import it either: their
    * uses do not count — except in the warning of another package's documents, unchanged — and the
-   * declaring document is not advised to import it when generated.
+   * declaring document is not advised to import it when generated. A document importing the
+   * target from this one (an `export annotate` block re-exports it, see
+   * {@link exportedDeclaration}) imports this one: the warning advises it.
    */
   private unreachableBlockMessages(): TMessages {
     const messages: TMessages = []
@@ -3054,19 +3125,32 @@ export class AtscriptDoc {
       // unless it gets the other package's warning)
       const local: Array<{ path: string }> = []
       const other: Array<{ path: string }> = []
+      // (whether a file listed can import the type from this one: not the declaring file)
+      let importers = false
       for (const d of missing) {
         const place = placeOf(d)
         if (declared.other && place.other) {
           other.push(place)
         } else if (!isGenerated(d)) {
           local.push(place)
+          if (d !== target) {
+            importers = true
+          }
         }
       }
       if (local.length > 0) {
         const from = declared.other || isGenerated(target) ? '' : `${declared.path} or from `
+        // (an import of the type from this file loads it, the block exported: advised when a file
+        // listed can import it, and uses the type the block names — not the one a plain alias
+        // names, see `blockTarget`)
+        const imported = `import "${name}" from this file`
+        const reExport = node.isReExport
+          ? imported
+          : `export this annotate (export annotate ${name}) and ${imported}`
+        const advice = importers && node.targetName === name ? `${reExport}, or ` : ''
         messages.push({
           severity: 2,
-          message: `"${name}" (declared in ${declared.path}) is used by ${pathList(local)} without importing this file (directly or not): this annotate applies only in builds including this file — import it from ${from}the files using "${name}"`,
+          message: `"${name}" (declared in ${declared.path}) is used by ${pathList(local)} without importing this file (directly or not): this annotate applies only in builds including this file — ${advice}import this file from ${from}the files using "${name}"`,
           range,
         })
       }
@@ -3084,7 +3168,8 @@ export class AtscriptDoc {
   /**
    * The documents using declaration `decl` (of this document) other than through mutating
    * `annotate` blocks: this one when another of its declarations references it, and those
-   * importing it that reference it.
+   * importing it that reference it — from this document, or from a document re-exporting it
+   * (see {@link importersOf}).
    */
   documentsUsing(decl: SemanticNode): Set<AtscriptDoc> {
     const out = new Set<AtscriptDoc>()
@@ -3107,11 +3192,8 @@ export class AtscriptDoc {
     if (uses(this)) {
       out.add(this)
     }
-    for (const d of this.dependants) {
-      // (what is derived from this answer depends on each importer's uses: read, see
-      // `recordDocumentReads`)
-      recordRead(d)
-      if (d !== this && uses(d)) {
+    for (const d of this.importersOf(decl)) {
+      if (uses(d)) {
         out.add(d)
       }
     }
@@ -3918,14 +4000,7 @@ export class AtscriptDoc {
         return
       }
       const node = this.resolveRefOwner(item)?.node
-      if (
-        !node ||
-        !(
-          node.entity === 'interface' ||
-          node.entity === 'type' ||
-          (isAnnotate(node) && !node.isMutating)
-        )
-      ) {
+      if (!node || !isDeclarationNode(node)) {
         return
       }
       const def =
@@ -4131,7 +4206,7 @@ function sameField(a: SemanticNode, b: SemanticNode): boolean {
 }
 
 /** A declaration other types are built from: an interface, a type, an `annotate … as` alias. */
-function isDeclarationNode(node: SemanticNode): boolean {
+export function isDeclarationNode(node: SemanticNode): boolean {
   return (
     node.entity === 'interface' || node.entity === 'type' || (isAnnotate(node) && !node.isMutating)
   )
@@ -4144,6 +4219,53 @@ function isDeclarationNode(node: SemanticNode): boolean {
 function annotationsOf(node: SemanticNode, blocks: boolean): TAnnotationTokens[] | undefined {
   const doc = blocks && isDeclarationNode(node) ? declaringDocs.get(node) : undefined
   return doc ? doc.declarationAnnotations(node) : node.annotations
+}
+
+/**
+ * The declaration of `identifier` in document `start` (see `AtscriptDoc.getDeclarationOwnerNode`):
+ * an imported name followed on to the document it is imported from — through the documents
+ * re-exporting it (`export annotate X {}`); a cycle of those declares nothing (see
+ * `AtscriptDoc.unreachedImport`).
+ */
+function declarationOwner(
+  start: AtscriptDoc,
+  identifier: string
+): { doc: AtscriptDoc; node?: SemanticNode; token?: Token } | undefined {
+  let doc: AtscriptDoc | undefined = start
+  // (the documents passed: allocated at the first re-export)
+  let seen: Set<AtscriptDoc> | undefined
+  while (doc) {
+    if (doc.config.primitives?.has(identifier)) {
+      return { doc, node: doc.config.primitives.get(identifier) }
+    }
+    const def = doc.registry.definitions.get(identifier)
+    if (!def?.imported) {
+      return def && { doc, node: def.parentNode, token: def }
+    }
+    if (seen?.has(doc)) {
+      return undefined
+    }
+    if (doc !== start) {
+      seen ??= new Set([start])
+      seen.add(doc)
+    }
+    doc = importSource(doc, def)
+  }
+  return undefined
+}
+
+/** The document `doc`'s import name token (`X` of `import { X } from './x'`) imports from. */
+function importSource(doc: AtscriptDoc, imported: Token): AtscriptDoc | undefined {
+  return imported.fromPath === undefined
+    ? undefined
+    : doc.dependenciesMap.get(
+        doc.resolveImportId(resolveAtscriptFromPath(imported.fromPath, doc.id))
+      )
+}
+
+/** Whether `node` is an `export annotate X {}` block (see `SemanticAnnotateNode.isReExport`). */
+function isReExport(node: SemanticNode): boolean {
+  return isAnnotate(node) && node.isReExport
 }
 
 /** Whether `token` is the target of a mutating `annotate` block (`annotate T { … }`). */

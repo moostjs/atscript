@@ -314,7 +314,7 @@ describe('document', () => {
     // Type
     p = [2, 14]
     expect(doc.tokensIndex.at(...p)).toHaveProperty('_data.text', 'Type')
-    expect(doc.tokensIndex.at(...p)).not.toHaveProperty('exported', true)
+    expect(doc.isExported(doc.tokensIndex.at(...p)!.parentNode!)).toBe(false)
     expect(doc.tokensIndex.at(...p)).toHaveProperty('isDefinition', true)
     expect(doc.tokensIndex.at(...p)).not.toHaveProperty('isReference', true)
     // 'string'
@@ -323,31 +323,28 @@ describe('document', () => {
     // Exported
     p = [3, 22]
     expect(doc.tokensIndex.at(...p)).toHaveProperty('_data.text', 'Exported')
-    expect(doc.tokensIndex.at(...p)).toHaveProperty('exported', true)
+    expect(doc.isExported(doc.tokensIndex.at(...p)!.parentNode!)).toBe(true)
     expect(doc.tokensIndex.at(...p)).toHaveProperty('isDefinition', true)
     expect(doc.tokensIndex.at(...p)).not.toHaveProperty('isReference', true)
     // IFace
     p = [4, 19]
     expect(doc.tokensIndex.at(...p)).toHaveProperty('_data.text', 'IFace')
-    expect(doc.tokensIndex.at(...p)).not.toHaveProperty('exported', true)
+    expect(doc.isExported(doc.tokensIndex.at(...p)!.parentNode!)).toBe(false)
     expect(doc.tokensIndex.at(...p)).toHaveProperty('isDefinition', true)
     expect(doc.tokensIndex.at(...p)).not.toHaveProperty('isReference', true)
     // >prop<: Type
     // p = [5, 11] // todo: add isProp flag logic
     // expect(doc.tokensIndex.at(...p)).toHaveProperty('_data.text', 'prop')
-    // expect(doc.tokensIndex.at(...p)).not.toHaveProperty('exported', true)
     // expect(doc.tokensIndex.at(...p)).not.toHaveProperty('isDefinition', true)
     // expect(doc.tokensIndex.at(...p)).toHaveProperty('isProp', true)
     // prop: >Type<
     p = [5, 17]
     expect(doc.tokensIndex.at(...p)).toHaveProperty('_data.text', 'Type')
-    expect(doc.tokensIndex.at(...p)).not.toHaveProperty('exported', true)
     expect(doc.tokensIndex.at(...p)).not.toHaveProperty('isDefinition', true)
     expect(doc.tokensIndex.at(...p)).toHaveProperty('isReference', true)
     // prop2: >string<
     p = [6, 17]
     expect(doc.tokensIndex.at(...p)).toHaveProperty('_data.text', 'string')
-    expect(doc.tokensIndex.at(...p)).not.toHaveProperty('exported', true)
     expect(doc.tokensIndex.at(...p)).not.toHaveProperty('isDefinition', true)
     expect(doc.tokensIndex.at(...p)).toHaveProperty('isReference', true)
   })

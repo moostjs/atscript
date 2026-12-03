@@ -2414,3 +2414,181 @@ describe('type paths through unions', () => {
     ])
   })
 })
+
+// `export annotate Coffee { … }` (since 0.2.34) re-exports the block's target: in the editor, the
+// block's file offers the name for import, an importer's name navigates to the declaration (not
+// the block), and hover shows the declaration's annotations with the blocks' over them.
+describe('export annotate: a re-export in the editor', () => {
+  const COFFEE_URI = 'file:///home/coffee.as'
+  const BLOCK_URI = 'file:///home/roastery.ui.as'
+  const ROW_URI = 'file:///home/row.as'
+  const COFFEE =
+    "@expect.pattern '^[A-Z]'\nexport type Code = string\nexport interface Coffee {\n  name: string\n}"
+  const BLOCK = [
+    "import { Coffee, Code } from './coffee'",
+    "@meta.label 'Roasted'",
+    'export annotate Coffee {',
+    "  @meta.label 'Name'",
+    '  name',
+    '}',
+    "@meta.label 'Code'",
+    'export annotate Code {}',
+  ].join('\n')
+
+  /** The three documents (the importer's text `row`), their imports wired, and the handlers. */
+  function editor(row: string) {
+    const coffee = createDoc(COFFEE_URI, COFFEE)
+    const block = createDoc(BLOCK_URI, BLOCK)
+    const importer = createDoc(ROW_URI, row)
+    block.updateDependencies([coffee])
+    importer.updateDependencies([block])
+    const { handlers } = createTestableRepo(
+      new Map([
+        [COFFEE_URI, td(COFFEE_URI, COFFEE)],
+        [BLOCK_URI, td(BLOCK_URI, BLOCK)],
+        [ROW_URI, td(ROW_URI, row)],
+      ]),
+      new Map([
+        [COFFEE_URI, coffee],
+        [BLOCK_URI, block],
+        [ROW_URI, importer],
+      ])
+    )
+    return { handlers, coffee, block, importer }
+  }
+
+  const ROW = [
+    "import { Coffee, Code } from './roastery.ui'",
+    'export interface Row {',
+    '  coffee: Coffee',
+    '  code: Code',
+    '}',
+  ].join('\n')
+
+  it("completion of the block file's import names lists the re-exported types, with their kinds", async () => {
+    const { handlers } = editor("import {  } from './roastery.ui'")
+    const result = await handlers.onCompletion!({
+      textDocument: { uri: ROW_URI },
+      position: { line: 0, character: 9 },
+    })
+    const items = result.map((i: any) => [i.label, i.kind, i.labelDetails.description])
+    expect(items).toEqual([
+      ['Coffee', CompletionItemKind.Interface, 'Coffee [interface]'],
+      ['Code', CompletionItemKind.TypeParameter, 'Code [type]'],
+    ])
+  })
+
+  it('go-to-definition of an imported name reaches the original declaration', async () => {
+    const { handlers } = editor(ROW)
+    // (`Coffee` of `coffee: Coffee`, and of the import)
+    for (const position of [
+      { line: 2, character: 12 },
+      { line: 0, character: 10 },
+    ]) {
+      const links = await handlers.onDefinition!({ textDocument: { uri: ROW_URI }, position })
+      expect(links.map((l: any) => [l.targetUri, l.targetRange.start])).toEqual([
+        [COFFEE_URI, { line: 2, character: 17 }],
+      ])
+    }
+  })
+
+  it('hover of an imported name shows the merged annotations: its own, the block over them', async () => {
+    const { handlers } = editor(ROW)
+    const hover = async (line: number, character: number) => {
+      const result = await handlers.onHover!({
+        textDocument: { uri: ROW_URI },
+        position: { line, character },
+      })
+      return result?.contents.value
+    }
+    // (`Code` of `code: Code`: the declaration's pattern, the block's label)
+    expect(await hover(3, 9)).toBe(
+      "**string**\n\n```atscript\n@expect.pattern '^[A-Z]'\n@meta.label 'Code'\n```"
+    )
+    // (`Coffee` of `coffee: Coffee`: the block's top-level label)
+    expect(await hover(2, 12)).toBe("```atscript\n@meta.label 'Roasted'\n```")
+  })
+
+  it("find references of the declaration lists the importer's uses", async () => {
+    const { handlers } = editor(ROW)
+    const refs = await handlers.onReferences!({
+      textDocument: { uri: COFFEE_URI },
+      position: { line: 2, character: 18 },
+      context: { includeDeclaration: false },
+    })
+    expect(
+      refs.map((r: any) => `${r.uri.slice('file:///home/'.length)}:${r.range.start.line}`).sort()
+    ).toEqual(['roastery.ui.as:0', 'roastery.ui.as:2', 'row.as:0', 'row.as:2'])
+  })
+})
+
+// A cycle of re-exports (`a.as` and `b.as` each `export annotate X {}` of the other's `X`) is a
+// compile error: in the editor, the name resolves to nothing — no handler throws.
+/** A file importing `X` from `./<from>` and re-exporting it (`export annotate X {}`). */
+const block = (from: string) =>
+  `import { X } from './${from}'\nexport annotate X {\n  @meta.label '${from}'\n  name\n}`
+
+describe('export annotate: a cycle of re-exports in the editor', () => {
+  const A_URI = 'file:///home/a.as'
+  const B_URI = 'file:///home/b.as'
+  const ROW_URI = 'file:///home/row.as'
+  /** The two cyclic documents and an importer of `X` (text `row`), with the handlers. */
+  function editor(row: string) {
+    const a = createDoc(A_URI, block('b'))
+    const b = createDoc(B_URI, block('a'))
+    const importer = createDoc(ROW_URI, row)
+    a.updateDependencies([b])
+    b.updateDependencies([a])
+    importer.updateDependencies([a])
+    return createTestableRepo(
+      new Map([
+        [A_URI, td(A_URI, block('b'))],
+        [B_URI, td(B_URI, block('a'))],
+        [ROW_URI, td(ROW_URI, row)],
+      ]),
+      new Map([
+        [A_URI, a],
+        [B_URI, b],
+        [ROW_URI, importer],
+      ])
+    ).handlers
+  }
+
+  const ROW = "import { X } from './a'\nexport interface Row {\n  x: X\n}"
+
+  it('hover and go-to-definition of the cyclic name resolve nothing, without throwing', async () => {
+    const handlers = editor(ROW)
+    const at = async (uri: string, line: number, character: number) => {
+      const params = { textDocument: { uri }, position: { line, character } }
+      await handlers.onHover!(params)
+      const links = await handlers.onDefinition!(params)
+      return (links ?? []).map((l: any) => l.targetUri)
+    }
+    // (`X` of `x: X` in the importer, and the block's target: no declaration)
+    expect(await at(ROW_URI, 2, 6)).toEqual([])
+    expect(await at(A_URI, 1, 16)).toEqual([])
+    // (the import's name: its file, as for a name the file does not export)
+    expect(await at(A_URI, 0, 9)).toEqual([B_URI])
+  })
+
+  it('completion of type names, import names and block entries does not throw', async () => {
+    const complete = async (uri: string, row: string, line: number, character: number) => {
+      const result = await editor(row).onCompletion!({
+        textDocument: { uri },
+        position: { line, character },
+      })
+      return (result ?? []).map((i: any) => [i.label, i.kind])
+    }
+    // (a prop type, and the import names of `./a`: the name, of no declaration's kind)
+    const typed = "import { X } from './a'\nexport interface Row {\n  x: \n}"
+    expect(await complete(ROW_URI, typed, 2, 5)).toContainEqual([
+      'X',
+      CompletionItemKind.TypeParameter,
+    ])
+    expect(await complete(ROW_URI, "import {  } from './a'", 0, 9)).toEqual([
+      ['X', CompletionItemKind.TypeParameter],
+    ])
+    // (an entry of the cyclic block: no members)
+    expect(await complete(A_URI, ROW, 3, 2)).toEqual([])
+  })
+})

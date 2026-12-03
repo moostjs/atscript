@@ -62,8 +62,13 @@ function installLib(root: string, files: Record<string, string>) {
   symlinkSync(real, path.join(root, 'node_modules/lib-a'), 'dir')
 }
 
-const LOCAL = (declared: string, users: string, importFrom: string) =>
-  `"T" (declared in ${declared}) is used by ${users} without importing this file (directly or not): this annotate applies only in builds including this file — import it from ${importFrom}`
+/** The warning for files of the block's own package (`reExport`: the block is exported). */
+const LOCAL = (declared: string, users: string, importFrom: string, reExport = false) =>
+  `"T" (declared in ${declared}) is used by ${users} without importing this file (directly or not): this annotate applies only in builds including this file — ${reExport ? '' : 'export this annotate (export annotate T) and '}import "T" from this file, or import this file from ${importFrom}`
+
+/** The same warning without the advice to import the type from this file (no file listed can). */
+const UNADVISED = (declared: string, users: string, importFrom: string) =>
+  `"T" (declared in ${declared}) is used by ${users} without importing this file (directly or not): this annotate applies only in builds including this file — import this file from ${importFrom}`
 
 const OTHER = (declared: string, users: string) =>
   `"T" (declared in ${declared}) is used by files of other packages (${users}), which cannot import this file: their packages' own builds never include this annotate, and at runtime it applies to those files only if this file is loaded before they first use "T" — to change only your own types, annotate a type of your own (interface X extends T, or annotate T as X)`
@@ -174,7 +179,7 @@ describe("the config's generated files", () => {
     const root = tree()
     const entries = ['gen/t.as', 'r.as']
     expect(await warnings(root, entries, 'r.as')).toEqual([
-      LOCAL('./gen/t.as', './gen/t.as', './gen/t.as or from the files using "T"'),
+      UNADVISED('./gen/t.as', './gen/t.as', './gen/t.as or from the files using "T"'),
     ])
     expect(await warnings(root, entries, 'r.as', { generated: ['gen/**'] })).toEqual([])
   })
@@ -230,5 +235,131 @@ describe("the config's generated files", () => {
     expect(await warnings(root, entries, 'r.as', { generated: ['gen/**'] })).toEqual([
       LOCAL('./gen/t.as', './plugin/u.as', 'the files using "T"'),
     ])
+  })
+})
+
+/** A block re-exporting `T` (imported from `from`), labelling `a` with `label`. */
+const EXPORTED = (from: string, label = 'r') =>
+  `import { T } from '${from}'\nexport annotate T {\n  @meta.label '${label}'\n  a\n}\n`
+
+// `export annotate T {}` re-exports T (since 0.2.34): a file importing T from the block's file —
+// directly, or from a file re-exporting it from there — imports the block, so it is never named;
+// a file importing T from elsewhere still is, and the warning names the fix.
+/** A block on the alias `A` (of `./a`), exported or not. */
+const onAlias = (exported: boolean) =>
+  `import { A } from './a'\n${exported ? 'export ' : ''}annotate A {\n  @meta.label 'r'\n  a\n}\n`
+
+describe('a block re-exporting its target (export annotate)', () => {
+  it("a file importing the type from the block's file, directly or not: no warning", async () => {
+    const root = makeTree({
+      'package.json': pkg('app'),
+      't.as': T,
+      'r.as': EXPORTED('./t'),
+      'p.as': USES('P', './r'),
+      // (a chain of re-exports: q imports T from r2, which imports it from r)
+      'r2.as': EXPORTED('./r', 'r2'),
+      'q.as': USES('Q', './r2'),
+    })
+    const entries = ['t.as', 'r.as', 'p.as', 'r2.as', 'q.as']
+    expect(await warnings(root, entries, 'r.as')).toEqual([])
+    // (p imports T from r, not from r2: r2's block is not in a build of p)
+    expect(await warnings(root, entries, 'r2.as')).toEqual([
+      LOCAL('./t.as', './p.as', './t.as or from the files using "T"', true),
+    ])
+  })
+
+  it('a file importing the type from the declaring file still warns: import it from this file', async () => {
+    const root = makeTree({
+      'package.json': pkg('app'),
+      't.as': T,
+      'r.as': EXPORTED('./t'),
+      'p.as': USES('P', './t'),
+      'q.as': USES('Q', './r'),
+    })
+    expect(await warnings(root, ['p.as', 'q.as', 'r.as'], 'r.as')).toEqual([
+      LOCAL('./t.as', './p.as', './t.as or from the files using "T"', true),
+    ])
+  })
+
+  it("files importing the type through a re-export are users for another block's warning", async () => {
+    const root = makeTree({
+      'package.json': pkg('app'),
+      't.as': T,
+      'r.as': EXPORTED('./t'),
+      'p.as': USES('P', './r'),
+      'b.as': BLOCK('./t'),
+    })
+    const entries = ['p.as', 'r.as', 'b.as']
+    expect(await warnings(root, entries, 'b.as')).toEqual([
+      LOCAL('./t.as', './p.as', './t.as or from the files using "T"'),
+    ])
+    expect(await warnings(root, entries, 'r.as')).toEqual([])
+  })
+
+  it('two files re-exporting the same type: each names the files importing it from the other', async () => {
+    const root = makeTree({
+      'package.json': pkg('app'),
+      't.as': T,
+      'r1.as': EXPORTED('./t', 'r1'),
+      'r2.as': EXPORTED('./t', 'r2'),
+      'p.as': USES('P', './r1'),
+      'q.as': USES('Q', './r2'),
+    })
+    const entries = ['r1.as', 'r2.as', 'p.as', 'q.as']
+    expect(await warnings(root, entries, 'r1.as')).toEqual([
+      LOCAL('./t.as', './q.as', './t.as or from the files using "T"', true),
+    ])
+    expect(await warnings(root, entries, 'r2.as')).toEqual([
+      LOCAL('./t.as', './p.as', './t.as or from the files using "T"', true),
+    ])
+  })
+
+  it("a type of another package: re-exported for your own files, that package's warning unchanged", async () => {
+    const root = makeTree({
+      'package.json': pkg('app'),
+      'main.as':
+        "import { U } from 'lib-a/u'\nimport { T } from './r'\nexport interface M {\n  u: U\n  t: T\n}\n",
+      'r.as': EXPORTED('lib-a/t'),
+    })
+    installLib(root, { 't.as': T, 'u.as': USES('U', './t') })
+    expect(await warnings(root, ['main.as', 'r.as'], 'r.as')).toEqual([
+      OTHER('lib-a/t.as', 'lib-a/u.as'),
+    ])
+  })
+
+  it('the declaring file the only one listed: not advised to import the type from this file', async () => {
+    const own = `${T}export interface P {\n  t: T\n}\n`
+    for (const block of [BLOCK('./t'), EXPORTED('./t')]) {
+      const root = makeTree({ 'package.json': pkg('app'), 't.as': own, 'r.as': block })
+      expect(await warnings(root, ['t.as', 'r.as'], 'r.as')).toEqual([
+        UNADVISED('./t.as', './t.as', './t.as or from the files using "T"'),
+      ])
+    }
+    // (another file listed too: advised)
+    const root = makeTree({
+      'package.json': pkg('app'),
+      't.as': own,
+      'r.as': BLOCK('./t'),
+      'q.as': USES('Q', './t'),
+    })
+    expect(await warnings(root, ['t.as', 'r.as', 'q.as'], 'r.as')).toEqual([
+      LOCAL('./t.as', './q.as, ./t.as', './t.as or from the files using "T"'),
+    ])
+  })
+
+  it('a block on a plain alias, its files using the aliased type: not advised to export it', async () => {
+    for (const exported of [false, true]) {
+      const root = makeTree({
+        'package.json': pkg('app'),
+        't.as': T,
+        'a.as': "import { T } from './t'\nexport type A = T\n",
+        'r.as': onAlias(exported),
+        'p.as': USES('P', './t'),
+      })
+      // (the alias's file uses `T` too)
+      expect(await warnings(root, ['p.as', 'a.as', 'r.as'], 'r.as')).toEqual([
+        UNADVISED('./t.as', './a.as, ./p.as', './t.as or from the files using "T"'),
+      ])
+    }
   })
 })

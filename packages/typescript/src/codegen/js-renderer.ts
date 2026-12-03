@@ -598,7 +598,8 @@ export abstract class JsRenderer extends BaseRenderer {
 
   protected renderDefinitionClass(node: SemanticNode) {
     this.writeln()
-    const exported = node.token('export')?.text === 'export'
+    // (by its own `export`, or by an `export annotate` block on it)
+    const exported = this.doc.isExported(node)
     if (exported) {
       this.exportedClasses.push(node.id!)
     }

@@ -38,7 +38,7 @@ import type {
   TAtscriptTypeObject,
 } from '../runtime/annotated-type'
 import { BaseRenderer } from './base-renderer'
-import { moduleRealm } from './js-next'
+import { importedReExports, moduleRealm } from './js-next'
 import { escapeQuotes, wrapProp } from './utils'
 
 export class TypeRenderer extends BaseRenderer {
@@ -66,6 +66,26 @@ export class TypeRenderer extends BaseRenderer {
 
   post() {
     this.writeln('// prettier-ignore-end')
+  }
+
+  private _reExported?: string[]
+  /** The names the module re-exports from its imports (`export { X }`, see `importedReExports`). */
+  private get reExported(): string[] {
+    return (this._reExported ??= importedReExports(this.doc))
+  }
+
+  /**
+   * Whether every declaration is written `export`: the module re-exports an import — a `.d.ts`
+   * with an `export { … }` statement exports only what it marks or names, any other exports all
+   * its declarations: every one is marked, the same in both.
+   */
+  private get exportsAll(): boolean {
+    return this.reExported.length > 0
+  }
+
+  /** Whether declaration `node` is written `export`: exported (an `export annotate` too), or all. */
+  private exportsHere(node: SemanticNode): boolean {
+    return this.exportsAll || this.doc.isExported(node)
   }
 
   renderTypeDefString(def?: SemanticNode) {
@@ -265,7 +285,7 @@ export class TypeRenderer extends BaseRenderer {
 
   renderInterface(node: SemanticInterfaceNode) {
     this.writeln()
-    const exported = node.token('export')?.text === 'export'
+    const exported = this.exportsHere(node)
     this.renderJsDoc(node)
     this.write(exported ? 'export declare ' : 'declare ')
 
@@ -317,7 +337,7 @@ export class TypeRenderer extends BaseRenderer {
 
   renderType(node: SemanticTypeNode) {
     this.writeln()
-    const exported = node.token('export')?.text === 'export'
+    const exported = this.exportsHere(node)
     this.renderJsDoc(node)
     this.write(exported ? 'export ' : 'declare ')
     this.write(`type ${node.id!} = `)
@@ -328,13 +348,18 @@ export class TypeRenderer extends BaseRenderer {
   }
 
   renderAnnotate(node: SemanticAnnotateNode) {
-    // Only render non-mutating annotate (with alias)
+    // A mutating block is no type; `export annotate X {}` with X imported re-exports the import
+    // (X declared here: exported by its own declaration; another block on X: no export)
     if (node.isMutating) {
+      if (node.isReExport && this.reExported.includes(node.targetName)) {
+        this.writeln()
+        this.writeln(`export { ${node.targetName} }`)
+      }
       return
     }
     const targetName = node.targetName
     this.writeln()
-    const exported = node.token('export')?.text === 'export'
+    const exported = this.exportsHere(node)
     this.renderJsDoc(node)
 
     if (this.isTypeTarget(targetName)) {
@@ -399,7 +424,7 @@ export class TypeRenderer extends BaseRenderer {
    * descriptor is typed as the runtime holds it, a union (MODEL §15 STRUCT-N3-DTS).
    */
   private renderTypeNamespaceFor(name: string, inputDef?: SemanticNode, fields = false) {
-    this.write(`declare namespace ${name} `)
+    this.write(`${this.exportsAll ? 'export ' : ''}declare namespace ${name} `)
     this.blockln('{}')
     let typeDef = 'TAtscriptTypeDef'
     if (inputDef) {

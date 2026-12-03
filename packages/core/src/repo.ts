@@ -28,32 +28,37 @@ export function hasMutatingAnnotates(doc: AtscriptDoc): boolean {
 }
 
 /**
- * The documents declaring the types the mutating `annotate` blocks of `doc` annotate, other than
- * `doc` itself: resolved as codegen and the runtime apply them (a block on a plain alias is a
- * block on what it aliases, see `AtscriptDoc.blockTarget`). Their runtime state (and generated
- * code, with bundled schemas) changes with these blocks.
+ * The declarations the mutating `annotate` blocks of `doc` annotate that other documents declare:
+ * resolved as codegen and the runtime apply them (a block on a plain alias is a block on what it
+ * aliases, see `AtscriptDoc.blockTarget`).
  */
-export function blockTargetDocuments(doc: AtscriptDoc): Set<AtscriptDoc> {
-  const out = new Set<AtscriptDoc>()
+function* foreignBlockTargets(doc: AtscriptDoc) {
   for (const node of doc.nodes) {
-    if (isAnnotate(node) && node.isMutating) {
-      const target = doc.blockTarget(node)?.doc
-      if (target && target !== doc) {
-        out.add(target)
-      }
+    const target = isAnnotate(node) && node.isMutating ? doc.blockTarget(node) : undefined
+    if (target && target.doc !== doc) {
+      yield target
     }
   }
-  return out
+}
+
+/**
+ * The documents declaring the types the mutating `annotate` blocks of `doc` annotate, other than
+ * `doc` itself (see `foreignBlockTargets`). Their runtime state (and generated code, with bundled
+ * schemas) changes with these blocks.
+ */
+export function blockTargetDocuments(doc: AtscriptDoc): Set<AtscriptDoc> {
+  return new Set(Array.from(foreignBlockTargets(doc), target => target.doc))
 }
 
 /**
  * What the diagnostics of the mutating `annotate` blocks of `doc` read besides the documents it
  * imports (directly or not): for each type they annotate that another document T declares (see
- * {@link blockTargetDocuments}), T, the documents importing T (those using it) and the documents
- * T and each of them import, directly or not (whether a block is reachable from them, see the
- * warning of `AtscriptDoc.getDiagMessages`). When one of these documents changes — its text, or
- * its imports (then also the documents it imports, now or before: their importers changed) —
- * `doc`'s diagnostics are computed again.
+ * {@link blockTargetDocuments}), T, the documents importing T or a document re-exporting the type
+ * (those using it, see `AtscriptDoc.importersOf`) and the documents T and each of them import,
+ * directly or not (whether a block is reachable from them, see the warning of
+ * `AtscriptDoc.getDiagMessages`). When one of these documents changes — its text, or its imports
+ * (then also the documents it imports, now or before: their importers changed) — `doc`'s
+ * diagnostics are computed again.
  */
 export function blockDependencies(doc: AtscriptDoc): Set<AtscriptDoc> {
   const out = new Set<AtscriptDoc>()
@@ -67,9 +72,9 @@ export function blockDependencies(doc: AtscriptDoc): Set<AtscriptDoc> {
       out.add(dep)
     }
   }
-  for (const target of blockTargetDocuments(doc)) {
-    add(target)
-    for (const user of target.dependants) {
+  for (const target of foreignBlockTargets(doc)) {
+    add(target.doc)
+    for (const user of target.doc.importersOf(target.node)) {
       add(user)
     }
   }

@@ -175,7 +175,7 @@ export * as utils from './utils'
 // ❌ Import with rename
 import { User as UserModel } from './user'
 
-// ❌ Re-exports
+// ❌ Re-exports (an annotate block can re-export the type it annotates: export annotate User { … })
 export { User } from './user'
 
 // ❌ Importing non-.as files

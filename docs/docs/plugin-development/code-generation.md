@@ -85,7 +85,7 @@ An `SemanticInterfaceNode` represents a named interface with properties. This is
 ```typescript
 function processInterface(node: SemanticInterfaceNode, doc: AtscriptDoc) {
   const name = node.id! // interface name
-  const isExported = !!node.token('export') // was it exported?
+  const isExported = doc.isExported(node) // by its own `export`, or by `export annotate`
 
   for (const [propName, prop] of node.props) {
     const isOptional = !!prop.token('optional') // field marked with ?
@@ -293,18 +293,32 @@ function processImport(node: SemanticImportNode) {
 }
 ```
 
+## Exports
+
+`doc.exports` maps each name a document exports to the node exporting it. That node is usually the declaration, but it can be an `export annotate X { … }` block (since 0.2.34), which re-exports `X`: the same declaration, imported or declared in that file. Resolve a name to its declaration with `doc.exportedDeclaration(name)`, which returns `{ doc, node }` (the declaring document and node, through re-exports) or `undefined`:
+
+```typescript
+for (const name of doc.exports.keys()) {
+  const decl = doc.exportedDeclaration(name)
+  if (decl && decl.doc !== doc) {
+    // A re-export of an imported type: emit a re-export in your target language
+  }
+}
+```
+
+To ask whether a declaration of the document is exported, call `doc.isExported(node)`: true for its own `export`, and for an `export annotate` block on it in the same file. (`Token.exported` was removed in 0.2.34.)
+
 ## Annotate Blocks
 
 `SemanticAnnotateNode` represents `annotate Target { ... }` blocks. These come in two forms:
 
 - **Non-mutating** (`annotate Target as Alias { ... }`): Creates a new type alias with additional annotations. Your code generator should emit a new declaration for `Alias`.
-- **Mutating** (`annotate Target { ... }`): Adds annotations to an existing type without creating a new name. These annotations are already reflected in `evalAnnotationsForNode` when you process the target — you typically don't need to emit separate output for these.
+- **Mutating** (`annotate Target { ... }`): Adds annotations to an existing type without creating a new name. These annotations are already reflected in `evalAnnotationsForNode` when you process the target — you typically don't need to emit separate output for these. An exported one (`export annotate Target { ... }`, `node.isReExport`) also re-exports `Target` from its file: see [Exports](#exports).
 
 ```typescript
 if (isAnnotate(node)) {
-  const targetName = node.token('target')?.text
-  const aliasName = node.id // undefined for mutating
-  const isMutating = !aliasName
+  const targetName = node.targetName
+  const isMutating = node.isMutating // `node.id` is the alias, or the target's name when mutating
 
   if (!isMutating) {
     // Non-mutating: emit a new type that extends/aliases the target

@@ -59,7 +59,7 @@ When typing in a type position (after `:`, `=`, `|`, `&`), the extension suggest
 
 ### Import Completions
 
-Inside `import { ... }`, the extension suggests exported symbols from the target file, excluding symbols already imported. Inside the `from '...'` path, it provides file system completions for `.as` files and directories.
+Inside `import { ... }`, the extension suggests exported symbols from the target file, excluding symbols already imported, including the types its `export annotate` blocks re-export. Inside the `from '...'` path, it provides file system completions for `.as` files and directories.
 
 ### Property Chain Completions
 
@@ -86,7 +86,7 @@ Diagnostics update automatically when related files change. If you modify a type
 
 ### Go to Definition
 
-`Cmd+Click` (macOS) or `Ctrl+Click` (Windows/Linux) on any type reference to jump to its declaration. Works across files for imported types.
+`Cmd+Click` (macOS) or `Ctrl+Click` (Windows/Linux) on any type reference to jump to its declaration. Works across files for imported types, also through the files re-exporting them (`export annotate`).
 
 ### Find References
 
@@ -98,7 +98,7 @@ Right-click a type or interface name and select **"Rename Symbol"** (`F2`) to re
 
 ## Hover Information
 
-Hover over an annotation to see its documentation, including argument types and descriptions. Hover over a type reference to see the documentation from its definition.
+Hover over an annotation to see its documentation, including argument types and descriptions. Hover over a type reference to see the documentation from its definition, and the type-level annotations of the type it names (an interface, a type, an `annotate … as` copy) as the build reads them: its own, with those of the `annotate` blocks on it over them, wherever the blocks are (since 0.2.34).
 
 ## Signature Help
 

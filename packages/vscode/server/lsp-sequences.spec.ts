@@ -502,6 +502,30 @@ describe('language server: the warning of a block not reachable from the files u
     expect(warning('c.as')).toContain('is used by ./d.as without')
   })
 
+  // (`export annotate User {}` re-exports User: a file importing it from there — here through two
+  // re-exports — uses User, for another block's warning too; a change of that file alone, its
+  // imports the same, checks the block's document again)
+  it('a user importing the type through re-exports appears and goes', async () => {
+    const DU = "import { User } from './r2'\nexport interface D {\n  u: User\n}\n"
+    const DN = "import { User } from './r2'\nexport interface D {\n  x: string\n}\n"
+    const { editD, warning } = await setup({
+      'a.as': USER,
+      'r.as': "import { User } from './a'\nexport annotate User {\n  @meta.label 'r'\n  name\n}\n",
+      'r2.as': "import { User } from './r'\n@meta.description 'r2'\nexport annotate User {}\n",
+      'c.as': "import { User } from './a'\nannotate User {\n  @meta.description 'c'\n  name\n}\n",
+      'd.as': D0,
+    })
+    expect(warning('c.as')).toBeUndefined()
+    expect(await editD(DU)).toEqual([])
+    expect(warning('c.as')).toContain('is used by ./d.as without')
+    expect(warning('r.as')).toBeUndefined()
+    expect(warning('r2.as')).toBeUndefined()
+    expect(await editD(DN)).toEqual([])
+    expect(warning('c.as')).toBeUndefined()
+    expect(await editD(DU)).toEqual([])
+    expect(warning('c.as')).toContain('is used by ./d.as without')
+  })
+
   it('a user loaded later, through the imports of another opened file (LSP-UW)', async () => {
     const files = {
       'a.as': 'export interface A {\n  x?: string\n}\n',

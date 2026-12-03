@@ -18,6 +18,14 @@ export class SemanticAnnotateNode extends SemanticNode {
     return !this.token('identifier')
   }
 
+  /**
+   * `export annotate X { … }`: a mutating block that also exports its target `X` from its
+   * document — the very declaration, not a copy (importers resolve `X` to it).
+   */
+  get isReExport(): boolean {
+    return this.isMutating && !!this.token('export')
+  }
+
   get targetName(): string {
     return this.token('target')!.text
   }
@@ -58,13 +66,10 @@ export class SemanticAnnotateNode extends SemanticNode {
       // Non-mutating: register identifier as definition
       this.__typeId = doc.nextTypeId()
       doc.registerDefinition(identifierToken)
-      if (this.token('export')) {
-        identifierToken.exported = true
-        doc.registerExport(this)
-      }
-    } else if (this.token('export')) {
-      // Mutating with export: syntax error
-      doc.registerMessage(this.token('export')!, 'Cannot export mutating ad-hoc annotations block')
+    }
+    // (a copy exports its name; a mutating block re-exports its target, see `isReExport`)
+    if (this.token('export')) {
+      doc.registerExport(this)
     }
 
     const block = this.token('inner')
