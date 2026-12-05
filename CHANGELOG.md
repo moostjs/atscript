@@ -1,3 +1,9 @@
+## [0.2.38](https://github.com/moostjs/atscript/compare/v0.2.37...v0.2.38) (2026-12-05)
+
+
+### Features
+
+* **core:** fieldAnnotations(field, { type: false }) leaves out the type and chain layer ([ed88d37](https://github.com/moostjs/atscript/commit/ed88d3776c86a6457226501bbce6f6b485ba1715))
 ## [0.2.37](https://github.com/moostjs/atscript/compare/v0.2.36...v0.2.37) (2026-12-05)
 
 
