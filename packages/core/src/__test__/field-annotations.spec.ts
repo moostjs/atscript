@@ -52,8 +52,8 @@ const propAt = (doc: AtscriptDoc, decl: string, at: string) =>
   flatDefinitions(doc, doc.getDeclarationOwnerNode(decl)!.node as SemanticInterfaceNode)(at)[0].prop
 
 /** `fieldAnnotations` of `decl`'s field at dot path `at`, as text. */
-const fieldAt = (doc: AtscriptDoc, decl: string, at: string) =>
-  text(doc.fieldAnnotations(propAt(doc, decl, at)))
+const fieldAt = (doc: AtscriptDoc, decl: string, at: string, opts?: { type?: boolean }) =>
+  text(doc.fieldAnnotations(propAt(doc, decl, at), opts))
 
 const OFFICE = `export interface City {
   code: string
@@ -157,16 +157,54 @@ annotate Office {
 `,
     })
     expect(errors).toEqual([])
+    const d = doc('office.as')
     // WHY: one precedence, the runtime's: the type's annotations, the field's own over them (the
     // label), a block's over both (the description) — an `append` annotation
     // (`@expect.pattern`) collects all three.
-    expect(fieldAt(doc('office.as'), 'Office', 'code').sort()).toEqual([
+    expect(fieldAt(d, 'Office', 'code').sort()).toEqual([
       'expect.pattern Z$',
       'expect.pattern ^O',
       'expect.pattern ^[A-Z]',
       'meta.description From block',
       'meta.label Office code',
     ])
+    // WHY: `{ type: false }` is for a check whose rule counts only what the field is given itself
+    // (written on it, or by a mutating block): the type's `^[A-Z]` is left out, the blocks'
+    // entries still apply.
+    expect(fieldAt(d, 'Office', 'code', { type: false }).sort()).toEqual([
+      'expect.pattern Z$',
+      'expect.pattern ^O',
+      'meta.description From block',
+      'meta.label Office code',
+    ])
+  })
+
+  it('`{ type: false }` leaves out what a chain field gets from the field it names', async () => {
+    const { doc, errors } = await buildTree({
+      'office.as': `export interface Office {
+  @meta.label 'Office code'
+  @expect.pattern '^O'
+  code: string
+}
+export interface Visit {
+  @meta.description 'Visited office'
+  v?: Office.code
+}
+annotate Visit {
+  @meta.label 'From block'
+  v
+}
+`,
+    })
+    expect(errors).toEqual([])
+    const d = doc('office.as')
+    // WHY: `Office.code`'s annotations reach `v` through the chain, not as its own: left out,
+    // while the field's own and its block's stay.
+    expect(fieldAt(d, 'Visit', 'v', { type: false })).toEqual([
+      'meta.description Visited office',
+      'meta.label From block',
+    ])
+    expect(fieldAt(d, 'Visit', 'v')).toContain('expect.pattern ^O')
   })
 
   it("applies a block's `@annotate.reset`", async () => {
@@ -289,6 +327,32 @@ annotate Holder {
     ])
   })
 
+  it('`{ type: false }` on an entry: the field it lands on, without its type layer', async () => {
+    const { doc, errors } = await buildTree({
+      'office.as': `@expect.pattern '^[A-Z]'
+type Code = string
+export interface Office {
+  @meta.label 'Office code'
+  code: Code
+}
+annotate Office {
+  @meta.description 'From block'
+  code
+}
+`,
+    })
+    expect(errors).toEqual([])
+    const d = doc('office.as')
+    const [entry] = d.nodes.filter(isAnnotate).map(b => b.entries[0])
+    // WHY: a `validate` hook for an annotation written in a block gets the entry: it stands for
+    // the field in the variant asked — the type's `^[A-Z]` stays out
+    expect(text(d.fieldAnnotations(entry, { type: false }))).toEqual([
+      'meta.label Office code',
+      'meta.description From block',
+    ])
+    expect(text(d.fieldAnnotations(entry))).toContain('expect.pattern ^[A-Z]')
+  })
+
   it('a bare plain alias is its target; an annotated one is a node of its own', async () => {
     const { doc, errors } = await buildTree({
       'a.as': `@meta.readonly
@@ -302,12 +366,15 @@ export type Q = TA
     })
     expect(errors).toEqual([])
     const d = doc('a.as')
-    const decl = (name: string) => text(d.fieldAnnotations(d.getDeclarationOwnerNode(name)!.node!))
+    const decl = (name: string, opts?: { type?: boolean }) =>
+      text(d.fieldAnnotations(d.getDeclarationOwnerNode(name)!.node!, opts))
     // WHY: `type R = TA` is TA at runtime (the same class): it has TA's `@meta.readonly`, which a
     // reference to TA does not pass (`passedWhenReferred: false`)
     expect(decl('R')).toEqual(['meta.readonly'])
     // WHY: an alias with annotations of its own is a node over TA, reading it as a reference
     expect(decl('Q')).toEqual(['meta.label Q'])
+    // WHY: `{ type: false }` still resolves a bare plain alias to its target first
+    expect(decl('R', { type: false })).toEqual(['meta.readonly'])
   })
 })
 
@@ -371,25 +438,50 @@ describe('fieldAnnotations: cached per documents epoch', () => {
     config = await new PluginManager({}).getDocConfig()
   })
 
-  it("is the same array until a document changes, then sees the change of a block's document", () => {
-    const model = new AtscriptDoc('file:///proj/office.as', config)
-    model.update(OFFICE)
-    const ui = new AtscriptDoc('file:///proj/ui.as', config)
-    ui.update(`import { Office } from './office'\nannotate Office {\n  @meta.readonly\n  city\n}\n`)
-    ui.updateDependencies([model])
-    const city = propAt(model, 'Office', 'city')
-    const first = model.fieldAnnotations(city)
-    expect(text(first)).toEqual(['meta.label City', 'meta.readonly'])
-    // WHY: plugin checks read it once per annotation they validate (LSP diagnostics run every
-    // check on every edit): computed once per documents epoch.
-    expect(ui.fieldAnnotations(city)).toBe(first)
-    ui.update(
-      `import { Office } from './office'\nannotate Office {\n  @meta.label 'Town'\n  city\n}\n`
+  it.each([{}, { type: false }])(
+    "is the same array until a document changes, then sees the change of a block's document (%o)",
+    opts => {
+      const model = new AtscriptDoc('file:///proj/office.as', config)
+      model.update(OFFICE)
+      const ui = new AtscriptDoc('file:///proj/ui.as', config)
+      ui.update(
+        `import { Office } from './office'\nannotate Office {\n  @meta.readonly\n  city\n}\n`
+      )
+      ui.updateDependencies([model])
+      const city = propAt(model, 'Office', 'city')
+      const first = model.fieldAnnotations(city, opts)
+      expect(text(first)).toEqual(['meta.label City', 'meta.readonly'])
+      // WHY: plugin checks read it once per annotation they validate (LSP diagnostics run every
+      // check on every edit): computed once per documents epoch, each variant in its own cache.
+      expect(ui.fieldAnnotations(city, opts)).toBe(first)
+      ui.update(
+        `import { Office } from './office'\nannotate Office {\n  @meta.label 'Town'\n  city\n}\n`
+      )
+      ui.updateDependencies([model])
+      // WHY: an edit of the block's document (not the field's) changes the field's annotations —
+      // nothing derived before the edit is kept.
+      expect(text(model.fieldAnnotations(city, opts))).toEqual(['meta.label Town'])
+    }
+  )
+
+  it('each variant is the same array, and the two differ', () => {
+    const d = new AtscriptDoc('file:///proj/office.as', config)
+    d.update(
+      `@expect.pattern '^[A-Z]'\ntype Code = string\nexport interface Office {\n  @meta.label 'Office code'\n  code: Code\n  name: string\n}\n`
     )
-    ui.updateDependencies([model])
-    // WHY: an edit of the block's document (not the field's) changes the field's annotations —
-    // nothing derived before the edit is kept.
-    expect(text(model.fieldAnnotations(city))).toEqual(['meta.label Town'])
+    const code = propAt(d, 'Office', 'code')
+    const own = d.fieldAnnotations(code, { type: false })
+    const full = d.fieldAnnotations(code)
+    // WHY: each variant is computed once per documents epoch, in a cache of its own — one asked
+    // first must not answer for the other.
+    expect(d.fieldAnnotations(code, { type: false })).toBe(own)
+    expect(d.fieldAnnotations(code)).toBe(full)
+    expect(text(own)).toEqual(['meta.label Office code'])
+    expect(text(full)).toEqual(['meta.label Office code', 'expect.pattern ^[A-Z]'])
+    // WHY: a field with no annotations is an empty array in both variants, not `undefined`
+    const name = propAt(d, 'Office', 'name')
+    expect(d.fieldAnnotations(name, { type: false })).toEqual([])
+    expect(d.fieldAnnotations(name)).toEqual([])
   })
 
   it('completes the structure model only for a field an entry of its blocks may name', () => {

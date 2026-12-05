@@ -96,10 +96,18 @@ function newCaches() {
     /** Each interface with its parents merged, per document (see `AtscriptDoc.resolveInterfaceExtends`). */
     extended: new WeakMap<AtscriptDoc, WeakMap<SemanticNode, SemanticNode | undefined>>(),
     /** The annotations of each field, its blocks' included (see `AtscriptDoc.fieldAnnotations`). */
-    fields: new WeakMap<SemanticNode, { doc: AtscriptDoc; out: TAnnotationTokens[] | undefined }>(),
+    fields: new WeakMap<SemanticNode, TFieldMemo>(),
+    /** The same without what each field inherits through its type (`{ type: false }`). */
+    ownFields: new WeakMap<SemanticNode, TFieldMemo>(),
     /** Each prop's declaration and path, per document (see `AtscriptDoc.propPositions`). */
     propPositions: new WeakMap<AtscriptDoc, Map<SemanticNode, TPropPosition>>(),
   }
+}
+
+/** A field's memoized annotations and the document they were resolved in. */
+interface TFieldMemo {
+  doc: AtscriptDoc
+  out: TAnnotationTokens[] | undefined
 }
 
 /** A prop's declaration and the prop names from it down to the prop. */
@@ -1821,15 +1829,24 @@ export class AtscriptDoc {
    * mutating block of this document: the field it lands on when that is the field's own node (the
    * first such field of an entry landing through a union); else the entry's own annotations.
    *
+   * `opts.type === false` (since 0.2.38): the field's own annotations with its blocks' entries
+   * applied, without what it inherits through its type reference or chain (a declaration: its
+   * {@link declarationAnnotations}; a bare plain alias is still its target, an entry its field).
+   *
    * Resolved in the document declaring `field` (any document of the build may be asked; a
    * reference, in the document it is written in; another node no document declares, in the
    * asking one). The same array until a document changes: do not mutate it.
    */
-  fieldAnnotations(field: SemanticNode): TAnnotationTokens[] | undefined {
+  fieldAnnotations(
+    field: SemanticNode,
+    opts?: { type?: boolean }
+  ): TAnnotationTokens[] | undefined {
     // (a reference — a block's entry — is resolved in the document it is written in; another node
     // no document declares, in the asking one)
     const doc = this.declaringDoc(field, isRef(field) ? this.refOrigin(field) : this)
-    const known = cache().fields.get(field)
+    const withType = opts?.type !== false
+    const memo = withType ? cache().fields : cache().ownFields
+    const known = memo.get(field)
     if (known?.doc === doc) {
       return known.out
     }
@@ -1841,12 +1858,14 @@ export class AtscriptDoc {
     const target = isRef(field) ? doc.entryField(field) : doc.bareAliasTarget(field)
     let out: TAnnotationTokens[] | undefined
     if (target) {
-      out = target.doc.fieldAnnotations(target.node)
+      out = target.doc.fieldAnnotations(target.node, opts)
     } else {
-      const own = doc.evalAnnotationsForNode(field, annotationsOf(field, true), true)
+      const written = annotationsOf(field, true)
+      // (none written: `[]`, like the full set)
+      const own = withType ? doc.evalAnnotationsForNode(field, written, true) : (written ?? [])
       out = stripResets(doc.overlayLayers(own, doc.ownFieldLayers(field)))
     }
-    cache().fields.set(field, { doc, out })
+    memo.set(field, { doc, out })
     return out
   }
 
