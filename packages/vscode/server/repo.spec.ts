@@ -1153,6 +1153,11 @@ describe('semantic tokens', () => {
   })
 })
 
+/** ui.as annotating models.as's `Office.city` with `annotation`. */
+function blockOnCity(annotation: string): string {
+  return `import { Office } from "./models"\n\nannotate Office {\n  ${annotation}\n  city\n}`
+}
+
 describe('queue and debounce', () => {
   it('addToChangeQueue deduplicates entries', () => {
     const uri = 'file:///test.as'
@@ -1247,6 +1252,96 @@ describe('queue and debounce', () => {
     )
     repo.revalidateDependants(a)
     expect((repo as any).revalidateQueue).toEqual([bUri, cUri])
+  })
+
+  describe("a change of a document's blocks re-checks what reads the types they annotate", () => {
+    const [modelsUri, ordersUri, uiUri] = ['models', 'orders', 'ui'].map(n => `file:///p/${n}.as`)
+    const block =
+      'import { Office } from "./models"\n\nannotate Office {\n  @meta.label "City"\n  city\n}'
+
+    /** models.as, orders.as reading its `Office.city`, ui.as annotating `Office`; ui.as checked. */
+    async function setup(initial = block) {
+      const models = createDoc(modelsUri, 'export interface Office {\n  city?: string\n}')
+      const orders = createDoc(
+        ordersUri,
+        'import { Office } from "./models"\n\nexport interface Order {\n  officeCity: Office.city\n}'
+      )
+      const ui = createDoc(uiUri, initial)
+      orders.updateDependencies([models])
+      ui.updateDependencies([models])
+      const { repo } = createTestableRepo(
+        new Map(),
+        new Map([
+          [modelsUri, models],
+          [ordersUri, orders],
+          [uiUri, ui],
+        ])
+      )
+      await repo.checkDoc(ui)
+      /** The documents queued for a check by `check`. */
+      const queued = async (check: () => Promise<void>) => {
+        ;(repo as any).revalidateQueue.length = 0
+        ;(repo as any).pendingCheck.clear()
+        await check()
+        return [...(repo as any).revalidateQueue].sort()
+      }
+      /** `ui.as` edited to `text`, then checked as changed: the documents queued. */
+      const edit = (text: string) =>
+        queued(async () => {
+          ui.update(text)
+          ui.updateDependencies([models])
+          await repo.checkDoc(ui, true)
+        })
+      return { repo, queued, edit }
+    }
+
+    it('an edited block: the annotated document and its importers', async () => {
+      const { edit } = await setup()
+      // WHY: models.as's diagnostics read the blocks annotating its declarations (a plugin check
+      // reading `fieldAnnotations`), and so do orders.as's (`Office.city`), though neither
+      // imports ui.as
+      expect(await edit(block.replace('"City"', '"Town"'))).toEqual([modelsUri, ordersUri])
+    })
+
+    it('an edit leaving every block as it is: nothing more', async () => {
+      const { edit } = await setup()
+      // WHY: a comment or an unrelated type changes nothing the annotated types read — no check
+      // of the (possibly many) documents reading them
+      expect(await edit(`${block}\n// a note\nexport type Unrelated = string`)).toEqual([])
+    })
+
+    it('an argument of another type, or split in two: a changed block', async () => {
+      const pattern = await setup(blockOnCity('@expect.pattern "x y"'))
+      // WHY: `'x y'` and `'x', 'y'` are other arguments, though their texts join the same
+      expect(await pattern.edit(blockOnCity('@expect.pattern "x", "y"'))).toEqual([
+        modelsUri,
+        ordersUri,
+      ])
+      const example = await setup(blockOnCity('@meta.example 5'))
+      // WHY: `5` and `'5'` are other values (a number, a string), though their texts are the same
+      expect(await example.edit(blockOnCity('@meta.example "5"'))).toEqual([modelsUri, ordersUri])
+    })
+
+    it('a removed block: what it annotated before', async () => {
+      const { edit } = await setup()
+      // WHY: the block gone, what read it is checked again (as of the last check of ui.as)
+      expect(await edit('import { Office } from "./models"\n\nexport type Row = Office')).toEqual([
+        modelsUri,
+        ordersUri,
+      ])
+      // WHY: nothing annotated now or before: no extra check
+      expect(await edit('import { Office } from "./models"\n\nexport type Row2 = Office')).toEqual(
+        []
+      )
+    })
+
+    it('a deleted file: what its blocks annotated', async () => {
+      const { repo, queued } = await setup()
+      const q = await queued(() => repo.onAsFileChanged(uiUri, true))
+      // WHY: the blocks of a deleted file no longer apply: what read them is checked again
+      expect(q).toEqual(expect.arrayContaining([modelsUri, ordersUri]))
+      expect((repo as any).blockTargets.has(uiUri)).toBe(false)
+    })
   })
 
   describe('a change re-checks every importer, directly or not', () => {

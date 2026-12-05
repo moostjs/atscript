@@ -95,7 +95,17 @@ function newCaches() {
     paths: new WeakMap<AtscriptDoc, Map<string, TUnwound>>(),
     /** Each interface with its parents merged, per document (see `AtscriptDoc.resolveInterfaceExtends`). */
     extended: new WeakMap<AtscriptDoc, WeakMap<SemanticNode, SemanticNode | undefined>>(),
+    /** The annotations of each field, its blocks' included (see `AtscriptDoc.fieldAnnotations`). */
+    fields: new WeakMap<SemanticNode, { doc: AtscriptDoc; out: TAnnotationTokens[] | undefined }>(),
+    /** Each prop's declaration and path, per document (see `AtscriptDoc.propPositions`). */
+    propPositions: new WeakMap<AtscriptDoc, Map<SemanticNode, TPropPosition>>(),
   }
+}
+
+/** A prop's declaration and the prop names from it down to the prop. */
+interface TPropPosition {
+  decl: SemanticNode
+  names: string[]
 }
 
 function cache(): ReturnType<typeof newCaches> {
@@ -186,6 +196,16 @@ class DependenciesMap extends Map<string, AtscriptDoc> {
 function recordRead(doc: AtscriptDoc): void {
   for (const read of readers) {
     read.add(doc)
+  }
+}
+
+/**
+ * Records, for the active recordings, the documents that may write a block into declaration
+ * `decl` (of `doc`): those importing it (see `AtscriptDoc.importersOf`).
+ */
+function recordWriters(doc: AtscriptDoc, decl: SemanticNode): void {
+  if (readers.size > 0 && decl.id) {
+    doc.importersOf(decl)
   }
 }
 
@@ -1050,6 +1070,7 @@ export class AtscriptDoc {
     // import depth, module id, source order)
     for (const b of this.componentStructure().blocksOn(decl)) {
       if (b.rank && b.node.annotations?.length) {
+        recordRead(b.doc)
         out = this.overlayAnnotations(out, b.node.annotations)
       }
     }
@@ -1759,14 +1780,12 @@ export class AtscriptDoc {
     if (!m || t?.k !== 'chain') {
       return undefined
     }
+    // (a block written later in a document importing the declaration writes into the field)
+    recordWriters(owner!.doc, owner!.node!)
     let blocked = false
     const over = (anns: TAnnotationTokens[] | undefined, ls: TStructLayer[]) => {
       blocked ||= ls.length > 0
-      let out = anns ?? []
-      for (const l of ls) {
-        out = this.overlayAnnotations(out, l.entry.ref.annotations ?? [])
-      }
-      return out
+      return this.overlayLayers(anns, ls) ?? []
     }
     // (merged contributors: each one's, later first)
     const layered = (cs: TStructSlot[]) =>
@@ -1789,6 +1808,161 @@ export class AtscriptDoc {
       m.fieldLayers(t.decl, t.path)
     )
     return blocked ? out : undefined
+  }
+
+  /**
+   * The annotations `field` has in its runtime metadata: {@link evalAnnotationsForNode} (its own
+   * over its type's) with the entries of every mutating `annotate` block writing into the field
+   * applied over them, in block order (any document of the build, a plain alias of its
+   * declaration, a nested path; see {@link overlayAnnotations}, `@annotate.reset` applied). The
+   * blocks of a type extending its declaration, of an `annotate … as` copy or of a holder write
+   * their own nodes, not this one. A declaration: {@link declarationAnnotations} over its type's;
+   * a bare plain alias (`type R = T`, no annotations of its own) is its target. An entry of a
+   * mutating block of this document: the field it lands on when that is the field's own node (the
+   * first such field of an entry landing through a union); else the entry's own annotations.
+   *
+   * Resolved in the document declaring `field` (any document of the build may be asked; a
+   * reference, in the document it is written in; another node no document declares, in the
+   * asking one). The same array until a document changes: do not mutate it.
+   */
+  fieldAnnotations(field: SemanticNode): TAnnotationTokens[] | undefined {
+    // (a reference — a block's entry — is resolved in the document it is written in; another node
+    // no document declares, in the asking one)
+    const doc = this.declaringDoc(field, isRef(field) ? this.refOrigin(field) : this)
+    const known = cache().fields.get(field)
+    if (known?.doc === doc) {
+      return known.out
+    }
+    if (isDeclarationNode(field)) {
+      // (a block written later in a document importing it writes into it)
+      recordWriters(doc, field)
+    }
+    // (what stands for it: a bare plain alias's target, an entry's field)
+    const target = isRef(field) ? doc.entryField(field) : doc.bareAliasTarget(field)
+    let out: TAnnotationTokens[] | undefined
+    if (target) {
+      out = target.doc.fieldAnnotations(target.node)
+    } else {
+      const own = doc.evalAnnotationsForNode(field, annotationsOf(field, true), true)
+      out = stripResets(doc.overlayLayers(own, doc.ownFieldLayers(field)))
+    }
+    cache().fields.set(field, { doc, out })
+    return out
+  }
+
+  /**
+   * The declaration bare plain alias `decl` (of this document; `type R = T`, no annotations of
+   * its own, through aliases of aliases) is at runtime: its target. `undefined` for any other.
+   */
+  private bareAliasTarget(
+    decl: SemanticNode
+  ): { doc: AtscriptDoc; node: SemanticNode } | undefined {
+    if (decl.entity !== 'type') {
+      return undefined
+    }
+    const m = this.componentStructure()
+    const d = m.declOfNode(decl)
+    const target = d && m.bareTarget(d)
+    return target && target !== d ? { doc: target.doc, node: target.node } : undefined
+  }
+
+  /**
+   * The prop entry `entry` of a mutating `annotate` block of this document lands on, when the
+   * entry writes that prop's own node (see {@link ownFieldLayers}; through a union, the first
+   * such prop). `undefined` for any other node.
+   */
+  private entryField(entry: SemanticRefNode): { doc: AtscriptDoc; node: SemanticNode } | undefined {
+    const at = entry.token('identifier')?.range.start
+    const block = at && this.annotateBlockAt(at.line, at.character)
+    if (!block?.isMutating || !block.entries.includes(entry)) {
+      return undefined
+    }
+    const m = this.componentStructure().complete()
+    const decl = m.declOf(this, block.targetName)
+    const t = decl && m.plainTarget(decl)
+    const paths = t && m.normalize(t, entryParts(entry), true)
+    for (const p of typeof paths === 'object' ? paths : []) {
+      const prop = m.slotAt(t!, p)?.prop
+      const doc = prop && this.declaringDoc(prop, this)
+      if (prop && doc!.ownFieldLayers(prop).some(l => l.entry.ref === entry)) {
+        return { doc: doc!, node: prop }
+      }
+    }
+    return undefined
+  }
+
+  /** `base` with the entries of block layers `ls` applied over it, in order. */
+  private overlayLayers(
+    base: TAnnotationTokens[] | undefined,
+    ls: TStructLayer[]
+  ): TAnnotationTokens[] | undefined {
+    let out = base
+    for (const l of ls) {
+      recordRead(l.block.doc)
+      out = this.overlayAnnotations(out, l.entry.ref.annotations ?? [])
+    }
+    return out
+  }
+
+  /**
+   * The block entries at prop `prop`'s own position in its declaration (of this document), in
+   * block order. None when no entry of the blocks writing into the declaration can land there —
+   * an entry lands on a field of its last name (a pattern prop: any) —, the model not completed.
+   */
+  private ownFieldLayers(prop: SemanticNode): TStructLayer[] {
+    const at = this.propPositions().get(prop)
+    if (!at) {
+      return []
+    }
+    const m = this.componentStructure()
+    const name = prop.token('identifier')?.pattern ? undefined : at.names[at.names.length - 1]
+    const blocks = m.blocksOn(at.decl)
+    // (what is derived from the field depends on the documents writing into its declaration, and
+    // on those that may: the documents importing it)
+    blocks.forEach(b => recordRead(b.doc))
+    recordWriters(this, at.decl)
+    const reached = blocks.some(b =>
+      b.node.annotatedEntries.some(e => !name || entryLastName(e) === name)
+    )
+    const d = reached ? m.declOfNode(at.decl) : undefined
+    if (!d) {
+      return []
+    }
+    const paths = m.complete().normalize(d, at.names, false)
+    const own = typeof paths !== 'string' && paths.find(p => m.slotAt(d, p)?.prop === prop)
+    return own ? m.orderedLayersAt(d, own) : []
+  }
+
+  /**
+   * Each prop of this document's declarations (interfaces, types; in nested structures — through
+   * arrays, unions, parentheses too) → its position.
+   */
+  private propPositions(): Map<SemanticNode, TPropPosition> {
+    const known = cache().propPositions.get(this)
+    if (known) {
+      return known
+    }
+    const out = new Map<SemanticNode, TPropPosition>()
+    const visit = (node: SemanticNode | undefined, decl: SemanticNode, names: string[]) => {
+      if (isStructure(node)) {
+        for (const [name, prop] of node.props) {
+          const path = [...names, name]
+          out.set(prop, { decl, names: path })
+          visit(prop.getDefinition(), decl, path)
+        }
+      } else if (isGroup(node)) {
+        node.unwrap().forEach(item => visit(item, decl, names))
+      } else if (isArray(node)) {
+        visit(node.getDefinition(), decl, names)
+      }
+    }
+    for (const node of this.nodes) {
+      if (isInterface(node) || isType(node)) {
+        visit(node.getDefinition(), node, [])
+      }
+    }
+    cache().propPositions.set(this, out)
+    return out
   }
 
   /**
@@ -4266,6 +4440,11 @@ function importSource(doc: AtscriptDoc, imported: Token): AtscriptDoc | undefine
 /** Whether `node` is an `export annotate X {}` block (see `SemanticAnnotateNode.isReExport`). */
 function isReExport(node: SemanticNode): boolean {
   return isAnnotate(node) && node.isReExport
+}
+
+/** The last prop name of `annotate` entry `entry` (`city` of `address.city`). */
+function entryLastName(entry: SemanticRefNode): string | undefined {
+  return entry.hasChain ? entry.chain[entry.chain.length - 1].text : entry.id
 }
 
 /** Whether `token` is the target of a mutating `annotate` block (`annotate T { … }`). */

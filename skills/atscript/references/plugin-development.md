@@ -11,6 +11,7 @@ Plugins can register primitives, annotations, emit new output formats (another l
 - [Runtime metadata from a plugin](#runtime-metadata-from-a-plugin) — `metadata.set` locality, layers (→ runtime.md)
 - [Message convention](#message-convention) — `doc.getDiagMessages()`
 - [Type guards](#type-guards) — `isInterface`, `isProp`, `isRef`, `isStructure`
+- [Reading a field's annotations](#reading-a-fields-annotations) — `doc.fieldAnnotations` (blocks included) vs `evalAnnotationsForNode`
 - [Testing a plugin](#testing-a-plugin) — unit / integration / end-to-end
 
 ## `TAtscriptPlugin`
@@ -210,6 +211,16 @@ Exports (since 0.2.34): `doc.exports` maps a name to the exporting node — poss
 `doc.unwindType(name, chain)` / `doc.unwindRef(ref)` on a type path (`T.a.b`) through unions: no field → `undefined`; one → `{ def, doc, node }` (`node` = the field's prop); several → `{ def, doc, fields }`: `def` a `|` group of the field types, `node` `undefined`, each `fields[i]` a `{ def, doc, node }`. Check `fields` before using `node`. Branches reaching the same field (same declared prop, or a merged prop with the same contributors) with the same blocks AT OR BELOW it are ONE field; a block only on an earlier step does not count; a block on some branches only lists that field once per distinct block set. LSP field refs: `resolveFieldRefsAt(token, doc)` → every field; `resolveFieldRefAt` → the target only when there is one.
 
 Nullable targets in a `validate` hook: `nonNullishMembers(def, doc)` (since 0.1.103) → resolved non-`null`/`undefined` members of a union (aliases + nested unions flattened), `undefined` when `def` is not a union. Pass the doc returned by `doc.unwindType(...)` so member refs resolve. `defType` guards already apply this rule. Literals do not match `defType` unless the spec sets `defTypeLiterals: true` (then `'a' | 'b' | null` passes `defType: ['string']`).
+
+## Reading a field's annotations
+
+Since 0.2.37. For checks that mirror a runtime metadata read (e.g. "skip a `@meta.readonly` field"):
+
+- `node.annotations` — written on the node only (no type's, no blocks).
+- `doc.evalAnnotationsForNode(node)` — own over its type's (through type refs); misses mutating `annotate` blocks naming the field.
+- `doc.fieldAnnotations(node)` — what the field's runtime metadata holds: type's < own < each block naming it (any module, plain alias of the declaration, nested path through arrays/`| null`/unions, self-collapse), in block order ([as-syntax.md](as-syntax.md) A5); `append` keys collect all (same set as runtime, order can differ); `@annotate.reset` applied. Leaves out blocks writing OTHER nodes (a type extending the declaration, an `annotate … as` copy, a holder: `annotate Holder { office.city }`) — the prop is read at its declaring position; a field several merge operands declare (`Node & { name?: string }`) is answered as its operand declares it, not as the merged field.
+
+`fieldAnnotations` takes the prop node (any doc of the build; resolved in its declaring doc — an entry / ref in the doc it is written in, another node no doc declares in the asking doc); a declaration → its type-level set with its blocks' top-level ones (a bare plain alias `type R = T` → T's); a mutating block's entry (what a `validate` hook gets for an annotation written in a block) → the field it lands on (union: the first), or its own annotations when it lands on another type's copy (`annotate Holder { office.city }`); other nodes (refs) → own over their type's. Same array until a document changes — don't mutate it. Details → [atscript.dev Document API](https://atscript.dev/plugin-development/architecture#doc-fieldannotations-node).
 
 ## Testing a plugin
 

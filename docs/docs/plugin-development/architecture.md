@@ -213,7 +213,7 @@ The field-reference helpers exported from `@atscript/core` for editor features f
 
 ### `doc.evalAnnotationsForNode(node)`
 
-Returns the complete set of annotations for a node, including inherited annotations from parent types:
+Returns a node's annotations together with the ones it inherits through its type reference (`code: Code` gets `Code`'s annotations, under its own). Mutating `annotate` blocks are not included, because the runtime applies them. Use [`doc.fieldAnnotations(node)`](#doc-fieldannotations-node) when you need them too.
 
 ```typescript
 const annotations = doc.evalAnnotationsForNode(propNode)
@@ -224,6 +224,39 @@ for (const ann of annotations || []) {
   ann.args[0]?.text // first argument as raw text
 }
 ```
+
+### `doc.fieldAnnotations(node)`
+
+Since 0.2.37. Returns a field's annotations as its runtime metadata will hold them. That is the field's own annotations, the ones it inherits through its type, and the entries of every mutating `annotate` block that writes into the field. Use it in a check that mirrors a runtime metadata read, such as skipping a `@meta.readonly` field. A field can get its `@meta.readonly` from a separate block:
+
+```atscript
+export interface Office {
+  @ui.valueLabel 'cityName'
+  city?: string
+  cityName?: string
+}
+
+annotate Office {
+  @meta.readonly
+  city
+}
+```
+
+```typescript
+const city = officeStruct.props.get('city')!
+doc.evalAnnotationsForNode(city) // @ui.valueLabel only
+doc.fieldAnnotations(city) // @ui.valueLabel and @meta.readonly
+```
+
+What it includes:
+
+- **Blocks from any document.** A block in a file that imports the declaration counts, and so does a block on a plain alias of it (`type Row = Office`, `annotate Row { … }`).
+- **Nested fields.** An entry names a nested field by its path (`annotate Office { address.city }`), through arrays, `| null` and unions. An entry that reaches the field again through a recursive reference (`annotate Node { children.name }` on `Node.name`) counts too.
+- **The runtime's precedence.** The type's annotations come first, the field's own replace them, and each block replaces both, in [block order](/packages/typescript/ad-hoc-annotations#two-blocks-setting-the-same-annotation), so a later block wins. An `append` annotation, such as `@expect.pattern`, collects its values from all of these. They match the runtime as a set, but their order can differ. `@annotate.reset` drops the annotation.
+
+What it leaves out: the blocks of a type that extends the declaration, of an `annotate … as` copy of it, or of a type that holds it in a field (`annotate Holder { office.city }`). Those blocks change their own copy of the field, not this one. So `doc.fieldAnnotations(node)` answers for the field where it is declared. A check that reads an inherited field, or a field of a copy, sees that field as its declaration has it. A field declared in more than one operand of a merge (`Node & { name?: string }`) is the merge's own field at runtime; the helper answers for the field as its operand declares it.
+
+`node` can also be a declaration. Then you get its type-level annotations, its blocks' top-level annotations included. A plain alias with no annotations of its own (`type Row = Office`) is its target at runtime, so it gets the target's. In a `validate` hook for an annotation written in a block, the node is the block's entry: passing that entry gives the annotations of the field it lands on (through a union, the first such field). An entry that lands on another type's copy of a field (`annotate Holder { office.city }`) gives only its own annotations. For any other node, such as a reference, you get its own annotations over the ones its type gives it, as for a field. Call it on any document of the build: a field is resolved in the document that declares it, a block's entry in the document it is written in, and a node no document declares (one your plugin built) in the document you call it on. The result is computed once per documents' version, so do not mutate the returned array.
 
 ### `doc.getUnusedTokens()`
 

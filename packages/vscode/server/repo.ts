@@ -14,6 +14,7 @@ import type {
   SemanticNode,
   Token,
   SemanticAnnotateNode,
+  TAnnotationTokens,
   TBacktickArgKind,
   TPluginManagers,
 } from '@atscript/core'
@@ -141,6 +142,18 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
    * them checks it again (see `revalidateReaders`).
    */
   private readonly blockReads = new Map<string, { doc: AtscriptDoc; ids: Set<string> }>()
+
+  /**
+   * Per checked document whose mutating `annotate` blocks annotate other documents' types: those
+   * blocks' signature and the documents declaring the types, by id, as of its last check (see
+   * `blockSignature`). What reads the types reads the blocks (a plugin check reading a field's
+   * annotations, see `AtscriptDoc.fieldAnnotations`): a change of the blocks checks them again —
+   * those annotated before too (see `revalidateBlockTargets`).
+   */
+  private readonly blockTargets = new Map<
+    string,
+    { signature: string; targets: Map<string, AtscriptDoc> }
+  >()
 
   private idle = true
 
@@ -861,6 +874,13 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
     }
     if (deleted) {
       this.blockReads.delete(uri)
+      // (what its blocks annotated reads them no more; a type it declared is annotated no more)
+      const annotated = [...(this.blockTargets.get(uri)?.targets.values() ?? [])]
+      this.blockTargets.delete(uri)
+      for (const { targets } of this.blockTargets.values()) {
+        targets.delete(uri)
+      }
+      await this.recheckBlockTargets(annotated, uri)
       this.connection.sendDiagnostics({ uri, diagnostics: [] })
     } else {
       // (checked as changed: what reads it is checked again after it)
@@ -1605,6 +1625,85 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
       if (changed) {
         this.revalidateDependants(atscript, before)
       }
+      await this.revalidateBlockTargets(atscript)
     }
   }
+
+  /**
+   * Re-checks what reads the types `atscript`'s mutating `annotate` blocks annotate, now or as of
+   * its last check (a block removed), when those blocks changed (see `blockSignature`): an edit
+   * leaving them as they are checks nothing more.
+   */
+  async revalidateBlockTargets(atscript: AtscriptDoc) {
+    const before = this.blockTargets.get(atscript.id)
+    const now = blockSignature(atscript)
+    if (now.targets.size > 0) {
+      this.blockTargets.set(atscript.id, now)
+    } else {
+      this.blockTargets.delete(atscript.id)
+    }
+    if ((before?.signature ?? '') !== (now.targets.size > 0 ? now.signature : '')) {
+      await this.recheckBlockTargets(
+        [...(before?.targets.values() ?? []), ...now.targets.values()],
+        atscript.id
+      )
+    }
+  }
+
+  /**
+   * Re-checks `targets` and the documents importing them, directly or not (they read the
+   * annotated types: `officeId: Office.id`), but `except` and the documents of ignored folders.
+   */
+  private async recheckBlockTargets(targets: Iterable<AtscriptDoc>, except: string) {
+    const ids = new Set<string>([except])
+    for (const stored of targets) {
+      // (the document open now under its id: the one stored may have been closed since)
+      const target = (await this.atscripts.get(stored.id)?.catch(() => undefined)) ?? stored
+      for (const d of [target, ...target.transitive('dependants')]) {
+        if (!ids.has(d.id) && !IGNORED_DIR_RE.test(d.id)) {
+          ids.add(d.id)
+          d.clearMessages()
+          this.addToRevalidateQueue(d.id)
+        }
+      }
+    }
+  }
+}
+
+/** An annotation as written: its name and arguments (each its token type and text). */
+function annotationText(a: TAnnotationTokens): string {
+  return JSON.stringify([a.name, a.args.map(t => [t.type, t.text])])
+}
+
+/**
+ * The mutating `annotate` blocks of `doc` annotating other documents' types: the documents
+ * declaring them (by id), and a signature of the blocks — what the annotated types read of them:
+ * the document's import depth (block order), each block's target and its annotations and entries
+ * as written.
+ */
+function blockSignature(doc: AtscriptDoc): {
+  signature: string
+  targets: Map<string, AtscriptDoc>
+} {
+  const targets = new Map<string, AtscriptDoc>()
+  const blocks: unknown[] = []
+  for (const node of doc.nodes) {
+    const target = isAnnotate(node) && node.isMutating ? doc.blockTarget(node) : undefined
+    if (!target || target.doc === doc) {
+      continue
+    }
+    const block = node as SemanticAnnotateNode
+    targets.set(target.doc.id, target.doc)
+    blocks.push([
+      target.doc.id,
+      target.node.id,
+      (block.annotations ?? []).map(annotationText),
+      block.annotatedEntries.map(e => [
+        entryParts(e).join('.'),
+        ...e.annotations!.map(annotationText),
+      ]),
+    ])
+  }
+  const depth = targets.size > 0 ? doc.componentStructure().ranks().get(doc)?.depth : undefined
+  return { signature: JSON.stringify([depth, blocks]), targets }
 }

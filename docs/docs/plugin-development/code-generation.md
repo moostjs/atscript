@@ -236,7 +236,7 @@ for (const ann of prop.annotations) {
 
 ### Merged Annotations (With Inheritance)
 
-`doc.evalAnnotationsForNode(node)` returns the complete annotation set including annotations inherited through type references and annotate blocks. For a type path (`v: Order.customer.name`) that includes the blocks every type on the way writes on that field: `annotate Customer { name }` as well as `annotate Order { customer.name }`. The return value is `TAnnotationTokens[] | undefined`:
+`doc.evalAnnotationsForNode(node)` returns the node's annotations merged with the ones inherited through type references. It does not include mutating `annotate` blocks, because the runtime applies those. The return value is `TAnnotationTokens[] | undefined`:
 
 ```typescript
 const merged = doc.evalAnnotationsForNode(prop) // TAnnotationTokens[] | undefined
@@ -254,7 +254,8 @@ The same annotation name can appear multiple times in the array when the annotat
 ### When to Use Which
 
 - **`node.annotations`** — Direct annotations only. Use when you want only what the author explicitly wrote on this specific node.
-- **`doc.evalAnnotationsForNode(node)`** — Merged with inherited annotations from type references. Use when you want the complete picture.
+- **`doc.evalAnnotationsForNode(node)`** — Merged with inherited annotations from type references, without mutating blocks.
+- **`doc.fieldAnnotations(node)`** — The complete picture: also every mutating `annotate` block that writes into the field, with the runtime's precedence. Use it when your output writes each declared field's final annotations instead of applying blocks at runtime. See [`doc.fieldAnnotations`](/plugin-development/architecture#doc-fieldannotations-node).
 
 ::: tip Avoiding Duplicate Annotations
 When a property is a simple reference to another type, that referenced type already carries its own annotations. If your code generator emits annotation data for both the reference and the target, you may get duplicates. Consider using `node.annotations` (direct only) for simple refs and `evalAnnotationsForNode` for everything else.
@@ -313,7 +314,7 @@ To ask whether a declaration of the document is exported, call `doc.isExported(n
 `SemanticAnnotateNode` represents `annotate Target { ... }` blocks. These come in two forms:
 
 - **Non-mutating** (`annotate Target as Alias { ... }`): Creates a new type alias with additional annotations. Your code generator should emit a new declaration for `Alias`.
-- **Mutating** (`annotate Target { ... }`): Adds annotations to an existing type without creating a new name. These annotations are already reflected in `evalAnnotationsForNode` when you process the target — you typically don't need to emit separate output for these. An exported one (`export annotate Target { ... }`, `node.isReExport`) also re-exports `Target` from its file: see [Exports](#exports).
+- **Mutating** (`annotate Target { ... }`): Adds annotations to an existing type without creating a new name. The TypeScript generator emits code that applies the block at runtime. To write each field's final annotations instead, read them with [`doc.fieldAnnotations(field)`](/plugin-development/architecture#doc-fieldannotations-node). An exported one (`export annotate Target { ... }`, `node.isReExport`) also re-exports `Target` from its file: see [Exports](#exports).
 
 ```typescript
 if (isAnnotate(node)) {
@@ -324,8 +325,7 @@ if (isAnnotate(node)) {
     // Non-mutating: emit a new type that extends/aliases the target
     // with the additional annotations from this block
   }
-  // Mutating annotate blocks don't need separate output —
-  // their annotations are merged into the target automatically
+  // Mutating: no new type — the block changes Target's metadata at runtime
 }
 ```
 

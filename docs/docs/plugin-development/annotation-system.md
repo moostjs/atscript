@@ -526,6 +526,8 @@ interface TMessage {
 Built-in validation runs before your `validate` callback. The `AnnotationSpec` class automatically checks `multiple`, `nodeType`, argument count, argument types, `values`, and `defType`. Your callback only needs to handle domain-specific logic.
 :::
 
+**Reading the field's annotations: `fieldAnnotations()`.** A check that depends on the field's other annotations, like "skip a `@meta.readonly` field", must also see the ones an `annotate` block adds to the field. `node.annotations` and `doc.evalAnnotationsForNode(node)` miss them. Read `doc.fieldAnnotations(field)` (since 0.2.37), which is the set the field's runtime metadata will hold; for an annotation written in a block, pass the entry node. Values of an `append` annotation match the runtime as a set; their order can differ. See [Document API](/plugin-development/architecture#doc-fieldannotations-node) for what it includes.
+
 ### Example: Validate a Required Sibling Property
 
 A `@store.collection` annotation that requires an `id` field of type `string` or `number`:
