@@ -1,3 +1,9 @@
+## [0.2.37](https://github.com/moostjs/atscript/compare/v0.2.36...v0.2.37) (2026-12-05)
+
+
+### Features
+
+* **core:** AtscriptDoc.fieldAnnotations() — a field's annotations including mutating annotate blocks; LSP re-checks the documents blocks annotate ([52c32d4](https://github.com/moostjs/atscript/commit/52c32d4c6b86bec2a645128687e772ced54767b6))
 ## [0.2.36](https://github.com/moostjs/atscript/compare/v0.2.35...v0.2.36) (2026-12-05)
 ## [0.2.35](https://github.com/moostjs/atscript/compare/v0.2.34...v0.2.35) (2026-12-03)
 
