@@ -1,6 +1,6 @@
 # Plugin Hooks Reference
 
-This page documents all seven hooks in the `TAtscriptPlugin` interface — their signatures, when they fire, execution semantics, and practical examples.
+This page documents all eight hooks in the `TAtscriptPlugin` interface — their signatures, when they fire, execution semantics, and practical examples.
 
 ## Hook Summary
 
@@ -11,10 +11,11 @@ This page documents all seven hooks in the `TAtscriptPlugin` interface — their
 | `resolve(id)`                    | Opening a document      | `string \| undefined`          | Sequential, last non-undefined wins  |
 | `load(id)`                       | Loading source content  | `string \| undefined`          | Sequential, first non-undefined wins |
 | `onDocument(doc)`                | After parsing           | `void`                         | Sequential, all plugins called       |
+| `diagnostics(doc)`               | Computing diagnostics   | `TMessages \| undefined`       | Sequential, messages concatenated    |
 | `render(doc, format)`            | Code generation         | `TPluginOutput[] \| undefined` | Sequential, outputs concatenated     |
 | `buildEnd(output, format, repo)` | After all docs rendered | `void`                         | Sequential, all plugins called       |
 
-All hooks can be synchronous or async (return `Promise`). All are optional — implement only the ones you need.
+All hooks except `diagnostics()` (synchronous only) can be synchronous or async (return `Promise`). All are optional — implement only the ones you need.
 
 ## config()
 
@@ -206,7 +207,7 @@ onDocument?(doc: AtscriptDoc): Promise<void> | void
 
 Called after a document is parsed and its AST is fully built. All plugins receive the call in sequence — there is no early exit.
 
-**Use cases**: Post-parse processing, injecting virtual properties, running custom validation, patching the AST.
+**Use cases**: Post-parse processing, injecting virtual properties, patching the AST. To report problems, use [`diagnostics()`](#diagnostics): `onDocument()` runs once, when the document is first opened, so a message recorded here is not computed again when the document or a document it reads changes.
 
 **Example — Add computed fields:**
 
@@ -226,6 +227,90 @@ onDocument(doc) {
   }
 }
 ```
+
+## diagnostics()
+
+```typescript
+diagnostics?(doc: AtscriptDoc): TMessages | undefined
+```
+
+Returns extra diagnostics for a document: errors, warnings, infos or hints, each with a range in `doc`. Use it for checks an annotation's [`validate`](/plugin-development/annotation-system#custom-validation) function cannot make, because `validate` runs only where its annotation is written: a field that lacks an annotation, or a rule that spans several declarations.
+
+**When**: each time the document's diagnostics are computed (`doc.getDiagMessages()`): after its imports are resolved, and again after the document, a document it imports (directly or not) or an `annotate` block changes. The hook may read the declarations of other documents: `doc.unwindRef(ref)` follows a reference to the field it names, and [`doc.fieldAnnotations(field)`](/plugin-development/architecture#doc-fieldannotations-node) gives a field's annotations, those of `annotate` blocks included.
+
+**Where the messages show**: with the document's own diagnostics, wherever those are read: the `asc` CLI and `build()`, the bundler plugin and the VSCode extension. No extra wiring is needed. An error fails the build like any other error.
+
+**Execution**: All plugins are called in array order. Their messages are concatenated and come after the document's own. A hook that throws reports the failure as an error at the start of the document (`Plugin "<name>" failed to report diagnostics: <error message>`) in place of its messages, and the other diagnostics are still reported.
+
+**Rules**:
+
+- **Return the messages; don't change the document.**
+- **Keep it synchronous and cheap.** It runs inside `doc.getDiagMessages()`, and in the editor it runs again after edits.
+- **Report in `doc`.** Every range is a position in the document being checked. Put the message where the user fixes the problem, such as the field's name (`prop.token('identifier')!.range`).
+
+**Example: warn on a field that drops an annotation by reference**
+
+A plugin declares `@store.encrypted` with [`passedWhenReferred: false`](/plugin-development/annotation-system#ref-boundaries-passedwhenreferred), so a field declared by reference to an encrypted field (`secret: Account.secret`) is not encrypted unless it restates the annotation. The hook warns on such a field:
+
+```typescript
+import {
+  AnnotationSpec,
+  createAtscriptPlugin,
+  isInterface,
+  isProp,
+  isRef,
+  isStructure,
+} from '@atscript/core'
+import type { TMessages } from '@atscript/core'
+
+const has = (annotations: Array<{ name: string }> | undefined, name: string) =>
+  annotations?.some(a => a.name === name)
+
+export const storePlugin = () =>
+  createAtscriptPlugin({
+    name: 'store',
+    config() {
+      return {
+        annotations: {
+          store: {
+            encrypted: new AnnotationSpec({
+              description: 'Stores the field encrypted',
+              nodeType: ['prop'],
+              passedWhenReferred: false,
+            }),
+          },
+        },
+      }
+    },
+    diagnostics(doc) {
+      const messages: TMessages = []
+      for (const node of doc.nodes) {
+        const struct = node.getDefinition()
+        if (!isInterface(node) || !isStructure(struct)) {
+          continue
+        }
+        for (const [name, prop] of struct.props) {
+          const type = prop.getDefinition()
+          const target = isRef(type) && type.hasChain ? doc.unwindRef(type)?.node : undefined
+          if (
+            isProp(target) &&
+            has(doc.fieldAnnotations(target), 'store.encrypted') &&
+            !has(doc.fieldAnnotations(prop), 'store.encrypted')
+          ) {
+            messages.push({
+              severity: 2, // Warning
+              message: `"${name}" references an encrypted field: restate @store.encrypted`,
+              range: prop.token('identifier')!.range,
+            })
+          }
+        }
+      }
+      return messages
+    },
+  })
+```
+
+The warning follows the referenced field, in the editor and in the next build: it goes when `Account.secret` loses `@store.encrypted`, and comes back when an `annotate` block gives the field the annotation again (in a bundler build, only when the build includes the block's file — the same rule as every `annotate` block).
 
 ## render()
 
@@ -365,6 +450,8 @@ export default defineConfig({
 **For `load()`**: First non-undefined return wins. So Plugin A's content takes priority if all three return content.
 
 **For `render()`**: All plugins contribute. Their output arrays are concatenated in order (Plugin A's files, then B's, then C's).
+
+**For `diagnostics()`**: All plugins contribute. Their messages are concatenated in order, after the document's own diagnostics.
 
 **For `onDocument()` and `buildEnd()`**: All plugins are called in order with no return value merging.
 

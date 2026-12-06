@@ -2881,221 +2881,234 @@ export class AtscriptDoc {
 
   getDiagMessages() {
     if (!this._allMessages || this._messagesAt !== epoch) {
-      this._messagesAt = epoch
-      this._allMessages = [
-        ...this.registry.getErrors(),
-        ...this.semanticMessages,
-        ...this.messages,
-        ...this.importMessages,
-      ] as TMessages
-      // (an import reaching no declaration through re-exports, `export annotate X {}`)
-      for (const { imports } of this.imports.values()) {
-        for (const t of imports) {
-          const message = this.unreachedImport(t)
-          if (message) {
-            this._allMessages.push({ severity: TSeverity.Error, message, range: t.range })
-          }
-        }
-      }
-      // Validate interface extends targets
-      for (const node of this.nodes) {
-        if (isInterface(node) && (node as SemanticInterfaceNode).hasExtends) {
-          const iface = node as SemanticInterfaceNode
-          for (const t of iface.extendsTokens) {
-            if (t.text === iface.id) {
-              this._allMessages.push({
-                severity: TSeverity.Error,
-                message: `Interface "${iface.id}" cannot extend itself`,
-                range: t.range,
-              })
+      try {
+        this._messagesAt = epoch
+        this._allMessages = [
+          ...this.registry.getErrors(),
+          ...this.semanticMessages,
+          ...this.messages,
+          ...this.importMessages,
+        ] as TMessages
+        // (an import reaching no declaration through re-exports, `export annotate X {}`)
+        for (const { imports } of this.imports.values()) {
+          for (const t of imports) {
+            const message = this.unreachedImport(t)
+            if (message) {
+              this._allMessages.push({ severity: TSeverity.Error, message, range: t.range })
             }
           }
-          // Check for prop overrides: own props that shadow parent props
-          const ownDef = iface.getDefinition()
-          if (ownDef && isStructure(ownDef)) {
-            const parentProps = new Map<string, string>()
+        }
+        // Validate interface extends targets
+        for (const node of this.nodes) {
+          if (isInterface(node) && (node as SemanticInterfaceNode).hasExtends) {
+            const iface = node as SemanticInterfaceNode
             for (const t of iface.extendsTokens) {
               if (t.text === iface.id) {
-                continue
-              }
-              const unwound = this.unwindType(t.text)
-              if (!unwound?.def) {
-                continue
-              }
-              let parentDef = unwound.def
-              if (isInterface(parentDef)) {
-                if ((parentDef as SemanticInterfaceNode).hasExtends) {
-                  const resolved = unwound.doc.resolveInterfaceExtends(
-                    parentDef as SemanticInterfaceNode
-                  )
-                  if (resolved && isStructure(resolved)) {
-                    for (const [name] of resolved.props) {
-                      parentProps.set(name, t.text)
-                    }
-                    continue
-                  }
-                }
-                parentDef = parentDef.getDefinition() || parentDef
-              }
-              if (isStructure(parentDef)) {
-                for (const [name] of parentDef.props) {
-                  parentProps.set(name, t.text)
-                }
-              }
-            }
-            for (const [name, prop] of ownDef.props) {
-              const parentName = parentProps.get(name)
-              if (parentName) {
-                const propToken = prop.token('identifier')
-                if (propToken) {
-                  this._allMessages.push({
-                    severity: TSeverity.Error,
-                    message: `Property "${name}" already exists in parent "${parentName}" — override in extends is not allowed`,
-                    range: propToken.range,
-                  })
-                }
-              }
-            }
-          }
-        }
-      }
-      for (const t of this.referred) {
-        // A type-reference annotation argument (`@x.y Dict`) resolves like any type
-        // reference, wherever it is written — also inside an `annotate` block, where the
-        // enclosing block must not turn it into an entry of the annotate target.
-        // A query field ref's type qualifier (`Country.active`) is likewise a plain type
-        // reference, not an entry of the enclosing annotate target.
-        if (t.annotationRef || isQueryFieldRef(t.parentNode)) {
-          this.reportUnknownIdentifier(t)
-          continue
-        }
-        // Annotate entry refs resolve through the target interface
-        // e.g. `annotate User { firstName }` → validates firstName as User.firstName
-        const annotateBlock = this.annotateBlockAt(t.range.start.line, t.range.start.character)
-        if (annotateBlock) {
-          const targetName = annotateBlock.targetName
-          if (!this.registry.isDefined(targetName)) {
-            continue // target itself is unknown, already reported separately
-          }
-          const chain =
-            isRef(t.parentNode) && t.parentNode.hasChain
-              ? [t.text, ...t.parentNode.chain.map(c => c.text)]
-              : [t.text]
-          // The entry names a node of the structure model; its type:
-          // the types written there (see `entryType`).
-          const entry = this.entryType(annotateBlock, chain)
-          if (entry === undefined) {
-            continue // (a target the model does not know: reported as an unknown identifier)
-          }
-          const resolvedType = entry?.def
-          if (!entry) {
-            const lastToken =
-              chain.length > 1 && isRef(t.parentNode)
-                ? t.parentNode.chain[t.parentNode.chain.length - 1] || t
-                : t
-            this._allMessages.push({
-              severity: 1,
-              message: `Unknown property "${chain.join('.')}" in "${targetName}"`,
-              range: lastToken.range,
-            })
-          }
-          // (the chain's members are props on the way: a path found for the chain goes through
-          // each of them, or through the target's own props it is cut to)
-          // Deferred from parse time: validate type-guarded annotations on the
-          // entry (e.g. `@expect.minLength` wants string|array) against the
-          // resolved target prop type. Imported targets — and union/intersection
-          // or chained targets — only resolve here, after cross-file
-          // dependencies are wired.
-          if (resolvedType && isRef(t.parentNode) && t.parentNode.annotations) {
-            for (const a of t.parentNode.annotations) {
-              const spec = this.resolveAnnotation(a.token.text.slice(1))
-              const msgs = spec?.validateTargetType(resolvedType, a.token.range, entry?.doc)
-              if (msgs) {
-                this._allMessages.push(...msgs)
-              }
-            }
-          }
-          continue
-        }
-        if (this.reportUnknownIdentifier(t)) {
-          continue
-        }
-        if (isRef(t.parentNode)) {
-          circularAlias = false
-          const unwound = this.unwindRef(t.parentNode)
-          const def = unwound?.def
-          if (!def && circularAlias && !t.parentNode.hasChain) {
-            this._allMessages.push({
-              severity: 1,
-              message: `Circular type alias "${t.parentNode.id!}": it resolves to itself`,
-              range: t.range,
-            })
-            continue
-          }
-          if (isPrimitive(def) && !def.config.type && !this.chainToNever(t.parentNode)) {
-            // disallow using primitives with undefined type (a chain to a prop a merge made
-            // `never` is that `never` — its merge reported, see `neverMessages`)
-            const token = t.parentNode.chain[t.parentNode.chain.length - 1] || t
-            this._allMessages.push({
-              severity: 1,
-              message: 'Invalid type',
-              range: token.range,
-            })
-          }
-          if (isPrimitive(def) && def.config.isContainer) {
-            // container primitives must be used with an extension (e.g. ui.action, not ui)
-            this._allMessages.push({
-              severity: 1,
-              message: `"${t.parentNode.id!}${t.parentNode.hasChain ? `.${t.parentNode.chain.map(c => c.text).join('.')}` : ''}" is a container type — use one of its extensions`,
-              range: t.range,
-            })
-          }
-          if (t.parentNode.hasChain) {
-            // check for unknown members in chain
-            const length = t.parentNode.chain.length - 1
-            for (let i = length; i >= 0; i--) {
-              const token = t.parentNode.chain[i]
-              circularChain = false
-              const decl = this.unwindType(t.parentNode.id!, t.parentNode.chain.slice(0, i + 1))
-              if (!decl?.def) {
-                const chain = entryParts(t.parentNode).slice(0, i + 2)
                 this._allMessages.push({
-                  severity: 1,
-                  message: circularChain
-                    ? `Circular chain reference "${chain.join('.')}": it resolves to itself`
-                    : `Unknown member "${token.text}"`,
-                  range: token.range,
+                  severity: TSeverity.Error,
+                  message: `Interface "${iface.id}" cannot extend itself`,
+                  range: t.range,
                 })
               }
             }
-            // (a path through a union naming several fields: all phantom, or none)
-            const fields = unwoundFields(unwound)
-            if (fields.some(f => isPhantomPrimitive(f.def)) && !isPhantomPath(unwound)) {
-              this._allMessages.push({
-                severity: 1,
-                message: `"${entryParts(t.parentNode).join('.')}" names phantom and non-phantom fields through a union: the fields of a type path must be all phantom or all data`,
-                range: t.parentNode.chain[t.parentNode.chain.length - 1].range,
-              })
+            // Check for prop overrides: own props that shadow parent props
+            const ownDef = iface.getDefinition()
+            if (ownDef && isStructure(ownDef)) {
+              const parentProps = new Map<string, string>()
+              for (const t of iface.extendsTokens) {
+                if (t.text === iface.id) {
+                  continue
+                }
+                const unwound = this.unwindType(t.text)
+                if (!unwound?.def) {
+                  continue
+                }
+                let parentDef = unwound.def
+                if (isInterface(parentDef)) {
+                  if ((parentDef as SemanticInterfaceNode).hasExtends) {
+                    const resolved = unwound.doc.resolveInterfaceExtends(
+                      parentDef as SemanticInterfaceNode
+                    )
+                    if (resolved && isStructure(resolved)) {
+                      for (const [name] of resolved.props) {
+                        parentProps.set(name, t.text)
+                      }
+                      continue
+                    }
+                  }
+                  parentDef = parentDef.getDefinition() || parentDef
+                }
+                if (isStructure(parentDef)) {
+                  for (const [name] of parentDef.props) {
+                    parentProps.set(name, t.text)
+                  }
+                }
+              }
+              for (const [name, prop] of ownDef.props) {
+                const parentName = parentProps.get(name)
+                if (parentName) {
+                  const propToken = prop.token('identifier')
+                  if (propToken) {
+                    this._allMessages.push({
+                      severity: TSeverity.Error,
+                      message: `Property "${name}" already exists in parent "${parentName}" — override in extends is not allowed`,
+                      range: propToken.range,
+                    })
+                  }
+                }
+              }
             }
           }
         }
-      }
-      // Deferred annotation validation: type-introspecting checks (the `defType`
-      // guard on inline props and plugin `validate` hooks) run here, after
-      // cross-file dependencies are wired, so imported field types resolve the
-      // same way they do at codegen time. Running them at parse time
-      // (registerAnnotation) saw unresolved imports and produced spurious
-      // diagnostics. Annotate-block entries' `defType` guard is handled by the
-      // `referred` loop above and skipped inside `validateDeferred`.
-      for (const a of this.annotations) {
-        const spec = this.resolveAnnotation(a.name)
-        if (spec) {
-          this._allMessages.push(...(spec.validateDeferred(a.token, a.args, this) || []))
+        for (const t of this.referred) {
+          // A type-reference annotation argument (`@x.y Dict`) resolves like any type
+          // reference, wherever it is written — also inside an `annotate` block, where the
+          // enclosing block must not turn it into an entry of the annotate target.
+          // A query field ref's type qualifier (`Country.active`) is likewise a plain type
+          // reference, not an entry of the enclosing annotate target.
+          if (t.annotationRef || isQueryFieldRef(t.parentNode)) {
+            this.reportUnknownIdentifier(t)
+            continue
+          }
+          // Annotate entry refs resolve through the target interface
+          // e.g. `annotate User { firstName }` → validates firstName as User.firstName
+          const annotateBlock = this.annotateBlockAt(t.range.start.line, t.range.start.character)
+          if (annotateBlock) {
+            const targetName = annotateBlock.targetName
+            if (!this.registry.isDefined(targetName)) {
+              continue // target itself is unknown, already reported separately
+            }
+            const chain =
+              isRef(t.parentNode) && t.parentNode.hasChain
+                ? [t.text, ...t.parentNode.chain.map(c => c.text)]
+                : [t.text]
+            // The entry names a node of the structure model; its type:
+            // the types written there (see `entryType`).
+            const entry = this.entryType(annotateBlock, chain)
+            if (entry === undefined) {
+              continue // (a target the model does not know: reported as an unknown identifier)
+            }
+            const resolvedType = entry?.def
+            if (!entry) {
+              const lastToken =
+                chain.length > 1 && isRef(t.parentNode)
+                  ? t.parentNode.chain[t.parentNode.chain.length - 1] || t
+                  : t
+              this._allMessages.push({
+                severity: 1,
+                message: `Unknown property "${chain.join('.')}" in "${targetName}"`,
+                range: lastToken.range,
+              })
+            }
+            // (the chain's members are props on the way: a path found for the chain goes through
+            // each of them, or through the target's own props it is cut to)
+            // Deferred from parse time: validate type-guarded annotations on the
+            // entry (e.g. `@expect.minLength` wants string|array) against the
+            // resolved target prop type. Imported targets — and union/intersection
+            // or chained targets — only resolve here, after cross-file
+            // dependencies are wired.
+            if (resolvedType && isRef(t.parentNode) && t.parentNode.annotations) {
+              for (const a of t.parentNode.annotations) {
+                const spec = this.resolveAnnotation(a.token.text.slice(1))
+                const msgs = spec?.validateTargetType(resolvedType, a.token.range, entry?.doc)
+                if (msgs) {
+                  this._allMessages.push(...msgs)
+                }
+              }
+            }
+            continue
+          }
+          if (this.reportUnknownIdentifier(t)) {
+            continue
+          }
+          if (isRef(t.parentNode)) {
+            circularAlias = false
+            const unwound = this.unwindRef(t.parentNode)
+            const def = unwound?.def
+            if (!def && circularAlias && !t.parentNode.hasChain) {
+              this._allMessages.push({
+                severity: 1,
+                message: `Circular type alias "${t.parentNode.id!}": it resolves to itself`,
+                range: t.range,
+              })
+              continue
+            }
+            if (isPrimitive(def) && !def.config.type && !this.chainToNever(t.parentNode)) {
+              // disallow using primitives with undefined type (a chain to a prop a merge made
+              // `never` is that `never` — its merge reported, see `neverMessages`)
+              const token = t.parentNode.chain[t.parentNode.chain.length - 1] || t
+              this._allMessages.push({
+                severity: 1,
+                message: 'Invalid type',
+                range: token.range,
+              })
+            }
+            if (isPrimitive(def) && def.config.isContainer) {
+              // container primitives must be used with an extension (e.g. ui.action, not ui)
+              this._allMessages.push({
+                severity: 1,
+                message: `"${t.parentNode.id!}${t.parentNode.hasChain ? `.${t.parentNode.chain.map(c => c.text).join('.')}` : ''}" is a container type — use one of its extensions`,
+                range: t.range,
+              })
+            }
+            if (t.parentNode.hasChain) {
+              // check for unknown members in chain
+              const length = t.parentNode.chain.length - 1
+              for (let i = length; i >= 0; i--) {
+                const token = t.parentNode.chain[i]
+                circularChain = false
+                const decl = this.unwindType(t.parentNode.id!, t.parentNode.chain.slice(0, i + 1))
+                if (!decl?.def) {
+                  const chain = entryParts(t.parentNode).slice(0, i + 2)
+                  this._allMessages.push({
+                    severity: 1,
+                    message: circularChain
+                      ? `Circular chain reference "${chain.join('.')}": it resolves to itself`
+                      : `Unknown member "${token.text}"`,
+                    range: token.range,
+                  })
+                }
+              }
+              // (a path through a union naming several fields: all phantom, or none)
+              const fields = unwoundFields(unwound)
+              if (fields.some(f => isPhantomPrimitive(f.def)) && !isPhantomPath(unwound)) {
+                this._allMessages.push({
+                  severity: 1,
+                  message: `"${entryParts(t.parentNode).join('.')}" names phantom and non-phantom fields through a union: the fields of a type path must be all phantom or all data`,
+                  range: t.parentNode.chain[t.parentNode.chain.length - 1].range,
+                })
+              }
+            }
+          }
         }
+        // Deferred annotation validation: type-introspecting checks (the `defType`
+        // guard on inline props and plugin `validate` hooks) run here, after
+        // cross-file dependencies are wired, so imported field types resolve the
+        // same way they do at codegen time. Running them at parse time
+        // (registerAnnotation) saw unresolved imports and produced spurious
+        // diagnostics. Annotate-block entries' `defType` guard is handled by the
+        // `referred` loop above and skipped inside `validateDeferred`.
+        for (const a of this.annotations) {
+          const spec = this.resolveAnnotation(a.name)
+          if (spec) {
+            this._allMessages.push(...(spec.validateDeferred(a.token, a.args, this) || []))
+          }
+        }
+        this._allMessages.push(...this.neverMessages())
+        this._allMessages.push(...this.unreachableBlockMessages())
+        this._allMessages.push(...this.structureMessages(this._allMessages))
+        // (the plugins' `diagnostics` hooks)
+        if (this.manager) {
+          // read first: a hook that changed the document (cleared this list) fails here, visibly
+          const extra = this.manager.diagnostics(this)
+          this._allMessages.push(...extra)
+        }
+      } catch (error) {
+        // a half-built list (a check or a plugin hook threw) must not be served from the cache
+        this._allMessages = undefined
+        this._messagesAt = -1
+        throw error
       }
-      this._allMessages.push(...this.neverMessages())
-      this._allMessages.push(...this.unreachableBlockMessages())
-      this._allMessages.push(...this.structureMessages(this._allMessages))
     }
     return this._allMessages
   }

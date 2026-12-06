@@ -18,7 +18,7 @@ Every `.as` file passes through these stages:
     → Parser pipes (syntax analysis)
       → SemanticNode tree (resolved types)
         → AtscriptDoc (queryable document)
-          → Plugin hooks (config, buildStart, onDocument, render, buildEnd)
+          → Plugin hooks (config, buildStart, onDocument, diagnostics, render, buildEnd)
             → Output files (.d.ts, .js, .py, etc.)
 ```
 
@@ -39,10 +39,10 @@ That is enough to build annotation plugins, primitive plugins, and many generato
 
 Plugin authors mainly work with two classes from `@atscript/core`:
 
-| Class          | Where you see it                           | Role                                                                                                  |
-| -------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `AtscriptDoc`  | `onDocument(doc)`, `render(doc, format)`   | A single parsed `.as` file. Contains the node tree, annotations, imports, and provides query methods. |
-| `SemanticNode` | Returned from doc queries (`doc.nodes`, …) | Base class for all AST nodes. Subclasses represent interfaces, types, props, refs, etc.               |
+| Class          | Where you see it                                             | Role                                                                                                  |
+| -------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `AtscriptDoc`  | `onDocument(doc)`, `diagnostics(doc)`, `render(doc, format)` | A single parsed `.as` file. Contains the node tree, annotations, imports, and provides query methods. |
+| `SemanticNode` | Returned from doc queries (`doc.nodes`, …)                   | Base class for all AST nodes. Subclasses represent interfaces, types, props, refs, etc.               |
 
 The `buildEnd(output, format, repo)` hook also receives an `AtscriptRepo` — useful for cross-document queries (`repo.getUsedAnnotations()`, `repo.getPrimitivesTags()`) — but you do not construct or own it directly.
 
@@ -141,13 +141,17 @@ Called to provide file content. The first plugin to return a string wins. If no 
 
 ### 5. `onDocument(doc)` — After Parsing
 
-Called after a document is parsed and its AST is built. All plugins receive the call in sequence. Use this to inject virtual properties, run custom validation, or transform the AST.
+Called after a document is parsed and its AST is built. All plugins receive the call in sequence. Use this to inject virtual properties or transform the AST.
 
-### 6. `render(doc, format)` — During Code Generation
+### 6. `diagnostics(doc)` — With the Document's Diagnostics
+
+Called each time the document's diagnostics are computed; its messages join the document's own. Use this for checks an annotation's `validate` cannot make, such as a field that lacks an annotation. See [diagnostics()](/plugin-development/plugin-hooks#diagnostics).
+
+### 7. `render(doc, format)` — During Code Generation
 
 Called once per document per format. Each plugin checks the format string and returns output files (or nothing). All plugins contribute — their outputs are concatenated.
 
-### 7. `buildEnd(output, format, repo)` — After All Documents
+### 8. `buildEnd(output, format, repo)` — After All Documents
 
 Called once after all documents have been rendered, by the `asc` CLI and `build()`. Use this for cross-document aggregation like generating global type declarations or index files.
 
@@ -169,7 +173,7 @@ This means plugins can safely add new primitives and annotations without worryin
 
 ## Document API
 
-The `AtscriptDoc` is the primary object you'll work with in `onDocument()` and `render()` hooks. Key methods:
+The `AtscriptDoc` is the primary object you'll work with in `onDocument()`, `diagnostics()` and `render()` hooks. Key methods:
 
 ### `doc.nodes`
 

@@ -33,16 +33,17 @@ Keep [Plugin Architecture](/plugin-development/architecture) and [Plugin Hooks R
 
 ## What Plugins Can Do
 
-| Capability                          | Hook           | Example                                     |
-| ----------------------------------- | -------------- | ------------------------------------------- |
-| Add semantic types (primitives)     | `config()`     | `geo.latitude`, `color.hex`                 |
-| Define annotation specs             | `config()`     | `@api.endpoint`, `@store.collection`        |
-| Generate `.as` files before a build | `buildStart()` | `.as` models from an OpenAPI document       |
-| Remap or virtualize module paths    | `resolve()`    | Path aliases, virtual modules               |
-| Provide virtual file content        | `load()`       | Synthetic `.as` modules                     |
-| Post-process parsed documents       | `onDocument()` | Inject virtual props, run custom checks     |
-| Generate output files               | `render()`     | `.d.ts`, `.js`, `.py`, `.json` — any format |
-| Aggregate across all documents      | `buildEnd()`   | Global type declarations, indexes           |
+| Capability                          | Hook            | Example                                     |
+| ----------------------------------- | --------------- | ------------------------------------------- |
+| Add semantic types (primitives)     | `config()`      | `geo.latitude`, `color.hex`                 |
+| Define annotation specs             | `config()`      | `@api.endpoint`, `@store.collection`        |
+| Generate `.as` files before a build | `buildStart()`  | `.as` models from an OpenAPI document       |
+| Remap or virtualize module paths    | `resolve()`     | Path aliases, virtual modules               |
+| Provide virtual file content        | `load()`        | Synthetic `.as` modules                     |
+| Post-process parsed documents       | `onDocument()`  | Inject virtual props                        |
+| Report checks across declarations   | `diagnostics()` | Warn on a field missing an annotation       |
+| Generate output files               | `render()`      | `.d.ts`, `.js`, `.py`, `.json` — any format |
+| Aggregate across all documents      | `buildEnd()`    | Global type declarations, indexes           |
 
 ## Choose The Smallest Plugin Shape
 
@@ -124,6 +125,7 @@ interface TAtscriptPlugin {
   resolve?(id: string): Promise<string | undefined> | string | undefined
   load?(id: string): Promise<string | undefined> | string | undefined
   onDocument?(doc: AtscriptDoc): Promise<void> | void
+  diagnostics?(doc: AtscriptDoc): TMessages | undefined
   render?(
     doc: AtscriptDoc,
     format: TAtscriptRenderFormat
@@ -142,6 +144,7 @@ All hooks except `name` are optional. In practice:
 - add `render()` when you need generated output
 - add `buildEnd()` only when you need cross-file aggregation
 - add `buildStart()` only when your plugin writes `.as` files generated from another source
+- add `diagnostics()` for checks an annotation's `validate` cannot make, such as a field that lacks an annotation
 
 You usually do not need `resolve()`, `load()`, or `onDocument()` for a first plugin.
 

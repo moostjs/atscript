@@ -3,7 +3,8 @@ import { tmpdir } from 'os'
 import path from 'path'
 import { pathToFileURL } from 'url'
 
-import { build } from '@atscript/core'
+import { build, isInterface, isProp, isRef, isStructure } from '@atscript/core'
+import type { TAtscriptPlugin, TMessages } from '@atscript/core'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TextDocument } from 'vscode-languageserver-textdocument'
@@ -581,5 +582,76 @@ describe("the config's generated files in the language server", () => {
     const diagnostics = await repo.diagnostics()
     const built = diagnostics.get(uriOf(dir, 'app/catalog.ui.as')) ?? []
     expect(built.filter(m => m.severity === 2)).toEqual([])
+  })
+})
+
+/*
+ * A plugin's `diagnostics` hook in the language server: its messages are sent with the
+ * document's diagnostics, and again when a document they read changes in the editor.
+ */
+describe('the diagnostics hooks of the plugins in the language server', () => {
+  /** Warns on a field declared by reference to a field carrying `@meta.readonly` it lacks. */
+  const restate: TAtscriptPlugin = {
+    name: 'restate',
+    diagnostics(doc) {
+      const out: TMessages = []
+      for (const node of doc.nodes) {
+        const def = node.getDefinition()
+        if (!isInterface(node) || !isStructure(def)) {
+          continue
+        }
+        for (const [name, prop] of def.props) {
+          const type = prop.getDefinition()
+          const target = isRef(type) && type.hasChain ? doc.unwindRef(type)?.node : undefined
+          if (
+            isProp(target) &&
+            doc.fieldAnnotations(target)?.some(a => a.name === 'meta.readonly') &&
+            !doc.fieldAnnotations(prop)?.some(a => a.name === 'meta.readonly')
+          ) {
+            out.push({
+              severity: 2,
+              message: `"${name}" must restate @meta.readonly`,
+              range: prop.token('identifier')!.range,
+            })
+          }
+        }
+      }
+      return out
+    },
+  }
+  const READONLY = 'export interface Table {\n  @meta.readonly\n  secret: string\n}\n'
+  const PLAIN = 'export interface Table {\n  secret: string\n}\n'
+  const FORM =
+    "import { Table } from './table'\nexport interface Form {\n  secret: Table.secret\n}\n"
+
+  it('are sent, and sent again when a document they read changes', async () => {
+    const dir = tmpProject({ 'table.as': READONLY, 'form.as': FORM })
+    const s = server(dir)
+    ;(s.repo as any).sharedConfig = { rootDir: dir, plugins: [restate] }
+    const table = uriOf(dir, 'table.as')
+    const edit = async (text: string, version: number) => {
+      s.sent.clear()
+      const td = TextDocument.create(table, 'atscript', version, text)
+      s.textDocs.set(table, td)
+      s.handlers.change({ document: td })
+      await s.settle()
+    }
+
+    await s.handlers['workspace/files']([uriOf(dir, 'form.as'), table])
+    await s.settle()
+    expect(warnings(s, dir, 'form.as')).toEqual(['"secret" must restate @meta.readonly'])
+    expect(s.sent.get(uriOf(dir, 'form.as'))?.[0].range).toEqual({
+      start: { line: 2, character: 2 },
+      end: { line: 2, character: 8 },
+    })
+
+    // (the referenced field loses its annotation in the editor: the form is checked again)
+    await edit(PLAIN, 2)
+    expect(s.sent.has(uriOf(dir, 'form.as'))).toBe(true)
+    expect(warnings(s, dir, 'form.as')).toEqual([])
+
+    // (and gets it back)
+    await edit(READONLY, 3)
+    expect(warnings(s, dir, 'form.as')).toEqual(['"secret" must restate @meta.readonly'])
   })
 })

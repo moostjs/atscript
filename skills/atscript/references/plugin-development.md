@@ -4,12 +4,12 @@ Plugins can register primitives, annotations, emit new output formats (another l
 
 ## Contents
 
-- [`TAtscriptPlugin`](#tatscriptplugin) — hooks: `config`, `buildStart`, `resolve`, `load`, `onDocument`, `render`, `buildEnd`
+- [`TAtscriptPlugin`](#tatscriptplugin) — hooks: `config`, `buildStart`, `resolve`, `load`, `onDocument`, `diagnostics`, `render`, `buildEnd`
 - [Packaging](#packaging) — factory + peer deps
 - [New language extension](#new-language-extension) — patterns for Python/Java/Go/…
 - [`AnnotationSpec` and primitive annotations](#annotationspec-and-primitive-annotations)
 - [Runtime metadata from a plugin](#runtime-metadata-from-a-plugin) — `metadata.set` locality, layers (→ runtime.md)
-- [Message convention](#message-convention) — `doc.getDiagMessages()`
+- [Message convention](#message-convention) — return `TMessages` from `validate` / `diagnostics`
 - [Type guards](#type-guards) — `isInterface`, `isProp`, `isRef`, `isStructure`
 - [Reading a field's annotations](#reading-a-fields-annotations) — `doc.fieldAnnotations` (blocks included) vs `evalAnnotationsForNode`
 - [Testing a plugin](#testing-a-plugin) — unit / integration / end-to-end
@@ -18,21 +18,22 @@ Plugins can register primitives, annotations, emit new output formats (another l
 
 ```ts
 import type { TAtscriptPlugin, TPluginOutput, TAtscriptRenderFormat, TAtscriptConfig } from '@atscript/core'
-import type { AtscriptDoc, AtscriptRepo } from '@atscript/core'
+import type { AtscriptDoc, AtscriptRepo, SemanticNode, TMessages } from '@atscript/core'
 import type { TOutput } from '@atscript/core'   // TOutput = TPluginOutput + { source, target }
 ```
 
-A plugin is a plain object: required `name` + optional hooks, each sync or async:
+A plugin is a plain object: required `name` + optional hooks, each sync or async (`diagnostics`: sync only):
 
-| Hook         | Args → returns                                                          |
-| ------------ | ----------------------------------------------------------------------- |
-| `config`     | `(config: TAtscriptConfig)` → partial config to merge, or `undefined`   |
-| `buildStart` | `(config)` (final config, `rootDir` absolute) → void                    |
-| `resolve`    | `(id: string)` → resolved stable ID, or `undefined` to fall through     |
-| `load`       | `(id: string)` → source text, or `undefined` to fall through            |
-| `onDocument` | `(doc: AtscriptDoc)` → void                                             |
-| `render`     | `(doc: AtscriptDoc, format: TAtscriptRenderFormat)` → `TPluginOutput[]` |
-| `buildEnd`   | `(output: TOutput[], format, repo: AtscriptRepo)` → void                |
+| Hook          | Args → returns                                                          |
+| ------------- | ----------------------------------------------------------------------- |
+| `config`      | `(config: TAtscriptConfig)` → partial config to merge, or `undefined`   |
+| `buildStart`  | `(config)` (final config, `rootDir` absolute) → void                    |
+| `resolve`     | `(id: string)` → resolved stable ID, or `undefined` to fall through     |
+| `load`        | `(id: string)` → source text, or `undefined` to fall through            |
+| `onDocument`  | `(doc: AtscriptDoc)` → void                                             |
+| `diagnostics` | `(doc: AtscriptDoc)` → `TMessages`, or `undefined`                      |
+| `render`      | `(doc: AtscriptDoc, format: TAtscriptRenderFormat)` → `TPluginOutput[]` |
+| `buildEnd`    | `(output: TOutput[], format, repo: AtscriptRepo)` → void                |
 
 Plugins run in the order they appear in `plugins: [...]`. Per-hook usage below.
 
@@ -78,11 +79,43 @@ Document IDs of files are file URLs, `pathToFileURL(absPath).href`, in every hos
 
 Called after parse + semantic-node registration. Returns `Promise<void> | void`. Use for:
 
-- Validating invariants, pushing messages to `doc.getDiagMessages()`.
 - Synthesizing virtual properties (e.g. `@db.rel.via` reads the relation table, injects synthetic fields).
 - Recording relationships for `buildEnd`.
 
-Never mutate destructively — append, don't delete. Unexpected mutations break snapshot tests and the LSP.
+Never mutate destructively — append, don't delete. Unexpected mutations break snapshot tests and the LSP. Runs once, when the document is first opened: report problems from `diagnostics`, not here.
+
+### `diagnostics(doc)`
+
+Extra diagnostics for `doc`, part of `doc.getDiagMessages()`. For checks an annotation's `validate` cannot make (it runs only where its annotation is written): a field LACKING an annotation, a rule spanning several declarations.
+
+| # | Rule |
+| - | ---- |
+| 1 | Shown wherever the document's diagnostics are read — `asc` / `build()`, `unplugin-atscript`, the VSCode extension — with no extra wiring. Severity 1 fails the build like any error. |
+| 2 | Called each time the diagnostics are computed: after imports are resolved, again after a change of `doc` or of a document it imports (directly or not), or of an `annotate` block writing a type it reads. Read other files freely: `doc.unwindRef(ref)?.node` (the referenced prop), `doc.fieldAnnotations(field)` (blocks included). |
+| 3 | Synchronous, runs often (editor: after edits) → cheap, no I/O, no caching across calls (the caller recomputes when something changed). |
+| 4 | Return the messages; never mutate `doc` or its nodes. |
+| 5 | Ranges are positions in `doc` — put the message where the user fixes it (`prop.token('identifier')!.range`). |
+| 6 | Every plugin's messages, in plugin order, after the document's own. A throw becomes ONE error at the start of the document (`Plugin "<name>" failed to report diagnostics: <message>`) in place of that plugin's messages; the rest still reported. |
+
+```ts
+diagnostics(doc) {
+  const out: TMessages = []
+  const has = (f: SemanticNode) => doc.fieldAnnotations(f)?.some(a => a.name === 'store.encrypted')
+  for (const node of doc.nodes) {
+    const struct = node.getDefinition()
+    if (!isInterface(node) || !isStructure(struct)) continue
+    for (const [name, prop] of struct.props) {
+      const type = prop.getDefinition()
+      // `secret: Account.secret` — `@store.encrypted` has passedWhenReferred: false
+      const target = isRef(type) && type.hasChain ? doc.unwindRef(type)?.node : undefined
+      if (isProp(target) && has(target) && !has(prop)) {
+        out.push({ severity: 2, message: `"${name}": restate @store.encrypted`, range: prop.token('identifier')!.range })
+      }
+    }
+  }
+  return out
+}
+```
 
 ### `render(doc, format)`
 
@@ -189,7 +222,7 @@ Reading / writing generated types' `metadata` at runtime (layers, what `metadata
 
 ## Message convention
 
-Errors/warnings never throw. Push to `doc.getDiagMessages()` (or return them from `validate`/`modify` spec hooks) as `TMessages`. Core aggregates diagnostics across plugins → CLI exit code, LSP, build tooling.
+Errors/warnings never throw. Return them as `TMessages` (`severity` 1 error / 2 warning / 3 info / 4 hint, `message`, `range`) from an annotation spec's `validate` (checks where the annotation is written) or the plugin's [`diagnostics`](#diagnosticsdoc) hook (anything else). Never push into `doc.getDiagMessages()`: it is recomputed. Core aggregates them into `doc.getDiagMessages()` → CLI exit code, LSP, build tooling.
 
 ## Type guards
 

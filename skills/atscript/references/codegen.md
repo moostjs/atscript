@@ -10,6 +10,7 @@ How `.as` → `.as.d.ts` + `.as.js`. Job of `@atscript/typescript`.
 AtscriptDoc (AST + diagnostics + token index)
   ↓ plugin hooks:
       onDocument(doc)              per-document post-processing
+      diagnostics(doc)             extra messages in doc.getDiagMessages()
       render(doc, 'dts' | DEFAULT) TypeRenderer → .as.d.ts
       render(doc, 'js')            JsRenderer → .as.js
   ↓ aggregation

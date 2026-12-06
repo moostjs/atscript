@@ -38,7 +38,7 @@ new AnnotationSpec({
 | `passedWhenReferred` | `boolean`               | `true`      | Whether references to the annotated node read this annotation. See [Ref boundaries](#ref-boundaries-passedwhenreferred).         |
 | `defType`            | `string[]`              | —           | Restrict to specific value types. See [Available `defType` values](#simple-alternative-deftype).                                 |
 | `defTypeLiterals`    | `boolean`               | `false`     | With `defType`: a string or number literal of an accepted type passes too (`'a'` for `string`, `1` for `number`), alone or in a union (`'a' \| 'b' \| null`). |
-| `validate`           | `function`              | —           | Custom validation at parse time                                                                                                  |
+| `validate`           | `function`              | —           | Custom validation, run with the document's diagnostics                                                                           |
 | `modify`             | `function`              | —           | AST mutation after validation                                                                                                    |
 
 ### Hover examples
@@ -521,6 +521,8 @@ interface TMessage {
   range: { start: Position; end: Position }
 }
 ```
+
+`validate` runs only where its annotation is written. For a check about a field that lacks an annotation, or a rule that spans several declarations, use the plugin's [`diagnostics()`](/plugin-development/plugin-hooks#diagnostics) hook.
 
 ::: tip
 Built-in validation runs before your `validate` callback. The `AnnotationSpec` class automatically checks `multiple`, `nodeType`, argument count, argument types, `values`, and `defType`. Your callback only needs to handle domain-specific logic.

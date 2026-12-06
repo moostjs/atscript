@@ -11,6 +11,8 @@ import { generatedMatcher } from '../config/generated'
 import { getDefaultAtscriptConfig } from '../default-atscript-config'
 import type { AtscriptDoc, TAtscriptDocConfig } from '../document'
 import { SemanticPrimitiveNode } from '../parser/nodes'
+import { TSeverity } from '../parser/types'
+import type { TMessages } from '../parser/types'
 import { fileUriToPath } from '../parser/utils'
 import type { AtscriptRepo } from '../repo'
 import type { TAtscriptRenderFormat, TAtscriptRenderOptions, TPluginOutput } from './types'
@@ -138,6 +140,28 @@ export class PluginManager {
         await plugin.onDocument(doc)
       }
     }
+  }
+
+  /**
+   * The plugins' `diagnostics` hooks' messages for `doc`, in plugin order; a hook that throws
+   * gives one error at the start of the document instead.
+   */
+  diagnostics(doc: AtscriptDoc): TMessages {
+    const out: TMessages = []
+    for (const plugin of this.plugins) {
+      if (plugin.diagnostics) {
+        try {
+          out.push(...(plugin.diagnostics(doc) ?? []))
+        } catch (error) {
+          out.push({
+            severity: TSeverity.Error,
+            message: `Plugin "${plugin.name}" failed to report diagnostics: ${error instanceof Error ? error.message : String(error)}`,
+            range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+          })
+        }
+      }
+    }
+    return out
   }
 
   async render(doc: AtscriptDoc, format: TAtscriptRenderFormat, options?: TAtscriptRenderOptions) {

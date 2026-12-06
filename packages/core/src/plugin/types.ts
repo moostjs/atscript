@@ -1,6 +1,7 @@
 import type { TOutput } from '../build'
 import type { TAtscriptConfig } from '../config'
 import type { AtscriptDoc } from '../document'
+import type { TMessages } from '../parser/types'
 import type { AtscriptRepo } from '../repo'
 
 export interface TPluginOutput {
@@ -66,6 +67,23 @@ export interface TAtscriptPlugin {
   load?: (id: string) => Promise<string | undefined> | string | undefined
 
   onDocument?: (doc: AtscriptDoc) => Promise<void> | void
+
+  /**
+   * Extra diagnostics for `doc` (errors, warnings, infos, hints; their ranges in `doc`): checks
+   * an annotation's `validate` hook cannot make, as it runs only where the annotation is written
+   * — a field lacking an annotation, a rule spanning several declarations.
+   *
+   * Part of the document's diagnostics (`doc.getDiagMessages()`): what a build, the bundler
+   * plugin and the language server report — an error fails the build like any other. Called each
+   * time they are computed: after the document's imports are resolved, and again after a change
+   * of the document, of a document it imports (directly or not) or of an `annotate` block, so it
+   * may read the declarations of other documents (`doc.unwindRef`, `doc.fieldAnnotations`).
+   * Synchronous, and called often: keep it cheap, and do not change the document.
+   *
+   * Every plugin's messages are reported, in plugin order. A hook that throws reports the failure
+   * as an error at the start of the document in place of its messages.
+   */
+  diagnostics?: (doc: AtscriptDoc) => TMessages | undefined
 
   render?: (
     doc: AtscriptDoc,

@@ -201,7 +201,7 @@ it('should emit annotation metadata', async () => {
 
 ## Testing Diagnostics
 
-Diagnostics are error and warning messages from annotation validation. Test them using `repo.diagnostics()`:
+Diagnostics are error and warning messages from annotation validation and from [`diagnostics()`](/plugin-development/plugin-hooks#diagnostics) hooks. Test them using `repo.diagnostics()`:
 
 ```typescript
 it('should report error for invalid annotation target', async () => {
