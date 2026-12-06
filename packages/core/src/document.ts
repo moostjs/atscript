@@ -1829,7 +1829,7 @@ export class AtscriptDoc {
    * mutating block of this document: the field it lands on when that is the field's own node (the
    * first such field of an entry landing through a union); else the entry's own annotations.
    *
-   * `opts.type === false` (since 0.2.38): the field's own annotations with its blocks' entries
+   * `opts.type === false`: the field's own annotations with its blocks' entries
    * applied, without what it inherits through its type reference or chain (a declaration: its
    * {@link declarationAnnotations}; a bare plain alias is still its target, an entry its field).
    *
