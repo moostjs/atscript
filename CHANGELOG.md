@@ -1,3 +1,9 @@
+## [0.2.40](https://github.com/moostjs/atscript/compare/v0.2.39...v0.2.40) (2026-12-06)
+
+
+### Features
+
+* **core:** plugin diagnostics(doc) hook; a failed diagnostics run is not cached ([8598a6c](https://github.com/moostjs/atscript/commit/8598a6c56796bfaeed5e8278d23b211f2030def5))
 ## [0.2.39](https://github.com/moostjs/atscript/compare/v0.2.38...v0.2.39) (2026-12-06)
 ## [0.2.38](https://github.com/moostjs/atscript/compare/v0.2.37...v0.2.38) (2026-12-05)
 
