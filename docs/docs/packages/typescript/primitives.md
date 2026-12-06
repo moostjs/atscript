@@ -44,7 +44,7 @@ const ok: Product = { price: '19.99', views: '9007199254740993' }
 const bad: Product = { price: 19.99, views: 1 } // Type 'number' is not assignable to type 'decimal'
 ```
 
-The marker is never set: a plain string is assignable to a decimal or long field and its value reads as a `string`, but typed queries tell an exact number from a plain `string` (typed aggregates take `sum` / `avg` over a `decimal` or `long` field, not over a `string` one). Editor hovers and error messages show `decimal` and `long` (`string` before 0.2.35). Before 0.2.30 the `decimal` name was not declared, so a decimal field was `any` (and `Cannot find name 'decimal'` with `skipLibCheck: false`). `long` exists since 0.2.31.
+The marker is never set: a plain string is assignable to a decimal or long field and its value reads as a `string`, but typed queries tell an exact number from a plain `string` (typed aggregates take `sum` / `avg` over a `decimal` or `long` field, not over a `string` one). Editor hovers and error messages show `decimal` and `long`.
 
 To check a long's text yourself (a route param, an id from another system), use `isLongText` from `@atscript/typescript/utils`: the validator's own rule.
 
@@ -62,7 +62,7 @@ isLongText('007') // false: leading zeros
 - **DON'T use `@expect.minLength 1` when you mean `string.required`.** `string.required` rejects whitespace-only strings like `"  "`; `minLength 1` accepts them.
 - **DO pass decimal and long values as strings** everywhere TypeScript checks them: writes, and DB filters (`{ price: { $gt: '10' } }`, `{ views: { $gt: '1000' } }`).
 - **DON'T convert a long through `Number()`** to compare or display it: above 2^53 the number is rounded (`Number('9007199254740993')` is `9007199254740992`). Compare as text of equal length, or use `BigInt(value)`.
-- **DON'T declare `decimal` or `long` yourself.** Delete a global `type decimal = string` your project declares (a workaround for versions before 0.2.30): it is redundant, and it fails with `Duplicate identifier 'decimal'` — in a `.d.ts` file (`env.d.ts`) with `skipLibCheck: false`, and in a `.ts` module (`declare global { type decimal = string }`) even with `skipLibCheck: true`. A global `long` of your own collides the same way.
+- **DON'T declare `decimal` or `long` yourself.** A global `type decimal = string` of your own is redundant, and it fails with `Duplicate identifier 'decimal'` — in a `.d.ts` file (`env.d.ts`) with `skipLibCheck: false`, and in a `.ts` module (`declare global { type decimal = string }`) even with `skipLibCheck: true`. A global `long` of your own collides the same way.
 - **DON'T load two versions of `@atscript/typescript` in one program.** Each declares the globals `decimal` and `long`, a `Duplicate identifier` with `skipLibCheck: false`: keep one version (one copy in `node_modules`).
 - **DON'T stack `@expect.pattern` on a semantic type to broaden it.** Patterns are conjunctive — every pattern must match — so an extra pattern on `string.email` only narrows it further. For alternative formats, define a [custom primitive](/packages/typescript/custom-primitives) with a single alternation regex (`^(?:formA|formB)$`).
 

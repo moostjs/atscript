@@ -296,7 +296,7 @@ function processImport(node: SemanticImportNode) {
 
 ## Exports
 
-`doc.exports` maps each name a document exports to the node exporting it. That node is usually the declaration, but it can be an `export annotate X { … }` block (since 0.2.34), which re-exports `X`: the same declaration, imported or declared in that file. Resolve a name to its declaration with `doc.exportedDeclaration(name)`, which returns `{ doc, node }` (the declaring document and node, through re-exports) or `undefined`:
+`doc.exports` maps each name a document exports to the node exporting it. That node is usually the declaration, but it can be an `export annotate X { … }` block, which re-exports `X`: the same declaration, imported or declared in that file. Resolve a name to its declaration with `doc.exportedDeclaration(name)`, which returns `{ doc, node }` (the declaring document and node, through re-exports) or `undefined`:
 
 ```typescript
 for (const name of doc.exports.keys()) {
@@ -307,7 +307,7 @@ for (const name of doc.exports.keys()) {
 }
 ```
 
-To ask whether a declaration of the document is exported, call `doc.isExported(node)`: true for its own `export`, and for an `export annotate` block on it in the same file. (`Token.exported` was removed in 0.2.34.)
+To ask whether a declaration of the document is exported, call `doc.isExported(node)`: true for its own `export`, and for an `export annotate` block on it in the same file.
 
 ## Annotate Blocks
 

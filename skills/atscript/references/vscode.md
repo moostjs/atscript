@@ -22,7 +22,7 @@ No configuration needed — walks up from the open `.as` to find `atscript.confi
   - Inside `import { … } from ''` → file paths + exported identifiers (auto-import on type references).
   - Annotate-block property completions + context-aware keywords.
   - Annotation arguments: `values` enums, `true`/`false`, type names for `ref` args, fields inside `query` / `expr` / `order` backticks (plus `coalesce(`, `+ - * /`, `asc` / `desc` by position) and field-path strings — scoped by the spec's `fieldScope` / `refFilter` hooks ([annotations.md](annotations.md#custom-annotations)).
-- **Hover** — annotation → `AnnotationSpec.description`; type reference → its documentation + the named type's type-level annotations as the build reads them (its own, its `annotate` blocks' over them, any file; since 0.2.34).
+- **Hover** — annotation → `AnnotationSpec.description`; type reference → its documentation + the named type's type-level annotations as the build reads them (its own, its `annotate` blocks' over them, any file).
 - **Go-to-definition** — cross-file, through `export annotate` re-exports to the declaration.
 - **Find-references** — all usages of a type/primitive.
 - **Rename** — refactor-safe across all `.as`.
@@ -39,7 +39,7 @@ Extension ships `configurationDefaults` that enable file-nesting for `.as` / `.a
 
 ## Config discovery
 
-Server walks up from each open `.as` toward workspace root for `atscript.config.{js,mjs,cjs,ts,mts,cts}` (JS variants first per dir). Watched, any format, no restart (since 0.2.21):
+Server walks up from each open `.as` toward workspace root for `atscript.config.{js,mjs,cjs,ts,mts,cts}` (JS variants first per dir). Watched, any format, no restart:
 
 - Edited → reloaded fresh. TS configs bundle their relative imports (re-read with it; saving only an imported file does not reload). A module a JS config (`.js`/`.mjs`/`.cjs`) imports by relative path is loaded once → restart the server after editing it.
 - Created nearer a `.as` → takes over for files under its folder. Deleted → next config up (or defaults).

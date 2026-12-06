@@ -18,23 +18,23 @@ export default defineConfig({
 })
 ```
 
-TS configs (`.ts` / `.mts` / `.cts`) are bundled with rolldown before each load (packages stay external) — imports, `__dirname`, and top-level await all work, and an edit of the file or a local module it imports is seen by the next load. The bundled copy is written to `node_modules/.atscript-temp/` (the nearest `node_modules`; beside the config when there is none) and removed after the load (since 0.2.22). JS configs (`.js` / `.mjs` / `.cjs`) load as Node loads them, the file itself fresh on each load; the modules they import stay cached by Node (a local one is read once per process).
+TS configs (`.ts` / `.mts` / `.cts`) are bundled with rolldown before each load (packages stay external) — imports, `__dirname`, and top-level await all work, and an edit of the file or a local module it imports is seen by the next load. The bundled copy is written to `node_modules/.atscript-temp/` (the nearest `node_modules`; beside the config when there is none) and removed after the load. JS configs (`.js` / `.mjs` / `.cjs`) load as Node loads them, the file itself fresh on each load; the modules they import stay cached by Node (a local one is read once per process).
 
 ## Fields
 
 | Field         | Type                                | Notes                                                                                                |
 | ------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `rootDir`     | `string`                            | Base dir; `include`/`exclude`/`entries`/`outDir` resolve against it. Relative = relative to the config file's dir (CLI from any subfolder, bundler, editor alike; since 0.2.21). Default: the config file's dir; no config file → CLI cwd / bundler `root`. |
+| `rootDir`     | `string`                            | Base dir; `include`/`exclude`/`entries`/`outDir` resolve against it. Relative = relative to the config file's dir (CLI from any subfolder, bundler, editor alike). Default: the config file's dir; no config file → CLI cwd / bundler `root`. |
 | `include`     | `string[]`                          | Globs of `.as` to parse. Default: `['**/*.as']`.                                                     |
 | `exclude`     | `string[]`                          | Globs to skip. Default: `['node_modules']`.                                                          |
-| `generated`   | `string[]`                          | Globs (relative to `rootDir`, or absolute) of `.as` files a tool/plugin writes (since 0.2.33). Their own uses of a type don't count for the unreachable-`annotate` warning (they can't import the app's block file); read from the block file's config (build = editor). App files using the type directly still warn; files reaching it only via generated types aren't checked → import the block file at startup. Entry = files (dir → `/**`); `**` skips dot files; never a negation (`!`/`#` literal). Plugins add entries via `config()` → `{ generated: [...] }` (concatenated with the user's, same resolution). |
+| `generated`   | `string[]`                          | Globs (relative to `rootDir`, or absolute) of `.as` files a tool/plugin writes. Their own uses of a type don't count for the unreachable-`annotate` warning (they can't import the app's block file); read from the block file's config (build = editor). App files using the type directly still warn; files reaching it only via generated types aren't checked → import the block file at startup. Entry = files (dir → `/**`); `**` skips dot files; never a negation (`!`/`#` literal). Plugins add entries via `config()` → `{ generated: [...] }` (concatenated with the user's, same resolution). |
 | `entries`     | `string[]`                          | Explicit entry files (relative to `rootDir`) — replaces glob discovery. Used by `prepareFixtures()`. |
 | `outDir`      | `string`                            | Where generated outputs go. Default: next to sources.                                                |
 | `format`      | `string`                            | Default format (`'dts'`, `'js'`, …). CLI `-f` overrides.                                             |
 | `plugins`     | `TAtscriptPlugin[]`                 | Ordered. Empty array parses but generates nothing.                                                   |
 | `primitives`  | nested object                       | Extend built-in primitives. See [primitives.md](primitives.md).                                      |
 | `annotations` | nested object                       | Register custom annotations. See [annotations.md](annotations.md).                                   |
-| `models`      | `() => unknown \| Promise<unknown>` | Extra models for `asc db sync` only (since 0.1.90). See below.                                       |
+| `models`      | `() => unknown \| Promise<unknown>` | Extra models for `asc db sync` only. See below.                                                      |
 
 ## `models` (packaged models for `db sync`)
 

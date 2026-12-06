@@ -51,8 +51,8 @@ This lets you import `.as` types directly in your components — for example, to
 Three things happen automatically on Vite:
 
 - **Project root** — the plugin adopts Vite's own `root`, so `atscript.config.*` is discovered from the directory Vite builds, not from the directory the process happened to start in (`pnpm -C`, editor-launched dev servers). On other bundlers pass [`root`](#options) yourself when the two differ.
-- **Dependency prebundling** (since `0.1.90`) — the generated `.as` module imports `@atscript/typescript/utils`, which Vite's static scanner cannot see because the module body only exists after the plugin compiles it. The plugin adds the entry to `optimizeDeps.include` so Vite prebundles it up front, instead of discovering it on the first `.as`-backed route and interrupting a client-side navigation with `optimized dependencies changed. reloading`. Adding that entry manually is no longer needed.
-- **Watch invalidation** (since `0.1.92`) — on a file change the plugin drops the changed `.as` file from its document cache and, on every compile, registers each transitive `.as` import as a watch file. A dependant is therefore re-checked against the new definition on the next reload, and it is invalidated even when the import leaves no JS import behind (an unused symbol, or a type only read through `extends`/annotation chains). Before `0.1.92`, a referenced model that changed type or moved to another file could stay stale in a long-running dev server — the dependant kept failing to reload until the server was restarted.
+- **Dependency prebundling** — the generated `.as` module imports `@atscript/typescript/utils`, which Vite's static scanner cannot see because the module body only exists after the plugin compiles it. The plugin adds the entry to `optimizeDeps.include` so Vite prebundles it up front, instead of discovering it on the first `.as`-backed route and interrupting a client-side navigation with `optimized dependencies changed. reloading`. You don't need to add that entry yourself.
+- **Watch invalidation** — on a file change the plugin drops the changed `.as` file from its document cache and, on every compile, registers each transitive `.as` import as a watch file. A dependant is therefore re-checked against the new definition on the next reload, and it is invalidated even when the import leaves no JS import behind (an unused symbol, or a type only read through `extends`/annotation chains).
 
 ## Other Bundlers
 
@@ -213,13 +213,13 @@ The only requirement is that `atscript()` is present in the plugin list of the b
 import { t as User } from './user-ABC123.mjs'
 ```
 
-If you see this, the plugin was not wired into the declaration build (or you are on an `unplugin-atscript` version that predates declaration support).
+If you see this, the plugin was not wired into the declaration build.
 
-## Packages Built with an Earlier Version
+## Packages That Ship Generated Code
 
-Generated `.as.js` modules are built against the runtime of the version that generated them. **Rebuild `.as` packages built with atscript 0.1.110 or earlier** before using them with this version: their modules call builder methods the runtime no longer has (`refTo`, `cloneRefProp`). Rebuild every package you depend on that ships generated `.as` code; there is no compatibility mode.
+Generated `.as.js` modules are built against the runtime of the version that generated them. Build every package you depend on that ships generated `.as` code with the `@atscript/typescript` version your app uses, and rebuild it after updating; there is no compatibility mode.
 
-The same goes for code of your own that builds types by hand: `defineAnnotatedType().refTo(…)` and `cloneRefProp` are removed from `@atscript/typescript/utils`. Reference a type with `defineAnnotatedType().ref(Target)` (or `.ref(Target, ['field'])` for a chain reference): the node reads its structure and annotations from `Target`.
+Code of your own that builds types by hand references a type with `defineAnnotatedType().ref(Target)` (or `.ref(Target, ['field'])` for a chain reference): the node reads its structure and annotations from `Target`.
 
 ## Bundling for Production
 

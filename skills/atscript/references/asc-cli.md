@@ -38,7 +38,7 @@ In `package.json`:
 | `--skipDiag`   | flag                          | Skip diagnostics, always emit.                                                                                                          |
 | `--help`, `-h` | flag                          | Usage.                                                                                                                                  |
 
-**Errors ⇒ nothing is emitted** (since 0.1.90). Any error-severity diagnostic blocks the whole write — previous outputs stay untouched — and `asc` prints `Nothing emitted — previous outputs were left untouched. Fix the errors above, or pass --skipDiag to emit anyway.` before exiting `1`. `--skipDiag` forces the emit; warnings never block. Writes are atomic (temp file + rename), so a watcher never sees a half-written output.
+**Errors ⇒ nothing is emitted**. Any error-severity diagnostic blocks the whole write — previous outputs stay untouched — and `asc` prints `Nothing emitted — previous outputs were left untouched. Fix the errors above, or pass --skipDiag to emit anyway.` before exiting `1`. `--skipDiag` forces the emit; warnings never block. Writes are atomic (temp file + rename), so a watcher never sees a half-written output.
 
 ## `db sync` subcommand
 
@@ -53,19 +53,19 @@ CI-grade plan output (all plan-only — never apply):
 | `-f, --format markdown` | Same plan rendered for PR comments.                                                                                                                                                                |
 | `--out <file>`          | Write `--format` output to a file (console output stays intact). Composable: `--check --format json --out plan.json`.                                                                              |
 
-**Complete inventory or abort** (since 0.1.90). A model that fails to load looks like a deleted table, so the CLI never plans from a partial set:
+**Complete inventory or abort**. A model that fails to load looks like a deleted table, so the CLI never plans from a partial set:
 
 - Diagnostics run before compiling; any error prints the messages then `Fix the errors above before syncing.` → exit `1`.
 - Each compiled module is imported on its own; failures print as `✖ <file>: <message>` then `Could not load N compiled model module(s); aborting before planning — a partial inventory would propose dropping tables.` → exit `1`, before any adapter connects.
-- Compiled models keep their source directory layout, so cross-directory `.as` imports resolve and same-basename files in different folders no longer collide.
+- Compiled models keep their source directory layout, so cross-directory `.as` imports resolve and same-basename files in different folders do not collide.
 - `config.models` (see [config.md](config.md)) adds package-shipped models to the inventory; `Loaded N packaged model(s) from config.models`. A throwing callback exits `1`.
-- The inventory is every export carrying `@db.table`, `@db.view` or `@db.view.for` — a `@db.view.for`-only view is a managed view (same rule as `DbSpace.get()`), included since 0.1.93; earlier versions missed it and planned it as a drop. Nothing found → `No types with @db.table, @db.view or @db.view.for found. Nothing to sync.`
+- The inventory is every export carrying `@db.table`, `@db.view` or `@db.view.for` — a `@db.view.for`-only view is a managed view (same rule as `DbSpace.get()`). Nothing found → `No types with @db.table, @db.view or @db.view.for found. Nothing to sync.`
 
-**Refused runs** (since 0.1.93, `@atscript/db` ≥ 0.1.128). `SchemaSync.run()` may return `status: "refused"`: pre-flight found a change that cannot be applied safely, so nothing ran (no DDL, tracking/hash untouched). The CLI prints `Schema sync refused — nothing was applied.` followed by the refused entries (`✖ refused: <name>` + reasons — the same lines `--dry-run`/`--check`/`--format` show; `"refused": true` in `--format json`), never `Schema synced successfully.`, then `Schema sync refused — nothing was applied. Fix the issues above and re-run.` → exit `1`. A plan that contains a refusal exits `1` with `Schema sync would be refused — nothing would be applied. Fix the issues above.`
+**Refused runs**. `SchemaSync.run()` may return `status: "refused"`: pre-flight found a change that cannot be applied safely, so nothing ran (no DDL, tracking/hash untouched). The CLI prints `Schema sync refused — nothing was applied.` followed by the refused entries (`✖ refused: <name>` + reasons — the same lines `--dry-run`/`--check`/`--format` show; `"refused": true` in `--format json`), never `Schema synced successfully.`, then `Schema sync refused — nothing was applied. Fix the issues above and re-run.` → exit `1`. A plan that contains a refusal exits `1` with `Schema sync would be refused — nothing would be applied. Fix the issues above.`
 
-**Failed runs** (since 0.2.7). A run that was applied but left entries with errors (a statement the database rejected; `status: "failed"` with `@atscript/db` ≥ 0.1.170) prints every entry, the failed ones as `✗ <name> — error` + errors, under `Schema sync failed for N entries — the schema hash was not stored.` (since 0.2.8; never `Schema synced successfully.` or a hash), then `Schema sync failed for N entries — see above; the schema hash was not stored.` → exit `1`. The next run plans the remaining changes again. Exception: an errored external view alone is advisory — hash stored, both messages end at `N entries.` / `see above.`, still exit `1`.
+**Failed runs**. A run that was applied but left entries with errors (a statement the database rejected; `status: "failed"`) prints every entry, the failed ones as `✗ <name> — error` + errors, under `Schema sync failed for N entries — the schema hash was not stored.` (never `Schema synced successfully.` or a hash), then `Schema sync failed for N entries — see above; the schema hash was not stored.` → exit `1`. The next run plans the remaining changes again. Exception: an errored external view alone is advisory — hash stored, both messages end at `N entries.` / `see above.`, still exit `1`.
 
-**Safe-mode pending work** (since 0.2.8). `--safe` skips some changes (`— skipped (safe mode)`); they stay pending and the hash is withheld, so the run prints `Schema synced — work skipped in safe mode is still pending; the schema hash was not stored.` instead of the success line and hash → exit `0`. The next run plans them again; apply them without `--safe`.
+**Safe-mode pending work**. `--safe` skips some changes (`— skipped (safe mode)`); they stay pending and the hash is withheld, so the run prints `Schema synced — work skipped in safe mode is still pending; the schema hash was not stored.` instead of the success line and hash → exit `0`. The next run plans them again; apply them without `--safe`.
 
 Full sync semantics → https://db.atscript.dev/sync/. Don't document DB-schema behavior here — it lives in the `atscript-db` skill/docs.
 
@@ -94,7 +94,7 @@ Project root (or config-specified location):
 
 - `0` — success or warnings only.
 - `1` — errors (unless `--skipDiag`, where errors are reported but exit code is unchanged). Nothing is written on `1`.
-- `db sync`: `1` also covers error diagnostics, unloadable model modules, a throwing `config.models`, a refused run or plan (since 0.1.93), and an applied run that left entries with errors (since 0.2.7; `status: "failed"` with `@atscript/db` ≥ 0.1.170; the schema hash is not stored); `--check` adds `2` for destructive changes.
+- `db sync`: `1` also covers error diagnostics, unloadable model modules, a throwing `config.models`, a refused run or plan, and an applied run that left entries with errors (`status: "failed"`; the schema hash is not stored); `--check` adds `2` for destructive changes.
 
 ## Troubleshooting
 

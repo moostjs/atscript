@@ -82,8 +82,8 @@ Annotations from `.as` files are enforced automatically:
 | `@expect.maxLength`         | string, array            | Maximum length                                                                                |
 | `@expect.min`               | number                   | Minimum value                                                                                 |
 | `@expect.max`               | number                   | Maximum value                                                                                 |
-| `@expect.exclusiveMin`      | number                   | Strictly greater than the value (since 0.1.109)                                               |
-| `@expect.exclusiveMax`      | number                   | Strictly less than the value (since 0.1.109)                                                  |
+| `@expect.exclusiveMin`      | number                   | Strictly greater than the value                                                               |
+| `@expect.exclusiveMax`      | number                   | Strictly less than the value                                                                  |
 | `@expect.int`               | number                   | Must be integer                                                                               |
 | `@expect.pattern`           | string                   | Regex match                                                                                   |
 | `@expect.minKeys`           | object                   | At least this many keys (records, objects with optional props; see [Key counts](#key-counts)) |
@@ -108,40 +108,21 @@ Values typed as `decimal` are stored as strings to preserve precision. The valid
 Values typed as `long` are strings holding a signed 64-bit integer. The validator accepts only its canonical text: `0`, or digits without leading zeros after an optional `-`, from `-9223372036854775808` to `9223372036854775807`. A JS number (`TYPE_LONG`), `+`, leading zeros, `-0`, a fraction or an out-of-range value (`LONG_FORMAT`) are rejected. To run the same check yourself, use `isLongText(text)` from `@atscript/typescript/utils`.
 :::
 
-::: warning Non-finite numbers are rejected (since 0.1.100)
-Every `number` (including `number.int`, `number.timestamp`, optional fields, union branches, array and tuple items) must be finite. `NaN`, `Infinity` and `-Infinity` fail with `Expected finite number, got NaN` (or `Infinity` / `-Infinity`), before `@expect.min` / `@expect.max` / `@expect.int` run. `0`, `-0` and fractions stay valid. The message is not overridable by annotation.
+**Non-finite numbers are rejected.** Every `number` (including `number.int`, `number.timestamp`, optional fields, union branches, array and tuple items) must be finite. `NaN`, `Infinity` and `-Infinity` fail with `Expected finite number, got NaN` (or `Infinity` / `-Infinity`, code `NOT_FINITE`), before `@expect.min` / `@expect.max` / `@expect.int` run. `0`, `-0` and fractions are valid. For an "unlimited" sentinel, use `null`, an explicit bound, or a validator plugin that returns `true` for the value (plugins run before the type check).
 
-**Upgrading:** data that intentionally stored `Infinity` (for example an "unlimited" sentinel) now fails write validation — use `null`, an explicit bound, or a validator plugin that returns `true` for the value (plugins run before the type check). Validation of already-stored data is unaffected unless you validate it.
-:::
+**A bound of `0` is a real bound.** `@expect.min 0` rejects `-1`, `@expect.max 0` rejects `1`, and `@expect.maxLength 0` rejects `'a'` and `['a']`. This holds for a bound written in a `.as` file and for one set as a bare number at runtime (`annotate('expect.min', 0)`), and `buildJsonSchema()` includes it (`minimum: 0`, `maxLength: 0`, …).
 
-::: warning Zero bounds are always enforced (since 0.1.102)
-A bound of `0` is a real bound: `@expect.min 0` rejects `-1`, `@expect.max 0` rejects `1`, and `@expect.maxLength 0` rejects `'a'` and `['a']`. Earlier versions ignored a `0` bound when it was set as a bare number at runtime — `annotate('expect.min', 0)` and other `expect.minLength` / `maxLength` / `min` / `max` values — and `buildJsonSchema()` dropped it (no `minimum: 0`, `maxLength: 0`, …). Bounds written in `.as` files were already enforced.
+**Constraints on nullable fields.**
 
-**Upgrading:** types that set a bare-number `0` bound through `annotate()` now reject values outside it, and their JSON Schema now includes the bound.
-:::
+- `@expect.*` and `@meta.required` on `T | null` compile, and `validate()` checks them on non-null values. `buildJsonSchema()` puts the constraint on the matching `anyOf` member.
+- **`null` on an optional `@meta.required` field is rejected.** `@meta.required name?: string` accepts an omitted (or `undefined`) value but rejects `null` with the `@meta.required` message (`Must not be empty` / `Must be checked` by default). Partial validation accepts an omitted field. A client that sends `null` for a cleared field (for example a form that maps an empty input to `null`) must omit the field or send `undefined`; declare `name?: string | null` when `null` is a legal value.
+- **Built-in primitive extensions keep their checks inside unions, arrays and tuples.** `number.int | null`, `string.email[]` and `[number.int, string]` validate `expect.int` / the email pattern on the member, as a plain `number.int` field does.
 
-::: warning Nullable constraints and optional `@meta.required` (since 0.1.103)
+**`string.required` and `boolean.required` are enforced on every field.** A field typed `string.required` or `boolean.required` — directly (`name: string.required`, `agreed?: boolean.required`) or through a type alias (`type Name = string.required`) — carries `@meta.required`: `''` / whitespace-only strings fail with `Must not be empty`, `false` fails with `Must be checked`, and `buildJsonSchema()` emits `minLength: 1` (with `pattern: "\\S"`, matching the whitespace check; booleans `const: true`). Union members and array elements (`string.required | null`, `string.required[]`) are checked the same way. Type the field `string` / `boolean` if empty is legal. A field that references another field (`ownerName: User.name`) does not inherit it.
 
-- **Constraints on nullable fields are enforced.** `@expect.*` and `@meta.required` on `T | null` now compile, and `validate()` checks them on non-null values. Before, such a field failed to compile (`got "group"`), and a type built without that check — at runtime, via `fromJsonSchema()`, or with diagnostics ignored — silently skipped the constraint. `buildJsonSchema()` puts the constraint on the matching `anyOf` member.
-- **`null` on an optional `@meta.required` field is rejected.** `@meta.required name?: string` accepts an omitted (or `undefined`) value but rejects `null` with the `@meta.required` message (`Must not be empty` / `Must be checked` by default). Partial validation keeps accepting an omitted field. Declare `name?: string | null` when `null` is a legal value.
-- **Built-in primitive extensions keep their checks inside unions, arrays and tuples.** `number.int | null`, `string.email[]` and `[number.int, string]` now validate `expect.int` / the email pattern on the member, as a plain `number.int` field always did.
+**`@meta.required` covers a missing value.** A non-optional `@meta.required` field that is missing, or `null` where its type does not accept `null`, fails with code `REQUIRED` (`REQUIRED_CHECKED` for a boolean), empty `params`, and the annotation's message (a bare `@meta.required` uses the field's `@expect.message`, else the default; the same on an optional field holding `null`), the same error as an empty string or `false`. An empty string or `false` always reports the default message (`Must not be empty`, `Must be checked`) unless the annotation has its own text. A union-level annotation (`@meta.required 'Pick one'` on `string | boolean`) reports `REQUIRED` instead of `UNION` for a missing value. Translation catalogs keyed by code render it with the `REQUIRED` entry, and no `@expect.message` is needed to cover the missing case.
 
-**Upgrading:** clients that send `null` for a cleared optional `@meta.required` field (for example a form that maps an empty input to `null`) must omit the field or send `undefined` — or declare the field `T | null`. Values on nullable fields, union members and array elements that broke a constraint and used to pass now fail.
-:::
-
-::: warning `string.required` and `boolean.required` are enforced on every field (since 0.1.104)
-A field typed `string.required` or `boolean.required` — directly (`name: string.required`, `agreed?: boolean.required`) or through a type alias (`type Name = string.required`) — carries `@meta.required` again: `''` / whitespace-only strings fail with `Must not be empty`, `false` fails with `Must be checked`, and `buildJsonSchema()` emits `minLength: 1` (with `pattern: "\\S"`, matching the whitespace check; booleans `const: true`). Versions 0.1.79–0.1.103 dropped the annotation from such fields, so they accepted any string or boolean; union members and array elements (`string.required | null`, `string.required[]`) were already checked. A field that references another field (`ownerName: User.name`) still does not inherit it.
-
-**Upgrading:** payloads with an empty string or `false` in these fields now fail validation — fill them, or type the field `string` / `boolean` if empty is legal.
-:::
-
-::: warning `@meta.required` covers a missing value (since 0.2.10)
-A non-optional `@meta.required` field that is missing, or `null` where its type does not accept `null`, fails with code `REQUIRED` (`REQUIRED_CHECKED` for a boolean) and the annotation's message (a bare `@meta.required` uses the field's `@expect.message`, else the default; the same on an optional field holding `null`), the same error as an empty string or `false`. An empty string or `false` always reports the default message (`Must not be empty`, `Must be checked`) unless the annotation has its own text. A union-level annotation (`@meta.required 'Pick one'` on `string | boolean`) reports `REQUIRED` instead of `UNION` for a missing value. Before, such a field failed with `TYPE` (`Expected string, got undefined`, or `@expect.message`), and the `@meta.required` message applied only to an empty value.
-
-What stays the same: fields without `@meta.required` keep `TYPE`; a value of the wrong type (`5` for a string) keeps `TYPE` and its `@expect.message`; an optional field may still be omitted, and partial validation still accepts a missing field. Whether a value passes is unchanged.
-
-**Upgrading:** for fields with `@meta.required`, the error code for a missing value changes from `TYPE` to `REQUIRED` (or `REQUIRED_CHECKED`), with empty `params`. Translation catalogs keyed by code render it with the `REQUIRED` entry; code that matched `TYPE` with `params.actual === 'undefined'` for these fields should match `REQUIRED`. An `@expect.message` repeated only to cover the missing case can go.
-:::
+Fields without `@meta.required` report `TYPE` for a missing value; a value of the wrong type (`5` for a string) reports `TYPE` and its `@expect.message`; an optional field may be omitted, and partial validation accepts a missing field.
 
 ## Array Uniqueness
 
@@ -354,7 +335,7 @@ The plugin context exposes `opts`, `validateAnnotatedType`, `error`, `path`, `ro
 
 ### The Root Type
 
-`ctx.root` (since 0.1.105) is the type the validator was created for — the same for every node of the walk, as passed to the constructor (before `replace`). Use it when a rule depends on where the visited node sits in the whole type, together with `ctx.path`:
+`ctx.root` is the type the validator was created for — the same for every node of the walk, as passed to the constructor (before `replace`). Use it when a rule depends on where the visited node sits in the whole type, together with `ctx.path`:
 
 ```typescript
 // A custom repeatable annotation (`multiple: true`, `mergeStrategy: 'append'`) on the interface —

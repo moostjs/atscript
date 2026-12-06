@@ -15,7 +15,7 @@ Create `atscript.config.js` in your project root. Supported formats:
 - `atscript.config.mts` - TypeScript ESM
 - `atscript.config.cts` - TypeScript CommonJS
 
-A TypeScript config is bundled with rolldown when it is loaded (with the local files it imports; packages are imported as usual); a JavaScript one is imported as it is. When several config files exist in the same directory, the first one in the order above is used (JavaScript variants before TypeScript ones).
+A TypeScript config is bundled with rolldown when it is loaded (with the local files it imports; packages are imported as usual); a JavaScript one is imported as it is. The bundled copy goes into `node_modules/.atscript-temp/` of the nearest `node_modules` folder (beside the config only when there is none), where linters, formatters and git do not see it, and is removed when the load ends. A config that fails to load (a syntax error, a package it imports that is not installed or not built yet, or code that throws) stops `asc` with an error and fails the bundler plugin's build, dev server and test run; the editor falls back to the built-in config until the file changes. When several config files exist in the same directory, the first one in the order above is used (JavaScript variants before TypeScript ones).
 
 ## defineConfig Helper
 
@@ -81,7 +81,7 @@ exclude: ['**/temp/**', '**/*.draft.as']
 
 - **Type:** `string[]`
 - **Default:** —
-- **Description:** Glob patterns for `.as` files a tool or a plugin generates, which you never edit by hand (since 0.2.33). Like `include`, they are relative to `rootDir`; absolute paths are allowed too. Each entry names files, so a directory needs `/**` (`src/generated/**`, not `src/generated`). As in `include`, `**` does not match dot files and folders: name them (`.generated/**`). An entry is never a negation: a leading `!` is part of the path.
+- **Description:** Glob patterns for `.as` files a tool or a plugin generates, which you never edit by hand. Like `include`, they are relative to `rootDir`; absolute paths are allowed too. Each entry names files, so a directory needs `/**` (`src/generated/**`, not `src/generated`). As in `include`, `**` does not match dot files and folders: name them (`.generated/**`). An entry is never a negation: a leading `!` is part of the path.
 
 ```javascript
 generated: ['src/generated/**']

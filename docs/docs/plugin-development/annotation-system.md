@@ -41,7 +41,7 @@ new AnnotationSpec({
 | `validate`           | `function`              | —           | Custom validation at parse time                                                                                                  |
 | `modify`             | `function`              | —           | AST mutation after validation                                                                                                    |
 
-### Hover examples (since 0.1.109)
+### Hover examples
 
 `annotationExample(description, ...lines)` from `@atscript/core` appends an **Example:** block to a `description`, formatted like the built-in annotations' hovers. Each extra argument is one line of the `atscript` code block; pass `''` for a blank line:
 
@@ -62,7 +62,7 @@ new AnnotationSpec({
 })
 ```
 
-### Type references inside inherited annotations (since 0.1.100)
+### Type references inside inherited annotations
 
 A `ref` argument, and the type part of a qualified `Type.field` in a `query` / `expr` / `order` argument, names a type that is imported in the file **declaring** the annotation. When the annotation is inherited into another file — through a chain ref (`color: Ticket.color`) or `extends` — the generated JavaScript for that file adds the missing import itself (aliased `Name_1` if the name clashes with a local declaration), so the argument's getter (`target: () => Dict`) never throws `ReferenceError`. Plugins do not need to do anything; this applies to every annotation whose spec has `passedWhenReferred: true` (the default).
 
@@ -148,10 +148,10 @@ The argument types correspond to the tokens accepted in `.as` source:
 | `'value'`   | A string, number or boolean literal (`'active'`, `0`, `true`), see below            |
 | `'ref'`     | Bare identifier referencing another type (e.g. `User`)                              |
 | `'query'`   | Backtick-delimited query expression — used by DB plugins for SQL-like filter syntax |
-| `'expr'`    | Backtick-delimited arithmetic expression (since 0.1.99)                             |
-| `'order'`   | Backtick-delimited ordering — field refs with `asc` / `desc` (since 0.1.99)         |
+| `'expr'`    | Backtick-delimited arithmetic expression                                            |
+| `'order'`   | Backtick-delimited ordering — field refs with `asc` / `desc`                        |
 
-Query expressions accept the comparison operators `=`, `!=`, `>`, `>=`, `<`, `<=` at any nesting level, including inside parentheses (since 0.1.90) — e.g. `` `A.at >= B.start and (B.end = null or A.at <= B.end)` ``.
+Query expressions accept the comparison operators `=`, `!=`, `>`, `>=`, `<`, `<=` at any nesting level, including inside parentheses — e.g. `` `A.at >= B.start and (B.end = null or A.at <= B.end)` ``.
 
 ### Literal Values (`'value'`)
 
@@ -224,7 +224,7 @@ userTextOf('x.attr') // ['fn()']: value.fn is function source (a field name endi
 
 ### Expression and Order Arguments
 
-Since 0.1.99 a backtick argument is parsed by the grammar of its spec `type`; a backtick in a position without a spec (unknown annotation, extra argument) keeps the query grammar.
+A backtick argument is parsed by the grammar of its spec `type`; a backtick in a position without a spec (unknown annotation, extra argument) keeps the query grammar.
 
 | `type`    | Grammar                                                                                                                                                                             | Example                                    | Runtime value (`metadata.get(...)`)                                                                                |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
@@ -253,7 +253,7 @@ const order = Report.metadata.get('report.sort') as AtscriptOrderItem[]
 
 - Syntax errors are reported by core at the offending token; checking that the referenced fields exist and have the right types is the plugin's job (`validate`).
 - `a -5` and `a+1` parse as `a - 5` / `a + 1`; `-5` alone is a negative literal.
-- `/` is division inside backticks. A regexp literal is recognized only after `matches`, with or without a space (`name matches /^a/i`, `name matches/^a/i`); since 0.1.99 `field = /x/` no longer lexes as a regexp.
+- `/` is division inside backticks. A regexp literal is recognized only after `matches`, with or without a space (`name matches /^a/i`, `name matches/^a/i`), so `field = /x/` does not lex as a regexp.
 - Number literals in `expr` must be finite, must not underflow to `0` (`1e-400`), and must stay within ±`Number.MAX_SAFE_INTEGER` (`2^53 - 1`); otherwise core reports an error at the literal.
 - `fieldScope` works for both types exactly as for `query` (completion, hover, go-to-definition, references, rename); the editor completes `coalesce(`, operators, and `asc` / `desc` by position.
 - The generated `atscript.d.ts` types these arguments as `AtscriptExprNode` / `AtscriptOrderItem[]`.
@@ -339,7 +339,7 @@ Arguments that point at types or fields can tell the VSCode extension what they 
 
 `refFilter` receives each candidate declaration (interface or type node) and the document that **declares** it, so `doc.unwindType(...)` resolves names from the declaration's own imports.
 
-**Sibling-scoped arguments (since 0.1.100).** An annotation with several arguments can scope a later one by an earlier one. For example, in `` @binding Order, 'amount', `amount > 5` `` the first argument (a `ref`) is the type that the `'amount'` string and the backtick filter refer to. In the hook, find the annotation with `argToken.parentNode.annotations.find(a => a.args.includes(argToken))` and read `args[0].text`; return `undefined` when that argument is missing or not an identifier. The same hooks work for annotations written in an `annotate` block entry. Go-to-definition on a `ref` argument (`Order`) jumps to the type's declaration, including across imports.
+**Sibling-scoped arguments.** An annotation with several arguments can scope a later one by an earlier one. For example, in `` @binding Order, 'amount', `amount > 5` `` the first argument (a `ref`) is the type that the `'amount'` string and the backtick filter refer to. In the hook, find the annotation with `argToken.parentNode.annotations.find(a => a.args.includes(argToken))` and read `args[0].text`; return `undefined` when that argument is missing or not an identifier. The same hooks work for annotations written in an `annotate` block entry. Go-to-definition on a `ref` argument (`Order`) jumps to the type's declaration, including across imports.
 
 **Introspecting the annotated field: `annotatedDefinition()`.** A `validate` hook that needs the type of the field an annotation sits on must not read `node.getDefinition()` directly, because inside an `annotate` block the annotated node is an entry that only names a property. `doc.annotatedDefinition(node)` returns `{ def, doc }` for both forms: the node's own definition for an inline prop or type declaration, or the type of the target property an annotate-block entry names (`annotate Host { @x.y name }` gives the type of `Host.name`, including nested entries such as `addr.status`). `doc` is the document that declares `def`, which may be another file, so resolve names from `def` through that document. It returns `undefined` when the node has no definition or the entry does not resolve.
 
@@ -496,7 +496,7 @@ Rules:
 - Default is `true`: value/presentation annotations travel with the field they describe.
 - The flag comes from the spec, so it holds for every write of the key: a block of another module and a plugin's runtime `metadata.set` of a `false` key do not pass a reference either.
 - Built-in specs that declare `false`: `@meta.id`, `@meta.required`, `@meta.default`, `@meta.readonly` — a field referencing a primary key is not itself a primary key, and requiredness/defaults/mutability are the referring declaration's own contract.
-- A primitive's own annotations (its config `annotations` map — `string.required` → `@meta.required`, `number.timestamp.created` → `@db.default.now`, `number.timestamp.updated` → `@db.default.now` + `@db.onUpdate.now` since 0.1.106) are part of the type: they apply to every field typed with the primitive, directly or through a type alias (`type Name = string.required`), whatever `passedWhenReferred` says. Only a reference to another field (`createdAt: Order.createdAt`) drops the `false` ones, like that field's own annotations. Since 0.1.104; versions 0.1.79–0.1.103 dropped them from such fields (union members and array elements kept them), so `name: string.required` did not reject `''`.
+- A primitive's own annotations (its config `annotations` map — `string.required` → `@meta.required`, `number.timestamp.created` → `@db.default.now`, `number.timestamp.updated` → `@db.default.now` + `@db.onUpdate.now`) are part of the type: they apply to every field typed with the primitive, directly or through a type alias (`type Name = string.required`), whatever `passedWhenReferred` says. Only a reference to another field (`createdAt: Order.createdAt`) drops the `false` ones, like that field's own annotations.
 
 ## Custom Validation
 
@@ -526,7 +526,9 @@ interface TMessage {
 Built-in validation runs before your `validate` callback. The `AnnotationSpec` class automatically checks `multiple`, `nodeType`, argument count, argument types, `values`, and `defType`. Your callback only needs to handle domain-specific logic.
 :::
 
-**Reading the field's annotations: `fieldAnnotations()`.** A check that depends on the field's other annotations, like "skip a `@meta.readonly` field", must also see the ones an `annotate` block adds to the field. `node.annotations` and `doc.evalAnnotationsForNode(node)` miss them. Read `doc.fieldAnnotations(field)` (since 0.2.37), which is the set the field's runtime metadata will hold; for an annotation written in a block, pass the entry node. Values of an `append` annotation match the runtime as a set; their order can differ. To leave out what the field inherits through its type or a chain, pass `{ type: false }` (since 0.2.38). See [Document API](/plugin-development/architecture#doc-fieldannotations-node) for what it includes.
+**Reading the field's annotations: `fieldAnnotations()`.** A check that depends on the field's other annotations, like "skip a `@meta.readonly` field", must also see the ones an `annotate` block adds to the field. `node.annotations` and `doc.evalAnnotationsForNode(node)` miss them. Read `doc.fieldAnnotations(field)`, which is the set the field's runtime metadata will hold; for an annotation written in a block, pass the entry node. Values of an `append` annotation match the runtime as a set; their order can differ. To leave out what the field inherits through its type or a chain, pass `{ type: false }`. See [Document API](/plugin-development/architecture#doc-fieldannotations-node) for what it includes.
+
+**Reaching the interface a field is written in.** On a field, `mainToken.parentNode.ownerNode` is the structure that declares the field, and its `ownerNode` is the interface the field is written in (`mainToken.parentNode.ownerNode.ownerNode`), whatever else extends that interface or names the field through a type path.
 
 ### Example: Validate a Required Sibling Property
 
@@ -633,7 +635,7 @@ Available `defType` values:
 
 On a top-level annotation of an `annotate` block (written before the keyword), `defType` checks the type the block's target resolves to — through type aliases and `annotate … as` aliases — exactly like the annotation written on the target's declaration: with `type Name = string`, a `defType: ['string']` annotation is valid on `annotate Name {}` and `annotate Name as Short {}`.
 
-A nullable union also passes the `defType` check when every member other than `null` / `undefined` matches (since 0.1.103): `defType: ['number']` accepts `number | null`, `number.int | undefined` and an alias `type N = number | null`. Mixed unions (`number | string`) are still rejected.
+A nullable union also passes the `defType` check when every member other than `null` / `undefined` matches: `defType: ['number']` accepts `number | null`, `number.int | undefined` and an alias `type N = number | null`. Mixed unions (`number | string`) are still rejected.
 
 Literals (`'a'`, `1`) do not match `defType` by default. Set `defTypeLiterals: true` to accept a literal of an accepted type, alone or as a union member: with `defType: ['string']`, `'active' | 'blocked'` and `'a' | null` pass, `1 | 2` does not. The core `@normalize.*` annotations use it.
 

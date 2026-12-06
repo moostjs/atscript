@@ -42,7 +42,7 @@ npx asc --skipDiag
 The CLI logs created files, errors, and warnings with color-coded output. It exits with code `1` if any errors are found (unless `--skipDiag` is set).
 
 ::: warning Errors ⇒ nothing is emitted
-Since 0.1.90, when diagnostics report at least one error `asc` writes **no** files at all — your previous `.d.ts` / `.js` outputs and the generated `atscript.d.ts` are left untouched, and the run ends with:
+When diagnostics report at least one error, `asc` writes **no** files at all — your previous `.d.ts` / `.js` outputs and the generated `atscript.d.ts` are left untouched, and the run ends with:
 
 ```
 Nothing emitted — previous outputs were left untouched. Fix the errors above, or pass --skipDiag to emit anyway.
@@ -102,7 +102,7 @@ npx asc db sync --format json
 
 ### The inventory must be complete
 
-A sync plan is a diff between your `.as` models and the live schema — so a model the CLI failed to load looks exactly like a table you deleted, and the plan proposes dropping it. The inventory is every exported type carrying `@db.table`, `@db.view` or `@db.view.for` — a view declared with only `@db.view.for` is a managed view, exactly as `DbSpace.get()` treats it (included since 0.1.93; earlier versions missed it and planned it as a drop). Since 0.1.90 `asc db sync` refuses to plan from a partial inventory:
+A sync plan is a diff between your `.as` models and the live schema — so a model the CLI failed to load looks exactly like a table you deleted, and the plan proposes dropping it. The inventory is every exported type carrying `@db.table`, `@db.view` or `@db.view.for` — a view declared with only `@db.view.for` is a managed view, exactly as `DbSpace.get()` treats it. `asc db sync` refuses to plan from a partial inventory:
 
 1. **Diagnostics run first.** Any error-severity message is printed and the command exits `1` with `Fix the errors above before syncing.` Warnings are printed and do not block.
 2. **Every compiled model module is imported individually.** Failures are collected rather than ending the loop, then printed one per line as `✖ <file>: <message>`, followed by:
@@ -113,7 +113,7 @@ A sync plan is a diff between your `.as` models and the live schema — so a mod
 
    and exit code `1`. No adapter connection is opened, and no plan is computed.
 
-3. **Nested directories are preserved.** Models compiled for the sync keep their source layout, so `models/order.as` importing `../shared/money.as` resolves, and two `.as` files with the same basename in different folders no longer overwrite each other.
+3. **Nested directories are preserved.** Models compiled for the sync keep their source layout, so `models/order.as` importing `../shared/money.as` resolves, and two `.as` files with the same basename in different folders do not overwrite each other.
 
 The temp directory used for the compiled models is created under the project root (so bare imports resolve through your `node_modules`) and removed when the command finishes — including when it aborts.
 
@@ -152,7 +152,7 @@ export default defineConfig({
 
 ### Refused runs
 
-Since 0.1.93 (with `@atscript/db` 0.1.128 or later) a sync can come back **refused**: pre-flight found a change that no order of DDL can apply safely — a populated table's primary key changing, a removed table still referenced by a model, and so on. Nothing is applied: no DDL runs and the tracking table and schema hash stay untouched. The CLI then:
+A sync can come back **refused**: pre-flight found a change that no order of DDL can apply safely — a populated table's primary key changing, a removed table still referenced by a model, and so on. Nothing is applied: no DDL runs and the tracking table and schema hash stay untouched. The CLI then:
 
 - prints the refusal entries (`✖ refused: <name>`, reasons below) under the heading `Schema sync refused — nothing was applied.` — the `Schema synced successfully.` line is never printed for a refused run;
 - exits `1` with `Schema sync refused — nothing was applied. Fix the issues above and re-run.`
@@ -161,16 +161,16 @@ The plan already shows the same refusals before anything runs: `--dry-run`, `--c
 
 ### Failed runs
 
-Since 0.2.7, when a run is applied but leaves entries with errors — a statement the database rejected, for example — the CLI:
+When a run is applied but leaves entries with errors — a statement the database rejected, for example — the CLI:
 
-- prints every entry, the failed ones as `✗ <name> — error` with their errors, under the heading `Schema sync failed for N entries — the schema hash was not stored.` — since 0.2.8 the `Schema synced successfully.` line and the hash are never printed for a failed run;
+- prints every entry, the failed ones as `✗ <name> — error` with their errors, under the heading `Schema sync failed for N entries — the schema hash was not stored.` — the `Schema synced successfully.` line and the hash are never printed for a failed run;
 - exits `1` with `Schema sync failed for N entries — see above; the schema hash was not stored.`
 
-`@atscript/db` 0.1.170 or later reports such a run as `status: "failed"`. Because the hash is not stored, the next run plans the remaining changes again. The one exception is an external view that failed its check: it is advisory, so when it is the only failure the hash is stored and both messages end at `N entries.` / `see above.` — the exit code is still `1`.
+`@atscript/db` reports such a run as `status: "failed"`. Because the hash is not stored, the next run plans the remaining changes again. The one exception is an external view that failed its check: it is advisory, so when it is the only failure the hash is stored and both messages end at `N entries.` / `see above.` — the exit code is still `1`.
 
 ### Pending work in safe mode
 
-With `--safe`, changes safe mode skips (a column type change that needs a table rebuild, for example) stay pending. Since 0.2.8 such a run prints `Schema synced — work skipped in safe mode is still pending; the schema hash was not stored.` instead of the success line, lists the skipped changes as `— skipped (safe mode)`, and exits `0`. Without the stored hash, the next run plans the skipped changes again; run without `--safe` to apply them.
+With `--safe`, changes safe mode skips (a column type change that needs a table rebuild, for example) stay pending. Such a run prints `Schema synced — work skipped in safe mode is still pending; the schema hash was not stored.` instead of the success line, lists the skipped changes as `— skipped (safe mode)`, and exits `0`. Without the stored hash, the next run plans the skipped changes again; run without `--safe` to apply them.
 
 See the [Schema Sync guide](https://db.atscript.dev/sync/) for full documentation.
 

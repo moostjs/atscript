@@ -88,7 +88,7 @@ Check that the runtime type of the value matches the declared primitive type:
 | Declared type | Check                                                                 |
 | ------------- | --------------------------------------------------------------------- |
 | `string`      | `typeof value === 'string'`                                           |
-| `number`      | `typeof value === 'number' && Number.isFinite(value)` (since 0.1.100) |
+| `number`      | `typeof value === 'number' && Number.isFinite(value)`                 |
 | `boolean`     | `typeof value === 'boolean'`                                          |
 | `decimal`     | `typeof value === 'string'` AND value matches `^[+-]?\d+(\.\d+)?$`    |
 | `long`        | `typeof value === 'string'` AND value is a canonical int64 text       |

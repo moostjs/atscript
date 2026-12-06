@@ -169,8 +169,8 @@ Atscript provides common-purpose annotations:
 - `@expect.maxLength 100, "Custom error message"` - Maximum string/array length (optional message)
 - `@expect.min 0, "Custom error message"` - Minimum number value (optional message)
 - `@expect.max 100, "Custom error message"` - Maximum number value (optional message)
-- `@expect.exclusiveMin 0, "Custom error message"` - Number must be strictly greater than the value (optional message, since 0.1.109)
-- `@expect.exclusiveMax 1, "Custom error message"` - Number must be strictly less than the value (optional message, since 0.1.109)
+- `@expect.exclusiveMin 0, "Custom error message"` - Number must be strictly greater than the value (optional message)
+- `@expect.exclusiveMax 1, "Custom error message"` - Number must be strictly less than the value (optional message)
 - `@expect.int "Custom error message"` - Must be integer (optional message)
 - `@expect.pattern "regex", "flags", "message"` - Pattern validation (repeatable, optional message). Every check of a value gives the same result: the `g` flag has no effect, and `y` matches at the start of the value only (like `^`); the compiler warns about both
 - `@expect.minKeys 1, "Custom error message"` - Object must have at least this many keys (records `{ [*]: T }`, objects with optional props; counts the keys the result keeps, see [Key counts](/packages/typescript/validation-reference#key-counts); optional message)
@@ -313,6 +313,6 @@ Database annotations (tables, columns, indexes, relations, views, schema sync) a
 Some annotations accept special argument types beyond strings and numbers:
 
 - **Ref arguments** — Type references using dot-notation chains (e.g., `User.id`). Custom annotations can declare `type: 'ref'` arguments.
-- **Query arguments** — SQL-like expressions in backticks (e.g., `` `Task.status != 'done'` ``). Custom annotations can declare `type: 'query'` arguments. Comparison operators (`=`, `!=`, `>`, `>=`, `<`, `<=`) work at any nesting level, including inside parentheses — e.g. `` `A.at >= B.start and (B.end = null or A.at <= B.end)` `` (since 0.1.90).
+- **Query arguments** — SQL-like expressions in backticks (e.g., `` `Task.status != 'done'` ``). Custom annotations can declare `type: 'query'` arguments. Comparison operators (`=`, `!=`, `>`, `>=`, `<`, `<=`) work at any nesting level, including inside parentheses — e.g. `` `A.at >= B.start and (B.end = null or A.at <= B.end)` ``.
 - **Literal value arguments** — custom annotations can declare `type: 'value'`: a string, number or boolean literal stored as written (`@x.default 0` is the number `0`); a number or boolean must fit the field's type. See [Literal Values](/plugin-development/annotation-system#literal-values-value).
-- **Expression and order arguments** (since 0.1.99) — custom annotations can declare `type: 'expr'` (arithmetic: `` `openCount * 10 + coalesce(rank, 0)` ``) or `type: 'order'` (`` `raisedAt desc, id` ``) backtick arguments. Inside backticks `/` is division; a regexp literal is recognized only after `matches`. See [Expression and Order Arguments](/plugin-development/annotation-system#expression-and-order-arguments).
+- **Expression and order arguments** — custom annotations can declare `type: 'expr'` (arithmetic: `` `openCount * 10 + coalesce(rank, 0)` ``) or `type: 'order'` (`` `raisedAt desc, id` ``) backtick arguments. Inside backticks `/` is division; a regexp literal is recognized only after `matches`. See [Expression and Order Arguments](/plugin-development/annotation-system#expression-and-order-arguments).

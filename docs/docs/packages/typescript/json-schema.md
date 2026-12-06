@@ -70,7 +70,7 @@ import { buildJsonSchema } from '@atscript/typescript/utils'
 
 buildJsonSchema(Order) // annotations and enums on, objects open
 buildJsonSchema(Order, { closed: true }) // also rejects undeclared keys
-buildJsonSchema(Order, { annotations: false, enums: false }) // the output of 0.2.4 and earlier
+buildJsonSchema(Order, { annotations: false, enums: false }) // no title / description; literal unions as anyOf of const
 ```
 
 ### Titles and descriptions
@@ -111,7 +111,7 @@ With `closed: true` a schema accepts exactly the values the validator accepts wi
 
 ### Strict LLM tool schemas
 
-Since 0.2.10. LLM providers accept only a subset of JSON Schema for strict tool use and structured outputs. The `strict` option builds the schema closed, then rewrites it to the provider's subset:
+LLM providers accept only a subset of JSON Schema for strict tool use and structured outputs. The `strict` option builds the schema closed, then rewrites it to the provider's subset:
 
 ```typescript
 import { ANTHROPIC_STRICT, buildJsonSchema, OPENAI_STRICT } from '@atscript/typescript/utils'
@@ -175,15 +175,15 @@ Annotations from `.as` files are translated into JSON Schema constraints:
 | `@expect.maxLength`         | `maxLength` / `maxItems`                          | `maxLength` for strings, `maxItems` for arrays                                                                  |
 | `@expect.min`               | `minimum`                                         |                                                                                                                 |
 | `@expect.max`               | `maximum`                                         |                                                                                                                 |
-| `@expect.exclusiveMin`      | `exclusiveMinimum`                                | Since 0.1.109                                                                                                   |
-| `@expect.exclusiveMax`      | `exclusiveMaximum`                                | Since 0.1.109                                                                                                   |
+| `@expect.exclusiveMin`      | `exclusiveMinimum`                                |                                                                                                                 |
+| `@expect.exclusiveMax`      | `exclusiveMaximum`                                |                                                                                                                 |
 | `@expect.int`               | `type: 'integer'`                                 | Changes `number` to `integer`                                                                                   |
 | `@expect.pattern`           | `pattern` / `allOf`                               | Single pattern uses `pattern`, multiple become `allOf` entries; flags are applied to the pattern (see below)    |
 | `@expect.minKeys`           | `minProperties`                                   | On a union, beside `anyOf` / `oneOf` (applies to its objects); on a named object, `allOf: [{ $ref }]` beside it |
 | `@expect.maxKeys`           | `maxProperties`                                   | As `@expect.minKeys`                                                                                            |
 | `@expect.array.uniqueItems` | `uniqueItems: true`                               | Not with `@expect.array.key` props on the items (see [Differences](#differences-from-the-validator))            |
 
-On a nullable field (`@expect.max 10` on `number | null`), the constraint goes onto the matching non-null `anyOf` member: `{ anyOf: [{ type: 'number', maximum: 10 }, { type: 'null' }] }` (since 0.1.103). When the member has its own bound, the stricter one is kept.
+On a nullable field (`@expect.max 10` on `number | null`), the constraint goes onto the matching non-null `anyOf` member: `{ anyOf: [{ type: 'number', maximum: 10 }, { type: 'null' }] }`. When the member has its own bound, the stricter one is kept.
 
 ## What the Validator Accepts
 

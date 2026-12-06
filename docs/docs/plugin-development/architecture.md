@@ -133,6 +133,8 @@ Called at the start of a build (the `asc` CLI, `build()`, and every build of the
 
 Called for each document ID. Plugins can remap paths (e.g., virtual modules, aliases). All plugins are called; the last non-`undefined` return wins.
 
+A file's document ID is its file URL, `pathToFileURL(path).href`, in every host (`asc`, the bundler plugin, the editor): percent-encoded for a space, `%`, `#`, `~`, brackets or non-ASCII characters. Get a document's path with `fileUriToPath(doc.id)` from `@atscript/core` rather than cutting off `file://`, and build an ID with `pathToFileURL(path).href` (for `getDoc()`, say).
+
 ### 4. `load(id)` — When Loading Source Content
 
 Called to provide file content. The first plugin to return a string wins. If no plugin provides content, the file is read from disk.
@@ -227,7 +229,7 @@ for (const ann of annotations || []) {
 
 ### `doc.fieldAnnotations(node)`
 
-Since 0.2.37. Returns a field's annotations as its runtime metadata will hold them. That is the field's own annotations, the ones it inherits through its type, and the entries of every mutating `annotate` block that writes into the field. Use it in a check that mirrors a runtime metadata read, such as skipping a `@meta.readonly` field. A field can get its `@meta.readonly` from a separate block:
+Returns a field's annotations as its runtime metadata will hold them. That is the field's own annotations, the ones it inherits through its type, and the entries of every mutating `annotate` block that writes into the field. Use it in a check that mirrors a runtime metadata read, such as skipping a `@meta.readonly` field. A field can get its `@meta.readonly` from a separate block:
 
 ```atscript
 export interface Office {
@@ -258,7 +260,7 @@ What it leaves out: the blocks of a type that extends the declaration, of an `an
 
 `node` can also be a declaration. Then you get its type-level annotations, its blocks' top-level annotations included. A plain alias with no annotations of its own (`type Row = Office`) is its target at runtime, so it gets the target's. In a `validate` hook for an annotation written in a block, the node is the block's entry: passing that entry gives the annotations of the field it lands on (through a union, the first such field). An entry that lands on another type's copy of a field (`annotate Holder { office.city }`) gives only its own annotations. For any other node, such as a reference, you get its own annotations over the ones its type gives it, as for a field. Call it on any document of the build: a field is resolved in the document that declares it, a block's entry in the document it is written in, and a node no document declares (one your plugin built) in the document you call it on. The result is computed once per documents' version, so do not mutate the returned array.
 
-**Options.** Since 0.2.38, `doc.fieldAnnotations(node, { type: false })` leaves out what the field inherits through its type reference or a chain (`v?: Office.code`). You get the field's own annotations with the entries of its mutating blocks applied, and `@annotate.reset` still applies. Use it for a rule that counts only what the field is given itself. For a declaration it gives its type-level annotations with its blocks' top-level ones, without what its type gives it. A plain alias with no annotations of its own (`type Row = Office`) still gets its target's, and a block's entry still gives the field it lands on, as without the option.
+**Options.** `doc.fieldAnnotations(node, { type: false })` leaves out what the field inherits through its type reference or a chain (`v?: Office.code`). You get the field's own annotations with the entries of its mutating blocks applied, and `@annotate.reset` still applies. Use it for a rule that counts only what the field is given itself. For a declaration it gives its type-level annotations with its blocks' top-level ones, without what its type gives it. A plain alias with no annotations of its own (`type Row = Office`) still gets its target's, and a block's entry still gives the field it lands on, as without the option.
 
 ### `doc.getUnusedTokens()`
 

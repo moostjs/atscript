@@ -22,12 +22,12 @@ export default defineConfig({
 | `rootDir`           | `string`                            | Config file's directory | Directory containing your `.as` files. A relative path is relative to the config file's directory, wherever `asc`, the bundler or the editor runs from                                                                                      |
 | `include`           | `string[]`                          | `['**/*.as']`           | Glob patterns for `.as` files to compile. Exclude test-fixture directories (`**/test/**`, `**/__test__/**`, `**/__tests__/**`) — see [Testing Fixtures](/packages/typescript/testing-fixtures) for the dedicated fixture-compilation helper |
 | `exclude`           | `string[]`                          | `['node_modules']`      | Glob patterns to ignore                                                                                                                                                                                                                     |
-| `generated`         | `string[]`                          | —                       | `.as` files a tool or plugin generates — see [`generated`](#generated) (since 0.2.33)                                                                                                                                                       |
+| `generated`         | `string[]`                          | —                       | `.as` files a tool or plugin generates — see [`generated`](#generated)                                                                                                                                                                      |
 | `format`            | `string`                            | Plugin-dependent        | Default output format for [CLI](/packages/typescript/cli). The TypeScript plugin supports `'dts'` (type declarations) and `'js'` (runtime code); defaults to `dts` when omitted                                                             |
 | `unknownAnnotation` | `'error' \| 'warn' \| 'allow'`      | `'error'`               | How to handle annotations not defined in config                                                                                                                                                                                             |
 | `plugins`           | `TAtscriptPlugin[]`                 | `[]`                    | Active plugins                                                                                                                                                                                                                              |
 | `annotations`       | `object`                            | —                       | Custom annotation definitions (see [Custom Annotations](/packages/typescript/custom-annotations))                                                                                                                                           |
-| `models`            | `() => unknown \| Promise<unknown>` | —                       | Extra Atscript models for [`asc db sync`](/packages/typescript/cli#models-that-ship-inside-packages), on top of the compiled `.as` files (since 0.1.90)                                                                                     |
+| `models`            | `() => unknown \| Promise<unknown>` | —                       | Extra Atscript models for [`asc db sync`](/packages/typescript/cli#models-that-ship-inside-packages), on top of the compiled `.as` files                                                                                                    |
 
 ### `generated`
 
@@ -150,7 +150,7 @@ const example = createDataFromAnnotatedType(Product, { mode: 'example' })
 
 ### `moduleExtension`
 
-Controls the extension the generated `.js` uses for **relative** `.as` imports (since 0.1.91). Bare specifiers (packages, e.g. `some-pkg/models/user.as`) always keep `.as` — they resolve through the package's `exports` map. The `.d.ts` output is not affected.
+Controls the extension the generated `.js` uses for **relative** `.as` imports. Bare specifiers (packages, e.g. `some-pkg/models/user.as`) always keep `.as` — they resolve through the package's `exports` map. The `.d.ts` output is not affected.
 
 | Value               | `import { B } from "./b"` renders as |
 | ------------------- | ------------------------------------ |

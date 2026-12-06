@@ -26,7 +26,7 @@ config?(
 
 Called once per loaded config, before any document is resolved, loaded or parsed. This is where you register primitives, annotations, and config options.
 
-**Execution**: Plugins are called sequentially in array order. Each plugin receives the accumulated config; its `rootDir` is absolute (since 0.2.19). Return values are merged using `defu` (deep defaults — the first defined value wins).
+**Execution**: Plugins are called sequentially in array order. Each plugin receives the accumulated config; its `rootDir` is absolute. Return values are merged using `defu` (deep defaults — the first defined value wins).
 
 **Example — Register primitives and annotations:**
 
@@ -75,7 +75,7 @@ config() {
 buildStart?(config: TAtscriptConfig & { rootDir: string }): Promise<void> | void
 ```
 
-Called at the start of a build, after every plugin's `config()` and before any `.as` file is discovered or read (since 0.2.19). This is where a plugin writes `.as` files generated from another source — an OpenAPI document, a database schema, protobuf definitions. The build then compiles them like any other `.as` file, and your users can open and import them.
+Called at the start of a build, after every plugin's `config()` and before any `.as` file is discovered or read. This is where a plugin writes `.as` files generated from another source — an OpenAPI document, a database schema, protobuf definitions. The build then compiles them like any other `.as` file, and your users can open and import them.
 
 **Parameters**: `config` is the final config, with every plugin's `config()` merged and `rootDir` absolute. Resolve the paths of your own options against `config.rootDir`.
 
@@ -94,7 +94,7 @@ Called at the start of a build, after every plugin's `config()` and before any `
 - **Be idempotent and write a file only when its content changes.** The hook runs again on every build and watch rebuild. A file you rewrite makes a watching bundler rebuild once more; when that run writes nothing, the rebuilds stop. Rewriting an unchanged file every time never stops.
 - **Write atomically.** Runs can overlap: a bundler building several outputs at once, or several test projects in one process sharing the plugin instance. Write each file to a temp file and rename it over the target, so no run reads a half-written file.
 - **Keep it cheap.** It runs before every build and dev server start. Skip the work when the source did not change since the last run (compare its modification time, for example).
-- **List the files you write in `generated`.** Return `{ generated: [...] }` from your `config()` hook: globs relative to `config.rootDir`, or absolute paths (since 0.2.33). They are added to the user's own [`generated`](/packages/typescript/configuration#generated) entries, so your files' uses of a type the user enriches with an `annotate` block do not trigger the warning that they do not import the block's file.
+- **List the files you write in `generated`.** Return `{ generated: [...] }` from your `config()` hook: globs relative to `config.rootDir`, or absolute paths. They are added to the user's own [`generated`](/packages/typescript/configuration#generated) entries, so your files' uses of a type the user enriches with an `annotate` block do not trigger the warning that they do not import the block's file.
 - **Run a build after changing the source.** The editor does not run the hook: it reads the `.as` files a build left on disk. After you change the source schema, run `asc` (or restart the dev server) once; the editor and a running dev server pick up the rewritten `.as` files.
 
 **Example — Generate `.as` files from a schema document:**

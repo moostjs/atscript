@@ -60,7 +60,7 @@ Every node (the root, a property, an array element, a union member, a full refer
 | `"union"`, `"intersection"`, `"tuple"` | `items`, `tags`                  | `items`: the member nodes, in order.                                                                                                                                                                                                          |
 | `"$ref"`                               | `id`, `own?`                     | A further use of a named type (see [Named types](#named-types)).                                                                                                                                                                              |
 
-`designType` grows with the language (`long` since atscript 0.2.31). A reader that meets one it does not know cannot validate that node: the reference validator throws `Unknown type "long"`. Upgrade clients together with the server that serves the types.
+`designType` grows with the language. A reader that meets one it does not know cannot validate that node: the reference validator throws `Unknown type "<designType>"`. Keep clients on the same atscript version as the server that serves the types.
 
 Regular expressions (the `{ source, flags }` of `propsPatterns[].pattern`, the `pattern` and `flags` of an `@expect.pattern` value) use ECMAScript syntax. A host on another regex engine translates them; the [validation specification](/plugin-development/validation-spec#pattern-properties) defines how they are applied. Most intersections reach the wire as merged objects; see [Intersections](/plugin-development/validation-spec#intersections).
 
@@ -203,7 +203,7 @@ Every entry has `sortable` and `filterable`. These flags are exact: `sortable: t
 | `derived`                                              | `true` for a `@db.column.derived` field: computed from the row, a written value is dropped.                                                                                                                                                                                       |
 | `computed`                                             | `true` for a `@db.compute` view column. Advisory: it sorts and filters like any other column.                                                                                                                                                                                     |
 | `hostComputed`                                         | `true` for a `@db.compute.host` field; the entry is exactly `{ "sortable": false, "filterable": false, "hostComputed": true, "readOnly": true }`.                                                                                                                                 |
-| `readOnly`                                             | Since atscript-db 0.1.209, `true` for a field outside the write model (`derived`, `computed`, `hostComputed`, a writable view's own field); a host may add it per caller. A write carrying it drops the key.                                                                      |
+| `readOnly`                                             | `true` for a field outside the write model (`derived`, `computed`, `hostComputed`, a writable view's own field); a host may add it per caller. A write carrying it drops the key.                                                                                                 |
 | `indexed`, `geo`, `groupable`, `bucketable`, `numeric` | Optional query hints; see [GET /meta](https://db.atscript.dev/http/crud#get-meta).                                                                                                                                                                                                |
 
 ### `crud` {#crud}
@@ -288,7 +288,7 @@ export interface TicketRow extends Ticket {
 }
 ```
 
-- `/meta` serves one type, the view. The fields inherited from the table are the table's fields, with all of its metadata (`@meta.id`, defaults, version, FKs, …), and are writable. The fields the view declares itself (join columns, `@db.compute`, `@db.compute.host`) are not in its write model: since atscript-db 0.1.209 their `fields` entries carry `readOnly: true` and the served type no longer gets an injected `"meta.readonly": true` (earlier releases injected it).
+- `/meta` serves one type, the view. The fields inherited from the table are the table's fields, with all of its metadata (`@meta.id`, defaults, version, FKs, …), and are writable. The fields the view declares itself (join columns, `@db.compute`, `@db.compute.host`) are not in its write model: their `fields` entries carry `readOnly: true`, and the served type's metadata is left as declared (no `"meta.readonly": true` is added).
 - `primaryKeys`, `preferredId`, the unique identifications and `versionColumn` are the table's. `crud` lists the writes. `relations` are the navigation relations the view inherits from the table.
 - A write drops the top-level keys of the view's own fields from each body item; any other unknown key is still rejected by the table's validator. A write that returns the stored row returns the view row, host-computed fields filled.
 - The compiler requires the view's own fields to be optional, except `@db.compute` fields (server-managed), so a write body never needs them.
@@ -327,7 +327,7 @@ It fills `ctx.fields` on `rows` in place, after the read. A host may add its own
 
 **Queries.** A host field may only be selected. A filter, `$sort`, `$groupBy`, `$having`, aggregate, calendar bucket or grouped `$select` naming it is rejected (HTTP 400) with the error code `FIELD_HOST_COMPUTED` and params `{ field, op }`. The reference does not compute host fields for `$count`, aggregate rows or nested relation rows.
 
-**In `/meta`.** `fields[name]` is `{ "sortable": false, "filterable": false, "hostComputed": true, "readOnly": true }` (`readOnly` since atscript-db 0.1.209), and `type` serves `db.compute.host` as the input list. A host field the caller cannot be served (the field or an input hidden) is removed from both `fields` and `type`, since its input list would name a hidden field.
+**In `/meta`.** `fields[name]` is `{ "sortable": false, "filterable": false, "hostComputed": true, "readOnly": true }`, and `type` serves `db.compute.host` as the input list. A host field the caller cannot be served (the field or an input hidden) is removed from both `fields` and `type`, since its input list would name a hidden field.
 
 ### Server-Managed Fields in Client Checks {#server-managed}
 

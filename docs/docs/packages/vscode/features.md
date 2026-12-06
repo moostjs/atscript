@@ -98,7 +98,7 @@ Right-click a type or interface name and select **"Rename Symbol"** (`F2`) to re
 
 ## Hover Information
 
-Hover over an annotation to see its documentation, including argument types and descriptions. Hover over a type reference to see the documentation from its definition, and the type-level annotations of the type it names (an interface, a type, an `annotate … as` copy) as the build reads them: its own, with those of the `annotate` blocks on it over them, wherever the blocks are (since 0.2.34).
+Hover over an annotation to see its documentation, including argument types and descriptions. Hover over a type reference to see the documentation from its definition, and the type-level annotations of the type it names (an interface, a type, an `annotate … as` copy) as the build reads them: its own, with those of the `annotate` blocks on it over them, wherever the blocks are.
 
 ## Signature Help
 

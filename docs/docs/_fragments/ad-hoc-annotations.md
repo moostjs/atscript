@@ -420,8 +420,8 @@ export annotate User as AdminUser {
 A block applies when its module is loaded. Three consequences:
 
 - **Load annotate modules before their types are first used.** A path override (`annotate Client { home.city }`) from a module loaded later, for example through a lazy `import()`, is not seen by merges and readers that already read the type. Import the modules holding your blocks at startup, from the files declaring or using the types.
-- **A block in a file the app never imports does not apply.** The compiler warns when a block of another file's type may be missed — neither the file declaring the type nor every file using it imports the block's file, directly or not: `"User" (declared in ./user.as) is used by ./api.as without importing this file (directly or not): this annotate applies only in builds including this file …`. The simplest fix (since 0.2.34): export the block (`export annotate User { … }`, see [Export Rules](#export-rules)) and import `User` from the block's file wherever you use it. A file that imports `User` from there, directly or through another file that re-exports it, loads the block, so it no longer triggers the warning. A file that imports `User` from `user.as` still does. You can also import the block's file from the type's file, or from every file using the type. Generated files do not count: see [Enriching generated types](#enriching-generated-types).
-- **Files of another package cannot import your block.** When the type and the files using it belong to another package — a dependency, or a linked workspace package — the warning names those files by package (`@scope/lib/src/user.as`) and says they cannot import this file (since 0.2.16). Your own files can still import the type from your exported block (previous point). A type your own package declares is covered by the previous point too: export the block, or import the block's file from the type's file. That package's own build never includes your block, and at runtime the block reaches those files only if its module is loaded before they first use the type. To change the type only for your own code, annotate a type of your own instead: `interface AppUser extends User {}` with `annotate AppUser { … }`, or `annotate User as AppUser { … }`.
+- **A block in a file the app never imports does not apply.** The compiler warns when a block of another file's type may be missed — neither the file declaring the type nor every file using it imports the block's file, directly or not: `"User" (declared in ./user.as) is used by ./api.as without importing this file (directly or not): this annotate applies only in builds including this file …`. The simplest fix: export the block (`export annotate User { … }`, see [Export Rules](#export-rules)) and import `User` from the block's file wherever you use it. A file that imports `User` from there, directly or through another file that re-exports it, loads the block, so it no longer triggers the warning. A file that imports `User` from `user.as` still does. You can also import the block's file from the type's file, or from every file using the type. Generated files do not count: see [Enriching generated types](#enriching-generated-types).
+- **Files of another package cannot import your block.** When the type and the files using it belong to another package — a dependency, or a linked workspace package — the warning names those files by package (`@scope/lib/src/user.as`) and says they cannot import this file. Your own files can still import the type from your exported block (previous point). A type your own package declares is covered by the previous point too: export the block, or import the block's file from the type's file. That package's own build never includes your block, and at runtime the block reaches those files only if its module is loaded before they first use the type. To change the type only for your own code, annotate a type of your own instead: `interface AppUser extends User {}` with `annotate AppUser { … }`, or `annotate User as AppUser { … }`.
 
 In development, the Vite plugin reloads the page in full when a module with blocks changes, so the blocks apply to fresh types (see [Build Setup](/packages/typescript/build-setup#how-it-works)).
 
@@ -441,7 +441,7 @@ export annotate Books {
 }
 ```
 
-Your own `.as` files import `Books` from `catalog.ui.as`, not from the generated file (since 0.2.34). They get the generated `Books` itself, and the import loads your block before they first use it:
+Your own `.as` files import `Books` from `catalog.ui.as`, not from the generated file. They get the generated `Books` itself, and the import loads your block before they first use it:
 
 ```atscript
 // src/shelf.as — yours
@@ -482,7 +482,7 @@ Both forms can be exported. A non-mutating block exports the new type:
 export annotate User as UserForm { ... }
 ```
 
-A mutating block exports the type it annotates (since 0.2.34). `export annotate User { … }` applies the block to `User`, exactly as without `export`, and re-exports `User` from its file. It is the same `User`, not a copy:
+A mutating block can export the type it annotates. `export annotate User { … }` applies the block to `User`, exactly as without `export`, and re-exports `User` from its file. It is the same `User`, not a copy:
 
 ```atscript
 // user.ui.as

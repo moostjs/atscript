@@ -58,16 +58,16 @@ A server may add an `$i18n` map of translated texts to the payload for the clien
 
 FK references (`.ref`) are stripped from serialized output by default. Pass `refDepth: 1` to include immediate refs when the client needs to discover the target table (e.g., for value-help dropdowns on FK fields). Integer values expand `N` full levels; a fractional `.5` part (e.g. `refDepth: 0.5` or `refDepth: 1.5`) emits a shallow `{ id, metadata }` target at the tail level instead of the full body — handy for keeping payloads small when the client only needs the target's identity. Plain references (nav props such as `customer: Customer`) carry `ref` too, not only chain refs — see [The Annotated Type](/packages/typescript/type-definitions#the-annotated-type). For the full ref-control semantics, see the [`@atscript/db` docs](https://db.atscript.dev).
 
-### Type references inside annotation values (since 0.1.100)
+### Type references inside annotation values
 
-Annotation values that hold a type reference — a `ref` argument (`target: () => Dict`) or the `{ type, field }` of a qualified query field — are serialized as shallow targets instead of disappearing from the JSON:
+Annotation values that hold a type reference — a `ref` argument (`target: () => Dict`) or the `{ type, field }` of a qualified query field — are serialized as shallow targets:
 
 | `refDepth`              | Serialized reference                                                         |
 | ----------------------- | ---------------------------------------------------------------------------- |
 | `0` (default)           | `{ id: 'Dict' }`                                                             |
 | `> 0` (e.g. `0.5`, `1`) | `{ id: 'Dict', metadata: { … } }` — the target's interface-level annotations |
 
-References inside that `metadata` are always `{ id }`, so the output is bounded and cycle-free. A chain ref such as `AttributeValue.value` serializes as `{ type: { id, metadata }, field: 'value' }`, the same shape as a prop's shallow `ref`. Plain objects and arrays are walked; every other value is left as is. A function is treated as a type-reference getter only when it is a zero-arity, plain synchronous arrow function (the shape the generated code emits); classes, `function` expressions, async functions and other functions are never invoked. `SERIALIZE_VERSION` is unchanged: these values used to serialize to nothing, and `deserializeAnnotatedType` keeps them as plain records.
+References inside that `metadata` are always `{ id }`, so the output is bounded and cycle-free. A chain ref such as `AttributeValue.value` serializes as `{ type: { id, metadata }, field: 'value' }`, the same shape as a prop's shallow `ref`. Plain objects and arrays are walked; every other value is left as is. A function is treated as a type-reference getter only when it is a zero-arity, plain synchronous arrow function (the shape the generated code emits); classes, `function` expressions, async functions and other functions are never invoked. `deserializeAnnotatedType` keeps them as plain records.
 
 ### A named type used more than once
 

@@ -46,10 +46,6 @@ When it catches `ValidatorError`, it creates `HttpError(400)` with the body:
 
 This is the same envelope `@atscript/moost-db` answers with, so a client parses one format. With a translator registered in `moost` (`setTranslator()`), the messages are translated into the request's locale; `code` and `params` stay as they are. See [Translating Texts](/packages/typescript/i18n).
 
-::: warning Upgrading from 0.2.4 or earlier
-The error list was under `_body` before. It is now `errors`; `_body` is gone. Update clients that read `body._body` to read `body.errors` — the entries are unchanged.
-:::
-
 If your API needs a different error envelope, write your own interceptor (see [Write A Custom Error Shape](#write-a-custom-error-shape)).
 
 ## Apply The Transform Per Controller Or Handler

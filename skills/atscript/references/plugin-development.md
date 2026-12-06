@@ -38,7 +38,7 @@ Plugins run in the order they appear in `plugins: [...]`. Per-hook usage below.
 
 ### `config(config)`
 
-Called once per loaded config (the editor: once per load of each `atscript.config.*`), before any document is resolved or loaded. `config.rootDir` is absolute (since 0.2.19). Returns partial config (or `undefined`); merged via `defu`.
+Called once per loaded config (the editor: once per load of each `atscript.config.*`), before any document is resolved or loaded. `config.rootDir` is absolute. Returns partial config (or `undefined`); merged via `defu`.
 
 Use to register:
 - Primitives ([primitives.md](primitives.md))
@@ -56,7 +56,7 @@ config(config) {
 
 ### `buildStart(config)`
 
-Since 0.2.19. Write `.as` files generated from another source (OpenAPI document, DB schema, protobuf) here — real files, so users can import and open them.
+Write `.as` files generated from another source (OpenAPI document, DB schema, protobuf) here — real files, so users can import and open them.
 
 | # | Rule |
 | - | ---- |
@@ -64,7 +64,7 @@ Since 0.2.19. Write `.as` files generated from another source (OpenAPI document,
 | 2 | Called by `build()` / `asc` (once per build) and `unplugin-atscript` (every build, every watch rebuild, dev server start). The editor **never** calls it: after changing the source schema, run `asc` once. |
 | 3 | May run several times per process, and runs may overlap (parallel builds, test projects sharing a plugin instance) → idempotent; write each file atomically (temp file + rename) and only when its content changes (a rewrite of an unchanged file re-triggers a watching bundler forever). |
 | 4 | Array order, each awaited; a throw fails the build. Keep it cheap (skip when the source is unchanged). |
-| 5 | List the files you write: `config() { return { generated: [...] } }` — globs relative to `config.rootDir` or absolute (since 0.2.33), added to the user's `generated`. Users enriching your types with their own `annotate` blocks then get no warning for your files' uses (they can't import user files). |
+| 5 | List the files you write: `config() { return { generated: [...] } }` — globs relative to `config.rootDir` or absolute, added to the user's `generated`. Users enriching your types with their own `annotate` blocks then get no warning for your files' uses (they can't import user files). |
 | 6 | Do not generate in the plugin factory: it runs whenever the config is evaluated (editor, every tool), has no resolved root, and a throw there fails the config load. |
 
 ### `resolve(id)` / `load(id)`
@@ -72,7 +72,7 @@ Since 0.2.19. Write `.as` files generated from another source (OpenAPI document,
 - `resolve(id)` — import specifier → absolute URI / stable ID. Return `undefined` to fall through to default resolution.
 - `load(id)` — source text for a resolved ID. Use for virtual `.as` (schema registry, DB, …).
 
-Document IDs of files are file URLs, `pathToFileURL(absPath).href`, in every host (since 0.2.21; a space, `%`, `#`, non-ASCII percent-encoded). Path from an ID: `fileUriToPath(doc.id)` (`@atscript/core`), never `slice(7)`. Non-file IDs need `resolve` to return a stable string.
+Document IDs of files are file URLs, `pathToFileURL(absPath).href`, in every host (a space, `%`, `#`, non-ASCII percent-encoded). Path from an ID: `fileUriToPath(doc.id)` (`@atscript/core`), never `slice(7)`. Non-file IDs need `resolve` to return a stable string.
 
 ### `onDocument(doc)`
 
@@ -179,7 +179,7 @@ A language extension = plugin whose `render()` emits another language. Pattern:
 
 `AnnotationSpec` shape, arg types (`'string' | 'number' | 'boolean' | 'value' | 'ref' | 'query' | 'expr' | 'order'`), `userText` flag, full example → [annotations.md](annotations.md#custom-annotations).
 
-Hover examples: `annotationExample(description, ...lines)` (since 0.1.109) → `description` + an **Example:** `atscript` code block, one arg per line (`''` = blank line), same format as the built-in hovers.
+Hover examples: `annotationExample(description, ...lines)` → `description` + an **Example:** `atscript` code block, one arg per line (`''` = blank line), same format as the built-in hovers.
 
 Primitives use generic `annotations: Record<string, TPrimitiveAnnotationValue>` — no hardcoded `expect` property. See [primitives.md](primitives.md#extending-via-config). Annotation values on primitives are resolved against the registered `AnnotationSpec` (spec arg names → object keys, `multiple: true` → array).
 
@@ -206,20 +206,20 @@ for (const node of doc.nodes) {
 
 Guards check the `entity` string field — stable across serialization boundaries.
 
-Exports (since 0.2.34): `doc.exports` maps a name to the exporting node — possibly an `export annotate X {}` block (`node.isReExport`) re-exporting `X`; resolve with `doc.exportedDeclaration(name)` → `{ doc, node }` (the declaration, through re-exports) or `undefined`. Exported-or-not of a declaration: `doc.isExported(node)` (own `export`, or an `export annotate` on it). `Token.exported` is removed.
+Exports: `doc.exports` maps a name to the exporting node — possibly an `export annotate X {}` block (`node.isReExport`) re-exporting `X`; resolve with `doc.exportedDeclaration(name)` → `{ doc, node }` (the declaration, through re-exports) or `undefined`. Exported-or-not of a declaration: `doc.isExported(node)` (own `export`, or an `export annotate` on it).
 
 `doc.unwindType(name, chain)` / `doc.unwindRef(ref)` on a type path (`T.a.b`) through unions: no field → `undefined`; one → `{ def, doc, node }` (`node` = the field's prop); several → `{ def, doc, fields }`: `def` a `|` group of the field types, `node` `undefined`, each `fields[i]` a `{ def, doc, node }`. Check `fields` before using `node`. Branches reaching the same field (same declared prop, or a merged prop with the same contributors) with the same blocks AT OR BELOW it are ONE field; a block only on an earlier step does not count; a block on some branches only lists that field once per distinct block set. LSP field refs: `resolveFieldRefsAt(token, doc)` → every field; `resolveFieldRefAt` → the target only when there is one.
 
-Nullable targets in a `validate` hook: `nonNullishMembers(def, doc)` (since 0.1.103) → resolved non-`null`/`undefined` members of a union (aliases + nested unions flattened), `undefined` when `def` is not a union. Pass the doc returned by `doc.unwindType(...)` so member refs resolve. `defType` guards already apply this rule. Literals do not match `defType` unless the spec sets `defTypeLiterals: true` (then `'a' | 'b' | null` passes `defType: ['string']`).
+Nullable targets in a `validate` hook: `nonNullishMembers(def, doc)` → resolved non-`null`/`undefined` members of a union (aliases + nested unions flattened), `undefined` when `def` is not a union. Pass the doc returned by `doc.unwindType(...)` so member refs resolve. `defType` guards already apply this rule. Literals do not match `defType` unless the spec sets `defTypeLiterals: true` (then `'a' | 'b' | null` passes `defType: ['string']`).
 
 ## Reading a field's annotations
 
-Since 0.2.37. For checks that mirror a runtime metadata read (e.g. "skip a `@meta.readonly` field"):
+For checks that mirror a runtime metadata read (e.g. "skip a `@meta.readonly` field"):
 
 - `node.annotations` — written on the node only (no type's, no blocks).
 - `doc.evalAnnotationsForNode(node)` — own over its type's (through type refs); misses mutating `annotate` blocks naming the field.
 - `doc.fieldAnnotations(node)` — what the field's runtime metadata holds: type's < own < each block naming it (any module, plain alias of the declaration, nested path through arrays/`| null`/unions, self-collapse), in block order ([as-syntax.md](as-syntax.md) A5); `append` keys collect all (same set as runtime, order can differ); `@annotate.reset` applied. Leaves out blocks writing OTHER nodes (a type extending the declaration, an `annotate … as` copy, a holder: `annotate Holder { office.city }`) — the prop is read at its declaring position; a field several merge operands declare (`Node & { name?: string }`) is answered as its operand declares it, not as the merged field.
-- `doc.fieldAnnotations(node, { type: false })` (since 0.2.38) — own + each block naming it (resets applied), WITHOUT what it inherits through its type ref or a chain (`v?: Office.code`); a declaration → its type-level set with its blocks' top-level ones (a bare plain alias `type R = T` → still T's; an entry → still the field it lands on). For rules that count only what the field is given itself.
+- `doc.fieldAnnotations(node, { type: false })` — own + each block naming it (resets applied), WITHOUT what it inherits through its type ref or a chain (`v?: Office.code`); a declaration → its type-level set with its blocks' top-level ones (a bare plain alias `type R = T` → still T's; an entry → still the field it lands on). For rules that count only what the field is given itself.
 
 `fieldAnnotations` takes the prop node (any doc of the build; resolved in its declaring doc — an entry / ref in the doc it is written in, another node no doc declares in the asking doc); a declaration → its type-level set with its blocks' top-level ones (a bare plain alias `type R = T` → T's); a mutating block's entry (what a `validate` hook gets for an annotation written in a block) → the field it lands on (union: the first), or its own annotations when it lands on another type's copy (`annotate Holder { office.city }`); other nodes (refs) → own over their type's. Same array until a document changes — don't mutate it. Details → [atscript.dev Document API](https://atscript.dev/plugin-development/architecture#doc-fieldannotations-node).
 

@@ -20,7 +20,7 @@ interface TAtscriptAnnotatedType<T = TAtscriptTypeDef, DataType = InferDataType<
 }
 ```
 
-`ref` is present on every node authored as a reference to another named type — nav props (`customer: Customer`), chain refs (`customerId: Customer.id`), array elements (`Line[]` → on `type.of`), aliases with annotations of their own (`@meta.description 'x' export type X = Y`) and `annotate Y as X` copies. A bare alias (`export type X = Y`) is `Y` itself, so it has `Y`'s `ref` (none, for a declared type). `ref.type()` returns the referenced type; `ref.field` is the dot-joined chain, or `''` for a plain reference. Since 0.1.95 this holds for same-file and imported targets alike — earlier versions set `ref` on same-file targets only for chain refs.
+`ref` is present on every node authored as a reference to another named type — nav props (`customer: Customer`), chain refs (`customerId: Customer.id`), array elements (`Line[]` → on `type.of`), aliases with annotations of their own (`@meta.description 'x' export type X = Y`) and `annotate Y as X` copies. A bare alias (`export type X = Y`) is `Y` itself, so it has `Y`'s `ref` (none, for a declared type). `ref.type()` returns the referenced type; `ref.field` is the dot-joined chain, or `''` for a plain reference. This holds for same-file and imported targets alike.
 
 Generated interfaces expose this as static members:
 
@@ -303,7 +303,7 @@ Each entry in the map is a full `TAtscriptAnnotatedType` — with metadata, tags
 
 **Union merging:** When multiple union branches contribute different types at the same path, `flattenAnnotatedType` merges them into a synthetic union type. For example, `{ a: string } | { a: number, b: string }` produces `a → union(string, number)` and `b → string`.
 
-**Intersections:** An intersection of objects is an object at runtime (the compiler writes the merged type), so `pt: { lat: number } & { lng: number }` produces `pt → object`, `pt.lat` and `pt.lng` (see [How a merge is built](/packages/typescript/interfaces-types#how-a-merge-is-built)). A node of kind `'intersection'` (two sides that each check something, or a type built by hand) is flattened item by item, as in 0.1.110.
+**Intersections:** An intersection of objects is an object at runtime (the compiler writes the merged type), so `pt: { lat: number } & { lng: number }` produces `pt → object`, `pt.lat` and `pt.lng` (see [How a merge is built](/packages/typescript/interfaces-types#how-a-merge-is-built)). A node of kind `'intersection'` (two sides that each check something, or a type built by hand) is flattened item by item.
 
 **Arrays:** The function recurses into array element types using the same path prefix (no `[]` suffix), so `items: { label: string }[]` produces `items.label → string`.
 
@@ -344,7 +344,7 @@ const flatMap = flattenAnnotatedType(collectionType, {
 
 **`excludePhantomTypes`** controls whether [phantom](/packages/typescript/primitives#phantom) properties appear in the result. By default phantom types are included — form builders may want to render them as non-data UI elements (links, headings). Set to `true` when only data-bearing fields matter (e.g. database schemas).
 
-**`stopAt`** (since 0.2.24) ends the walk at a field: the field is listed and `onField` runs for it, but nothing below it is. It is asked once per field with the field's own type (its metadata included), never for the root. The generated `.d.ts` of a database table uses it to stop at navigation properties:
+**`stopAt`** ends the walk at a field: the field is listed and `onField` runs for it, but nothing below it is. It is asked once per field with the field's own type (its metadata included), never for the root. The generated `.d.ts` of a database table uses it to stop at navigation properties:
 
 ```typescript
 import { NAV_PROP_ANNOTATIONS } from '@atscript/core/nav'
