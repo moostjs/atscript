@@ -1,3 +1,4 @@
+## [0.2.41](https://github.com/moostjs/atscript/compare/v0.2.40...v0.2.41) (2026-12-07)
 ## [0.2.40](https://github.com/moostjs/atscript/compare/v0.2.39...v0.2.40) (2026-12-06)
 
 
