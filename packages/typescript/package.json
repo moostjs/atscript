@@ -71,7 +71,7 @@
     "moost": "^0.7.22"
   },
   "devDependencies": {
-    "@atscript/db": "^0.1.222",
+    "@atscript/db": "^0.1.223",
     "@uniqu/core": "^0.4.2",
     "ajv": "8.20.0",
     "vitest": "4.1.12"
