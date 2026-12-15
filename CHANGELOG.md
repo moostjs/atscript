@@ -1,3 +1,9 @@
+## [0.2.47](https://github.com/moostjs/atscript/compare/v0.2.46...v0.2.47) (2026-12-15)
+
+
+### Bug Fixes
+
+* **core:** depend on rolldown ^1.5.0 instead of the exact 1.0.0-rc.4 pin; its wasm binding no longer forks the package per [@emnapi](https://github.com/emnapi) version ([f02e344](https://github.com/moostjs/atscript/commit/f02e344bedb5c40a4c3b8eec89d376b0ece61d65))
 ## [0.2.46](https://github.com/moostjs/atscript/compare/v0.2.45...v0.2.46) (2026-12-14)
 ## [0.2.45](https://github.com/moostjs/atscript/compare/v0.2.44...v0.2.45) (2026-12-14)
 ## [0.2.44](https://github.com/moostjs/atscript/compare/v0.2.43...v0.2.44) (2026-12-08)
