@@ -301,13 +301,18 @@ export class DbSyncController {
     return import(/* @vite-ignore */ pathToFileURL(resolved).href)
   }
 
+  /** Asks `message`; exits 1 when stdin closes without an answer (CI). */
   private async confirm(message: string): Promise<boolean> {
     const rl = createInterface({ input: process.stdin, output: process.stdout })
-    return new Promise(resolve => {
-      rl.question(`${message} [y/N] `, answer => {
-        rl.close()
-        resolve(answer.trim().toLowerCase() === 'y')
-      })
+    const answer = await new Promise<string | undefined>(resolve => {
+      rl.once('close', () => resolve(undefined))
+      rl.question(`${message} [y/N] `, resolve)
     })
+    rl.close()
+    if (answer === undefined) {
+      process.stdout.write('\n')
+      this.fail('No answer on stdin — nothing was applied. Use --yes to apply without the prompt.')
+    }
+    return answer.trim().toLowerCase() === 'y'
   }
 }

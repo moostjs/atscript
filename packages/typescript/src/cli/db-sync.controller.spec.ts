@@ -1,3 +1,5 @@
+import { PassThrough } from 'node:stream'
+
 import type { TSyncResult } from '@atscript/db/sync'
 import { SyncEntry } from '@atscript/db/sync'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -97,4 +99,48 @@ describe('DbSyncController.runSync', () => {
       ])
     }
   )
+})
+
+describe('DbSyncController.confirm', () => {
+  const errors: string[] = []
+
+  /** Calls the private helper with `input` on stdin, then closed. */
+  function confirm(input: string) {
+    const stdin = new PassThrough()
+    vi.spyOn(process, 'stdin', 'get').mockReturnValue(stdin as never)
+    vi.spyOn(process.stdout, 'write').mockReturnValue(true)
+    const logger = { error: (m: string) => errors.push(m) }
+    const controller = new DbSyncController(logger as never)
+    const answer = (
+      controller as unknown as { confirm: (message: string) => Promise<boolean> }
+    ).confirm('Apply?')
+    stdin.end(input)
+    return answer
+  }
+
+  afterEach(() => {
+    errors.length = 0
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['y\n', true],
+    ['Y\n', true],
+    ['n\n', false],
+    ['\n', false],
+  ])('answer %j: %s', async (input, expected) => {
+    await expect(confirm(input)).resolves.toBe(expected)
+    expect(errors).toEqual([])
+  })
+
+  it('exits 1 when stdin closes without an answer', async () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('exit')
+    })
+    await expect(confirm('')).rejects.toThrow('exit')
+    expect(exit).toHaveBeenCalledWith(1)
+    expect(errors).toEqual([
+      'No answer on stdin — nothing was applied. Use --yes to apply without the prompt.',
+    ])
+  })
 })
