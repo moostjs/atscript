@@ -32,7 +32,7 @@ declare namespace TType {
 declare class I1 {
   prop?: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof I1, I1>
+  static type: TAtscriptTypeObject<keyof I1 & string, I1>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof I1>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -48,7 +48,7 @@ declare class I1 {
 export declare class I2 {
   prop?: string /* prop */
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof I2, I2>
+  static type: TAtscriptTypeObject<keyof I2 & string, I2>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof I2>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */

@@ -16,7 +16,7 @@ import type { TAtscriptTypeObject, TAtscriptTypeComplex, TAtscriptTypeFinal, TAt
 export declare class PlaygroundForm {
   addresses: (Address | Contact | string)[]
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof PlaygroundForm, PlaygroundForm>
+  static type: TAtscriptTypeObject<keyof PlaygroundForm & string, PlaygroundForm>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof PlaygroundForm>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -34,7 +34,7 @@ declare class Address {
   street: string
   city: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof Address, Address>
+  static type: TAtscriptTypeObject<keyof Address & string, Address>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof Address>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -52,7 +52,7 @@ declare class Contact {
   email: string
   phone: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof Contact, Contact>
+  static type: TAtscriptTypeObject<keyof Contact & string, Contact>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof Contact>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */

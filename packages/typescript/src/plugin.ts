@@ -6,6 +6,7 @@ import { DEFAULT_FORMAT } from '@atscript/core'
 
 import { assertLoads, rendererOf, TypeRenderer } from './codegen'
 import { escapeQuotes, wrapProp } from './codegen/utils'
+import { typeDiagnostics } from './diagnostics'
 import type { TJsonSchemaOptions } from './runtime/json-schema'
 
 export interface TTsPluginOptions {
@@ -148,6 +149,8 @@ function renderJs(
 export const tsPlugin: (opts?: TTsPluginOptions) => TAtscriptPlugin = opts => {
   return {
     name: 'typescript',
+
+    diagnostics: typeDiagnostics,
 
     render(doc, format, options) {
       if (format === 'dts' || format === DEFAULT_FORMAT) {

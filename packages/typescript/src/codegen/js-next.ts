@@ -2912,7 +2912,7 @@ export class JsNextRenderer extends JsRenderer {
     }
     for (const { name } of this.hidden.values()) {
       this.writeln(
-        `class ${name} { static __is_atscript_annotated_type = true; static type = {}; static metadata = new Map() }`
+        `class ${name} { static __is_atscript_annotated_type = true; static type = {}; static metadata = new ${this.global('Map')}() }`
       )
     }
     if (this.hidden.size > 0) {

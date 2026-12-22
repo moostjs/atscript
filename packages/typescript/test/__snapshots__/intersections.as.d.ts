@@ -17,7 +17,7 @@ declare class IA {
   a: string
   b?: number
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof IA, IA>
+  static type: TAtscriptTypeObject<keyof IA & string, IA>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof IA>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -34,7 +34,7 @@ declare class IB {
   b: number
   c?: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof IB, IB>
+  static type: TAtscriptTypeObject<keyof IB & string, IB>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof IB>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -50,7 +50,7 @@ declare class IB {
 declare type T = IA & IB
 declare namespace T {
   const __is_atscript_annotated_type: true
-  const type: TAtscriptTypeObject<keyof T, T>
+  const type: TAtscriptTypeObject<keyof T & string, T>
   const metadata: TMetadataMap<AtscriptMetadata>
   const validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof T>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -69,7 +69,7 @@ export declare class I1 {
   b: number /* b */
   c: string /* c */
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof I1, I1>
+  static type: TAtscriptTypeObject<keyof I1 & string, I1>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof I1>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */

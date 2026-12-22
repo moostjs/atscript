@@ -263,7 +263,7 @@ export type TObject = {
 }
 declare namespace TObject {
   const __is_atscript_annotated_type: true
-  const type: TAtscriptTypeObject<keyof TObject, TObject>
+  const type: TAtscriptTypeObject<keyof TObject & string, TObject>
   const metadata: TMetadataMap<AtscriptMetadata>
   const validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof TObject>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -319,7 +319,7 @@ export type TObjectIntersection = {
 }
 declare namespace TObjectIntersection {
   const __is_atscript_annotated_type: true
-  const type: TAtscriptTypeObject<keyof TObjectIntersection, TObjectIntersection>
+  const type: TAtscriptTypeObject<keyof TObjectIntersection & string, TObjectIntersection>
   const metadata: TMetadataMap<AtscriptMetadata>
   const validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof TObjectIntersection>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */

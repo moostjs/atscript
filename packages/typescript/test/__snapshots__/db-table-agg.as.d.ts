@@ -20,7 +20,7 @@ export declare class Order {
   amount: number
   name: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof Order, Order>
+  static type: TAtscriptTypeObject<keyof Order & string, Order>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof Order>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -57,7 +57,7 @@ export declare class Product {
   name: string
   price: number
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof Product, Product>
+  static type: TAtscriptTypeObject<keyof Product & string, Product>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof Product>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */

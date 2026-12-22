@@ -66,7 +66,7 @@ export declare class ITarget {
   lastName?: string
   age: number
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof ITarget, ITarget>
+  static type: TAtscriptTypeObject<keyof ITarget & string, ITarget>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof ITarget>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */

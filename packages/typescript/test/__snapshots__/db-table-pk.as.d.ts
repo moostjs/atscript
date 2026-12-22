@@ -17,7 +17,7 @@ export declare class SinglePk {
   id: string
   name: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof SinglePk, SinglePk>
+  static type: TAtscriptTypeObject<keyof SinglePk & string, SinglePk>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof SinglePk>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -45,7 +45,7 @@ export declare class CompoundPk {
   orderId: number
   amount: number
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof CompoundPk, CompoundPk>
+  static type: TAtscriptTypeObject<keyof CompoundPk & string, CompoundPk>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof CompoundPk>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -77,7 +77,7 @@ export declare class NoPk {
   name: string
   value: number
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof NoPk, NoPk>
+  static type: TAtscriptTypeObject<keyof NoPk & string, NoPk>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof NoPk>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -103,7 +103,7 @@ export declare class MongoSinglePk {
   name: string
   _id: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof MongoSinglePk, MongoSinglePk>
+  static type: TAtscriptTypeObject<keyof MongoSinglePk & string, MongoSinglePk>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof MongoSinglePk>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -134,7 +134,7 @@ export declare class MongoCompoundPk {
   amount: number
   _id: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof MongoCompoundPk, MongoCompoundPk>
+  static type: TAtscriptTypeObject<keyof MongoCompoundPk & string, MongoCompoundPk>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof MongoCompoundPk>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -169,7 +169,7 @@ export declare class MongoNoPk {
   value: number
   _id: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof MongoNoPk, MongoNoPk>
+  static type: TAtscriptTypeObject<keyof MongoNoPk & string, MongoNoPk>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof MongoNoPk>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -198,7 +198,7 @@ export declare class MongoIdAsMetaId {
   _id: string
   name: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof MongoIdAsMetaId, MongoIdAsMetaId>
+  static type: TAtscriptTypeObject<keyof MongoIdAsMetaId & string, MongoIdAsMetaId>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof MongoIdAsMetaId>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -226,7 +226,7 @@ export declare class PkWithUnique {
   email: string
   name: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof PkWithUnique, PkWithUnique>
+  static type: TAtscriptTypeObject<keyof PkWithUnique & string, PkWithUnique>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof PkWithUnique>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -256,7 +256,7 @@ export declare class UniqueOnly {
   code: string
   num: number
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof UniqueOnly, UniqueOnly>
+  static type: TAtscriptTypeObject<keyof UniqueOnly & string, UniqueOnly>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof UniqueOnly>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -287,7 +287,7 @@ export declare class CompoundUnique {
   email: string
   slug: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof CompoundUnique, CompoundUnique>
+  static type: TAtscriptTypeObject<keyof CompoundUnique & string, CompoundUnique>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof CompoundUnique>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */

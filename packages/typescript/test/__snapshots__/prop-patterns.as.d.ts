@@ -22,11 +22,15 @@ export declare class WithPatterns {
   } & WithPatterns2
   [key: string]: 
     | string
-    | {[key: string]:| number| string} & WithPatterns2
+    | {
+      [key: string]: 
+        | number
+        | string
+    } & WithPatterns2
     | number
     | boolean
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof WithPatterns, WithPatterns>
+  static type: TAtscriptTypeObject<keyof WithPatterns & string, WithPatterns>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof WithPatterns>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -42,7 +46,7 @@ export declare class WithPatterns {
 declare class WithPatterns2 {
   [key: string]: boolean
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof WithPatterns2, WithPatterns2>
+  static type: TAtscriptTypeObject<keyof WithPatterns2 & string, WithPatterns2>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof WithPatterns2>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */

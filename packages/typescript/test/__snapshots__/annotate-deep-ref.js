@@ -53,7 +53,7 @@ $("object", Contact)
   .prop("phone", $().designType("string")
     .tags("string").annotate("label", "Phone").$type)
   .prop("email", $().designType("string")
-    .tags("email", "string").annotate("label", "Email").annotate("expect.pattern", { pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",  flags: "",  message: "Invalid email format." }, true).$type)
+    .tags("email", "string").annotate("label", "Email").annotate("expect.pattern", { pattern: "^[^\\s@]+@[^\\s@][^\\s@.]*\\.[^\\s@]+$",  flags: "",  message: "Invalid email format." }, true).$type)
 
 $("object", Address)
   .prop("street", $().designType("string")

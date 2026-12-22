@@ -4,12 +4,50 @@ import type {
   SemanticImportNode,
   SemanticInterfaceNode,
   SemanticNode,
+  SemanticPropNode,
   SemanticRefNode,
   SemanticTypeNode,
+  StructureModel,
+  TAnnotationTokens,
 } from '@atscript/core'
-import { getRelPath, isBareId, isGroup, isRef, withoutAsExtension } from '@atscript/core'
+import {
+  entryParts,
+  getRelPath,
+  isBareId,
+  isGroup,
+  isRef,
+  isStructure,
+  withoutAsExtension,
+} from '@atscript/core'
 
 import { CodePrinter } from './code-printer'
+
+/** A field of a DB entity (see `BaseRenderer.entityFields`). */
+export interface TEntityField {
+  name: string
+  prop: SemanticPropNode
+  annotations: TAnnotationTokens[]
+}
+
+/** Whether `field` has annotation `name`. */
+export function hasAnnotation(field: TEntityField, name: string): boolean {
+  return field.annotations.some(a => a.name === name)
+}
+
+/** The field names the `annotate` blocks of each model write into (see {@link writtenNames}). */
+const writtenMemo = new WeakMap<StructureModel, Set<string>>()
+
+/** The last name of every entry of `model`'s blocks: an entry lands on a field of that name. */
+function writtenNames(model: StructureModel): Set<string> {
+  let names = writtenMemo.get(model)
+  if (!names) {
+    names = new Set(
+      model.blocks.flatMap(b => b.node.annotatedEntries.map(e => entryParts(e).at(-1)!))
+    )
+    writtenMemo.set(model, names)
+  }
+  return names
+}
 
 export class BaseRenderer extends CodePrinter {
   protected _unused?: Set<string>
@@ -47,6 +85,37 @@ export class BaseRenderer extends CodePrinter {
   protected boundHere(name: string, node: SemanticNode): boolean {
     const mine = this.resolveOwner(this.doc, name)
     return mine?.node === node && (mine.doc === this.doc || !this.unused.has(name))
+  }
+
+  /** Global `name` in the emitted module: through `globalThis` when a type or an import has it. */
+  protected global(name: string): string {
+    const { registry, importedDefs } = this.doc
+    return registry.definitions.has(name) || importedDefs.has(name) ? `globalThis.${name}` : name
+  }
+
+  /**
+   * The fields of DB entity `node`, its parents' included, each with the annotations its runtime
+   * metadata has: its own (and its type's), then the entries of the `annotate` blocks of `model`
+   * writing into it, on the interface declaring it and on every one it is inherited through.
+   */
+  protected entityFields(node: SemanticInterfaceNode, model: StructureModel): TEntityField[] {
+    const { doc } = this
+    const struct =
+      (node.hasExtends ? doc.resolveInterfaceExtends(node) : undefined) ?? node.getDefinition()
+    const decl = model.declOfNode(node)
+    const written = writtenNames(model)
+    const fields: TEntityField[] = []
+    for (const [name, prop] of isStructure(struct) ? struct.props : []) {
+      if (prop.isPattern) {
+        continue
+      }
+      let annotations = doc.declaringDoc(prop, doc).evalAnnotationsForNode(prop) ?? []
+      for (const layer of decl && written.has(name) ? model.fieldLayers(decl, [name]) : []) {
+        annotations = doc.overlayAnnotations(annotations, layer.entry.ref.annotations ?? [])
+      }
+      fields.push({ name, prop, annotations })
+    }
+    return fields
   }
 
   pre() {}

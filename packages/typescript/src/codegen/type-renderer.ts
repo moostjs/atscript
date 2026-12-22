@@ -37,7 +37,7 @@ import type {
   TAtscriptTypeComplex,
   TAtscriptTypeObject,
 } from '../runtime/annotated-type'
-import { BaseRenderer } from './base-renderer'
+import { BaseRenderer, hasAnnotation, type TEntityField } from './base-renderer'
 import { importedReExports, moduleRealm } from './js-next'
 import { escapeQuotes, wrapProp } from './utils'
 
@@ -207,6 +207,7 @@ export class TypeRenderer extends BaseRenderer {
     this.blockln('{}')
     const patterns = [] as SemanticPropNode[]
     const propsDefs = new Set<string>()
+    let anyOptional = false
 
     for (const prop of struct.props.values()) {
       if (filterProps?.has(prop.id!)) {
@@ -224,6 +225,7 @@ export class TypeRenderer extends BaseRenderer {
         continue
       }
       const optional = !!prop.token('optional')
+      anyOptional ||= optional
       this.write(wrapProp(prop.id!), optional ? '?' : '', ': ')
       const renderedDef = this.renderTypeDefString(prop.getDefinition())
       propsDefs.add(renderedDef)
@@ -234,16 +236,19 @@ export class TypeRenderer extends BaseRenderer {
       for (const prop of patterns) {
         propsDefs.add(this.renderTypeDefString(prop.getDefinition()))
       }
+      if (anyOptional) {
+        // (an index signature covers the declared props: an optional one may be `undefined`)
+        propsDefs.add('undefined')
+      }
       const defs = Array.from(propsDefs)
       if (defs.length > 1) {
+        this.writeln()
         this.indent()
         for (const def of defs) {
-          this.writeln()
           this.write('| ')
-          def.split('\n').forEach(l => this.write(l.trim()))
+          def.split('\n').forEach(l => this.writeln(l))
         }
         this.unindent()
-        this.writeln()
       } else {
         defs[0].split('\n').forEach(l => this.writeln(l))
       }
@@ -256,10 +261,10 @@ export class TypeRenderer extends BaseRenderer {
 
   private renderStaticDeclarations(asClass: string, interfaceNode?: SemanticInterfaceNode) {
     this.writeln('static __is_atscript_annotated_type: true')
-    this.writeln(`static type: TAtscriptTypeObject<keyof ${asClass}, ${asClass}>`)
+    this.writeln(`static type: TAtscriptTypeObject<keyof ${asClass} & string, ${asClass}>`)
     this.writeln(`static metadata: TMetadataMap<AtscriptMetadata>`)
     this.writeln(
-      `static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof ${asClass}>`
+      `static validator: (opts?: ${this.global('Partial')}<TValidatorOptions>) => Validator<typeof ${asClass}>`
     )
     if (resolveJsonSchemaMode(this.opts) === false) {
       this.writeln(
@@ -277,8 +282,10 @@ export class TypeRenderer extends BaseRenderer {
     if (interfaceNode && isDbEntityNode(interfaceNode)) {
       this.renderFlatMaps(interfaceNode)
       this.renderNavProps(interfaceNode)
-      this.renderPk(interfaceNode)
-      this.renderDimMeasure(interfaceNode)
+      const fields = this.entityFields(interfaceNode, this.doc.componentStructure().complete())
+      this.renderPk(interfaceNode, fields)
+      this.renderVersion(fields)
+      this.renderDimMeasure(fields)
       this.renderWrite(interfaceNode)
     }
   }
@@ -436,7 +443,7 @@ export class TypeRenderer extends BaseRenderer {
       if (fields) {
         typeDef = `TAtscriptTypeComplex<${name}>`
       } else if (isStructure(realDef) || isInterface(realDef)) {
-        typeDef = `TAtscriptTypeObject<keyof ${name}, ${name}>`
+        typeDef = `TAtscriptTypeObject<keyof ${name} & string, ${name}>`
       } else if (isGroup(realDef)) {
         typeDef = `TAtscriptTypeComplex<${name}>`
       } else if (isArray(realDef)) {
@@ -449,7 +456,7 @@ export class TypeRenderer extends BaseRenderer {
     this.writeln(`const type: ${typeDef}`)
     this.writeln(`const metadata: TMetadataMap<AtscriptMetadata>`)
     this.writeln(
-      `const validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof ${name}>`
+      `const validator: (opts?: ${this.global('Partial')}<TValidatorOptions>) => Validator<typeof ${name}>`
     )
     if (resolveJsonSchemaMode(this.opts) === false) {
       this.writeln(
@@ -625,56 +632,33 @@ export class TypeRenderer extends BaseRenderer {
     return of === def ? target : `(${target})[]`
   }
 
-  private renderPk(node: SemanticInterfaceNode) {
+  private renderPk(node: SemanticInterfaceNode, fields: TEntityField[]) {
     const isMongoCollection = !!node.annotations?.some(a => a.name === 'db.mongo.collection')
-
-    let struct: SemanticNode | undefined
-    if (node.hasExtends) {
-      struct = this.doc.resolveInterfaceExtends(node)
-    }
-    if (!struct) {
-      struct = node.getDefinition()
-    }
-    if (!struct || !isStructure(struct)) {
-      return
-    }
-
-    const structNode = struct as SemanticStructureNode
-    const pkProps: Array<{ name: string; prop: SemanticPropNode }> = []
+    // For mongo collections, skip _id — it's represented separately via its actual type in the union
+    const candidates = isMongoCollection ? fields.filter(f => f.name !== '_id') : fields
+    const pkProps = candidates.filter(f => hasAnnotation(f, 'meta.id'))
     // Collect unique index annotations grouped by index name to detect compound indexes
-    const uniqueByIndex = new Map<string, Array<{ name: string; prop: SemanticPropNode }>>()
-    for (const [name, prop] of structNode.props) {
-      if (prop.token('identifier')?.pattern) {
-        continue
-      }
-      // For mongo collections, skip _id — it's represented separately via its actual type in the union
-      if (isMongoCollection && name === '_id') {
-        continue
-      }
-      if (prop.countAnnotations('meta.id') > 0) {
-        pkProps.push({ name, prop })
-      }
-      if (prop.annotations) {
-        for (const ann of prop.annotations) {
-          if (ann.name === 'db.index.unique') {
-            // Index name is the first arg, or the field name itself for unnamed indexes
-            const indexName = ann.args[0]?.text ?? name
-            let group = uniqueByIndex.get(indexName)
-            if (!group) {
-              group = []
-              uniqueByIndex.set(indexName, group)
-            }
-            group.push({ name, prop })
+    const uniqueByIndex = new Map<string, TEntityField[]>()
+    for (const field of candidates) {
+      for (const ann of field.annotations) {
+        if (ann.name === 'db.index.unique') {
+          // Index name is the first arg, or the field name itself for unnamed indexes
+          const indexName = ann.args[0]?.text ?? field.name
+          let group = uniqueByIndex.get(indexName)
+          if (!group) {
+            group = []
+            uniqueByIndex.set(indexName, group)
           }
+          group.push(field)
         }
       }
     }
     // Only single-field unique indexes contribute to __pk (compound indexes need multiple fields)
-    const uniqueProps: Array<{ name: string; prop: SemanticPropNode }> = []
+    const uniqueProps: TEntityField[] = []
     const pkNames = new Set(pkProps.map(p => p.name))
-    for (const fields of uniqueByIndex.values()) {
-      if (fields.length === 1 && !pkNames.has(fields[0].name)) {
-        uniqueProps.push(fields[0])
+    for (const group of uniqueByIndex.values()) {
+      if (group.length === 1 && !pkNames.has(group[0].name)) {
+        uniqueProps.push(group[0])
       }
     }
 
@@ -685,9 +669,9 @@ export class TypeRenderer extends BaseRenderer {
     // Resolve the _id field type for mongo collections
     let mongoIdType: string | undefined
     if (isMongoCollection) {
-      const idProp = structNode.props.get('_id')
-      if (idProp) {
-        mongoIdType = this.renderTypeDefString(idProp.getDefinition()).trim()
+      const id = fields.find(f => f.name === '_id')
+      if (id) {
+        mongoIdType = this.renderTypeDefString(id.prop.getDefinition()).trim()
       }
       mongoIdType ??= 'string'
     }
@@ -737,33 +721,20 @@ export class TypeRenderer extends BaseRenderer {
     }
   }
 
-  private renderDimMeasure(node: SemanticInterfaceNode) {
-    let struct: SemanticNode | undefined
-    if (node.hasExtends) {
-      struct = this.doc.resolveInterfaceExtends(node)
+  /** Renders the type-only `static __version`: the name of the `@db.column.version` field. */
+  private renderVersion(fields: TEntityField[]) {
+    const version = fields.find(f => hasAnnotation(f, 'db.column.version'))
+    if (version) {
+      this.writeln()
+      this.writeln(`static __version: "${escapeQuotes(version.name)}"`)
     }
-    if (!struct) {
-      struct = node.getDefinition()
-    }
-    if (!struct || !isStructure(struct)) {
-      return
-    }
+  }
 
-    const structNode = struct as SemanticStructureNode
-    const dims: string[] = []
-    const measures: string[] = []
-
-    for (const [name, prop] of structNode.props) {
-      if (prop.token('identifier')?.pattern) {
-        continue
-      }
-      if (prop.countAnnotations('db.column.dimension') > 0) {
-        dims.push(name)
-      }
-      if (prop.countAnnotations('db.column.measure') > 0) {
-        measures.push(name)
-      }
-    }
+  private renderDimMeasure(fields: TEntityField[]) {
+    const named = (annotation: string) =>
+      fields.filter(f => hasAnnotation(f, annotation)).map(f => f.name)
+    const dims = named('db.column.dimension')
+    const measures = named('db.column.measure')
 
     if (dims.length === 0 && measures.length === 0) {
       return

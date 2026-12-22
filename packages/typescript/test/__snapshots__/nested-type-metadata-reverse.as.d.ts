@@ -17,7 +17,7 @@ export declare class ExplorationForm {
   name: string
   addresses: TAddress[]
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof ExplorationForm, ExplorationForm>
+  static type: TAtscriptTypeObject<keyof ExplorationForm & string, ExplorationForm>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof ExplorationForm>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -34,7 +34,7 @@ declare class TAddress {
   street: string
   city: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof TAddress, TAddress>
+  static type: TAtscriptTypeObject<keyof TAddress & string, TAddress>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof TAddress>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */

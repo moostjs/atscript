@@ -18,7 +18,7 @@ declare class Address {
   city: string
   zip?: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof Address, Address>
+  static type: TAtscriptTypeObject<keyof Address & string, Address>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof Address>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -60,7 +60,7 @@ export declare class MyEntity {
     a: string
   }
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof MyEntity, MyEntity>
+  static type: TAtscriptTypeObject<keyof MyEntity & string, MyEntity>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof MyEntity>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -123,7 +123,7 @@ export declare class NonDbInterface {
     inner: number
   }
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof NonDbInterface, NonDbInterface>
+  static type: TAtscriptTypeObject<keyof NonDbInterface & string, NonDbInterface>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof NonDbInterface>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */

@@ -20,7 +20,7 @@ export declare class MyForm {
   // resetPassword: phantom
   optional?: string
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof MyForm, MyForm>
+  static type: TAtscriptTypeObject<keyof MyForm & string, MyForm>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof MyForm>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */

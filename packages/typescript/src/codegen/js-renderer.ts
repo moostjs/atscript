@@ -19,7 +19,6 @@ import type {
   SemanticQueryNode,
   SemanticQueryValueListNode,
   SemanticQueryValueNode,
-  SemanticStructureNode,
   SemanticTypeNode,
   TAnnotationTokens,
   Token,
@@ -32,12 +31,10 @@ import {
   isInterface,
   isPrimitive,
   isQueryLogical,
-  isStructure,
   numberLiteralIsText,
   resolveAtscriptFromPath,
   withoutAsExtension,
 } from '@atscript/core'
-import type { TStructDecl } from '@atscript/core'
 
 import {
   type TCompileValidatorsMode,
@@ -47,7 +44,7 @@ import {
 } from '../plugin'
 import type { TAtscriptAnnotatedType } from '../runtime/annotated-type'
 import { uniqueName } from '../runtime/unique-name'
-import { BaseRenderer } from './base-renderer'
+import { BaseRenderer, hasAnnotation } from './base-renderer'
 import type { Realm, TRealmModule } from './realm'
 import { escapeQuotes, wrapProp } from './utils'
 
@@ -71,6 +68,9 @@ const QUERY_OP_MAP: Record<string, string> = {
 // `post()`) because the import position is part of the generated-file snapshots.
 const UTILS_IMPORT_MARKER = '/*@@atscript-utils-import@@*/'
 const SYNTH_IMPORTS_MARKER = '/*@@atscript-synth-imports@@*/'
+
+/** The calls of globals a compiled check makes (see `compiled-check/emit.ts`). */
+const CHECK_GLOBALS = /\b(Array|Number|Object)\.(?:isArray|isFinite|keys)\(/g
 
 /** Phase-1 placeholders of a class's bundled JSON schema (see `JsRenderer.render`). */
 export const schemaMarker = (id: string) => `/*@@atscript-schema:${id}@@*/{}`
@@ -491,7 +491,10 @@ export abstract class JsRenderer extends BaseRenderer {
       // (the module throws when loaded: nothing compiled)
     }
     const cv = this.util('registerCompiledCheck')
-    const checks = registrations.map(args => `${cv}(${args})\n`).join('')
+    const checks = registrations
+      .map(args => `${cv}(${args})\n`)
+      .join('')
+      .replaceAll(CHECK_GLOBALS, (call, name) => call.replace(name, this.global(name)))
     return text
       .replace(CHECKS_IMPORT_MARKER, () => (checks ? `, registerCompiledCheck as ${cv}` : ''))
       .replace(`${CHECKS_MARKER}\n`, () =>
@@ -571,7 +574,7 @@ export abstract class JsRenderer extends BaseRenderer {
   protected renderClassStatics(node: SemanticNode) {
     this.writeln('static __is_atscript_annotated_type = true')
     this.writeln(`static type = ${this.classTypeInit(node)}`)
-    this.writeln('static metadata = new Map()')
+    this.writeln(`static metadata = new ${this.global('Map')}()`)
     const typeId = this.typeIds.get(node)
     if (typeId) {
       this.writeln(`static id = "${typeId}"`)
@@ -654,61 +657,12 @@ export abstract class JsRenderer extends BaseRenderer {
       return
     }
 
-    let struct: SemanticNode | undefined
-    /** Whether a block on a parent (directly or not) writes annotation `key` on prop `name`. */
-    let parentBlock = (_name: string, _key: string) => false
-    if (interfaceNode.hasExtends) {
-      // (the db layout of the interface: its parents' blocks included — metadata of the parents'
-      // props, the structure model's layers on them)
-      struct = this.doc.resolveInterfaceExtends(interfaceNode)
-      const m = this.doc.structure()
-      const parents = new Set<TStructDecl>()
-      const add = (d: TStructDecl) => {
-        for (const p of m.extendsOf(d).map(x => m.plainTarget(x))) {
-          if (!parents.has(p)) {
-            parents.add(p)
-            add(p)
-          }
-        }
-      }
-      const self = m.declOfNode(interfaceNode)
-      if (self) {
-        add(self)
-        parents.delete(self)
-      }
-      parentBlock = (name, key) =>
-        [...parents].some(p =>
-          m.layersAt(p, [name]).some(l => l.entry.ref.annotations?.some(a => a.name === key))
-        )
-    }
-    if (!struct) {
-      struct = interfaceNode.getDefinition()
-    }
-    if (!struct || !isStructure(struct)) {
-      return
-    }
-
-    const structNode = struct as SemanticStructureNode
-    const dims: string[] = []
-    const measures: string[] = []
-
-    for (const [name, prop] of structNode.props) {
-      if (prop.token('identifier')?.pattern) {
-        continue
-      }
-      if (
-        prop.countAnnotations('db.column.dimension') > 0 ||
-        parentBlock(name, 'db.column.dimension')
-      ) {
-        dims.push(name)
-      }
-      if (
-        prop.countAnnotations('db.column.measure') > 0 ||
-        parentBlock(name, 'db.column.measure')
-      ) {
-        measures.push(name)
-      }
-    }
+    // (with the blocks this module loads: the text does not depend on who imports it)
+    const fields = this.entityFields(interfaceNode, this.doc.structure())
+    const named = (annotation: string) =>
+      fields.filter(f => hasAnnotation(f, annotation)).map(f => f.name)
+    const dims = named('db.column.dimension')
+    const measures = named('db.column.measure')
 
     if (dims.length > 0) {
       this.writeln(`static dimensions = [${dims.map(d => `'${escapeQuotes(d)}'`).join(', ')}]`)

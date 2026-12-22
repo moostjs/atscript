@@ -30,7 +30,7 @@ export declare class WithMetadata {
     }
   }
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof WithMetadata, WithMetadata>
+  static type: TAtscriptTypeObject<keyof WithMetadata & string, WithMetadata>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof WithMetadata>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
@@ -48,7 +48,7 @@ export type SomeType = {
 }
 declare namespace SomeType {
   const __is_atscript_annotated_type: true
-  const type: TAtscriptTypeObject<keyof SomeType, SomeType>
+  const type: TAtscriptTypeObject<keyof SomeType & string, SomeType>
   const metadata: TMetadataMap<AtscriptMetadata>
   const validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof SomeType>
   /** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */
