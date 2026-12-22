@@ -1199,9 +1199,10 @@ describe('queue and debounce', () => {
     const { repo } = singleDocRepo(uri, 'type T = string')
     repo.checksDelay = 0
     const doc = await repo.openDocument(uri)
-    const update = vi.spyOn(doc, 'update').mockImplementationOnce(() => {
+    vi.spyOn(doc, 'update').mockImplementationOnce(() => {
       throw new Error('boom')
     })
+    const open = vi.spyOn(repo as any, '_openDocument')
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       repo.addToChangeQueue(uri)
@@ -1209,7 +1210,8 @@ describe('queue and debounce', () => {
       expect((repo as any).changedSet.has(uri)).toBe(true)
       repo.addToChangeQueue(uri)
       await repo.currentCheck
-      expect(update).toHaveBeenCalledTimes(2)
+      // (the document whose parse failed was dropped: opened afresh)
+      expect(open).toHaveBeenCalledTimes(1)
       expect((repo as any).changedSet.has(uri)).toBe(false)
     } finally {
       error.mockRestore()

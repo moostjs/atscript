@@ -7,12 +7,19 @@ import { Uri, workspace, window, commands } from 'vscode'
 import type { LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node'
 import { LanguageClient, TransportKind } from 'vscode-languageclient/node'
 
+import { outdatedCore, outdatedCoreMessage } from './core-version'
 import { protocolUri } from './uri'
 
 let client: LanguageClient | undefined
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 
 const RETRY_INTERVAL = 60_000
+
+const NOT_FOUND =
+  'Atscript: @atscript/core not found in project. LSP features require @atscript/core to be installed. Retrying in 60s...'
+
+/** The `node_modules` folders whose outdated core was reported. */
+const reportedOutdated = new Set<string>()
 
 /**
  * Reads the production dependencies from the extension's package.json
@@ -144,17 +151,36 @@ export function activate(context: ExtensionContext) {
     context.subscriptions.push(client)
   }
 
-  function tryStart(): boolean {
+  /** Starts the server unless the core is missing or outdated (reported here, once per folder). */
+  function tryStart(): 'started' | 'missing' | 'outdated' {
     if (client) {
-      return true
+      return 'started'
     }
     const workspacePaths = getWorkspacePaths()
     const nodeModulesPath = resolveDependencies(deps, workspacePaths, extensionPath)
-    if (nodeModulesPath) {
-      startLanguageServer(nodeModulesPath)
-      return true
+    if (!nodeModulesPath) {
+      return 'missing'
     }
-    return false
+    const outdated = outdatedCore(nodeModulesPath)
+    if (outdated) {
+      if (!reportedOutdated.has(nodeModulesPath)) {
+        reportedOutdated.add(nodeModulesPath)
+        window.showWarningMessage(outdatedCoreMessage(outdated, path.dirname(nodeModulesPath)))
+      }
+      return 'outdated'
+    }
+    startLanguageServer(nodeModulesPath)
+    return 'started'
+  }
+
+  function startOrRetry() {
+    const state = tryStart()
+    if (state === 'missing') {
+      window.showWarningMessage(NOT_FOUND)
+    }
+    if (state !== 'started') {
+      scheduleRetry()
+    }
   }
 
   function scheduleRetry() {
@@ -163,7 +189,7 @@ export function activate(context: ExtensionContext) {
     }
     retryTimer = setTimeout(() => {
       retryTimer = undefined
-      if (!client && tryStart()) {
+      if (!client && tryStart() === 'started') {
         window.showInformationMessage('Atscript: Language server started successfully.')
       } else if (!client) {
         scheduleRetry()
@@ -171,12 +197,7 @@ export function activate(context: ExtensionContext) {
     }, RETRY_INTERVAL)
   }
 
-  if (!tryStart()) {
-    window.showWarningMessage(
-      'Atscript: @atscript/core not found in project. LSP features require @atscript/core to be installed. Retrying in 60s...'
-    )
-    scheduleRetry()
-  }
+  startOrRetry()
 
   context.subscriptions.push(
     commands.registerCommand('atscript.restartServer', async () => {
@@ -189,12 +210,9 @@ export function activate(context: ExtensionContext) {
         await client.stop()
         client = undefined
       }
-      if (!tryStart()) {
-        window.showWarningMessage(
-          'Atscript: @atscript/core not found in project. LSP features require @atscript/core to be installed. Retrying in 60s...'
-        )
-        scheduleRetry()
-      }
+      // (asked for: an outdated core is told again)
+      reportedOutdated.clear()
+      startOrRetry()
     })
   )
 }

@@ -32,7 +32,6 @@ import {
   isPhantomNode,
   isPhantomPath,
   isPrimitive,
-  isProp,
   isQueryFieldRef,
   isRef,
   isStructure,
@@ -51,7 +50,7 @@ import {
   BACKTICK_ARG_VOCABULARY,
   distinctFields,
 } from '@atscript/core'
-import { TextDocument } from 'vscode-languageserver-textdocument'
+import type { TextDocument } from 'vscode-languageserver-textdocument'
 import type {
   CompletionItem,
   createConnection,
@@ -157,9 +156,20 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
 
   private idle = true
 
+  /** The wait before a batch of checks: what is typed within it is checked once. */
   checksDelay = CHECKS_DELAY
 
+  /** Settled when both queues are empty. */
   currentCheck?: Promise<void>
+
+  /**
+   * Settled when {@link changeQueue} is empty: every edit parsed and checked, the documents
+   * reading them possibly not yet.
+   */
+  private currentChanges?: Promise<void>
+
+  /** Settles {@link currentChanges} (set while it is pending). */
+  private changesDone?: () => void
 
   constructor(
     private readonly connection: ReturnType<typeof createConnection>,
@@ -182,24 +192,22 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
     connection.listen()
 
     connection.onDidChangeWatchedFiles(async params => {
-      for (const change of params.changes) {
-        if (CONFIG_FILE_RE.test(change.uri)) {
-          await this.onConfigChanged(change.uri)
-        } else if (change.uri.endsWith('.as')) {
-          await this.onAsFileChanged(change.uri, change.type === FileChangeType.Deleted)
-        }
+      for (const { uri, type } of params.changes) {
+        await reportFailure(`Failed to follow the change of ${uri}`, async () => {
+          if (CONFIG_FILE_RE.test(uri)) {
+            await this.onConfigChanged(uri)
+          } else if (uri.endsWith('.as')) {
+            await this.onAsFileChanged(uri, type === FileChangeType.Deleted)
+          }
+        })
       }
     })
 
     connection.onDidSaveTextDocument(async params => {
-      if (!params.textDocument.uri.endsWith('.as')) {
-        return
+      const { uri } = params.textDocument
+      if (uri.endsWith('.as')) {
+        await reportFailure(`Failed to write the output of ${uri}`, () => this.writeOutput(uri))
       }
-      const atscript = await this.openDocument(params.textDocument.uri)
-      const { manager } = await this.resolveConfig(atscript.id)
-      const config = await manager.config()
-      const bld = new BuildRepo(config.rootDir!, this, [atscript])
-      await bld.write({ format: DEFAULT_FORMAT, outDir: config.outDir })
     })
 
     connection.onNotification('workspace/files', async (fileUris: string[]) => {
@@ -257,7 +265,7 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
         return null // No token found at the cursor
       }
       // Usages plus the definition itself
-      const refs = this.referencesOf(atscript, token, position)
+      const refs = this.referencesOf(atscript, token, position, true)
       const references: Array<{ uri: string; range: Token['range'] }> = [
         ...(refs.usages ?? []),
         ...refs.definitions,
@@ -281,18 +289,8 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
         })
       })
 
-      // Apply edits to our internal documents immediately so diagnostics update
-      // without waiting for didChange notifications (which may not fire for WorkspaceEdit)
-      for (const uri of Object.keys(changes)) {
-        const textDoc = this.documents.get(uri)
-        if (textDoc) {
-          const newText = TextDocument.applyEdits(textDoc, changes[uri]!)
-          const doc = await this.openDocument(uri)
-          doc.update(newText)
-          await this.checkDoc(doc, true)
-        }
-      }
-
+      // (the documents follow when the editor applied the edits — it may not, in a preview —: it
+      // reports the change of each)
       return { changes }
     })
 
@@ -310,7 +308,8 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
       }
       const text = document.getText()
       const offset = document.offsetAt(position)
-      const [atscript] = await Promise.all([this.openDocument(textDocument.uri), this.currentCheck])
+      await this.changesChecked(textDocument.uri)
+      const atscript = await this.openDocument(textDocument.uri)
       // nothing to complete inside a comment (e.g. one trailing an annotation)
       if (atscript.isInComment(offset)) {
         return
@@ -883,8 +882,11 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
       await this.recheckBlockTargets(annotated, uri)
       this.connection.sendDiagnostics({ uri, diagnostics: [] })
     } else {
-      // (checked as changed: what reads it is checked again after it)
-      this.addToChangeQueue(uri)
+      // (checked as changed: what reads it is checked again after it — a copy a build writes to an
+      // ignored folder, which nothing imports, is no source of the project)
+      if (before || dependants.size > 0 || !IGNORED_DIR_RE.test(uri)) {
+        this.addToChangeQueue(uri)
+      }
     }
   }
 
@@ -993,7 +995,8 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
     const lineText = lineTextBefore(text, offset)
 
     // Check if the line starts with an annotation (e.g., @label)
-    const annotationMatch = /^\s*@([.0-9A-Za-z]*)/u.exec(lineText)
+    // (an annotation name as the tokenizer reads it)
+    const annotationMatch = /^\s*@([\p{ID_Continue}$.]*)/u.exec(lineText)
     if (!annotationMatch) {
       return
     }
@@ -1046,6 +1049,15 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
     }
   }
 
+  /** The document import path `from` of `atscript` names (`undefined`: it does not open). */
+  private async openImported(
+    atscript: AtscriptDoc,
+    from: string
+  ): Promise<AtscriptDoc | undefined> {
+    const id = atscript.resolveImportId(resolveAtscriptFromPath(from, atscript.id))
+    return this.openDocument(id).catch(() => undefined)
+  }
+
   // eslint-disable-next-line @typescript-eslint/class-methods-use-this, max-params
   async getDeclarationsCompletions(
     atscript: AtscriptDoc,
@@ -1055,7 +1067,7 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
   ): Promise<CompletionItem[] | undefined> {
     const defs = Array.from(atscript.registry.definitions.entries())
     const items = [] as CompletionItem[]
-    const exporters = new Map<string, AtscriptDoc>()
+    const exporters = new Map<string, AtscriptDoc | undefined>()
     const importSet = new Set<string>()
     for (const [key, token] of defs) {
       let owner: { doc: AtscriptDoc; node?: SemanticNode } | undefined = {
@@ -1063,15 +1075,12 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
         node: token.parentNode,
       }
       if (token.fromPath) {
-        let exporter = exporters.get(token.fromPath)
-        if (!exporter) {
-          exporter = await this.openDocument(
-            atscript.resolveImportId(resolveAtscriptFromPath(token.fromPath, atscript.id))
-          )
-          exporters.set(token.fromPath, exporter)
+        if (!exporters.has(token.fromPath)) {
+          exporters.set(token.fromPath, await this.openImported(atscript, token.fromPath))
         }
-        // (its declaration — through the documents re-exporting it, `export annotate X {}`)
-        owner = exporter.getDeclarationOwnerNode(token.text)
+        // (its declaration — through the documents re-exporting it, `export annotate X {}`; none
+        // when the file is missing)
+        owner = exporters.get(token.fromPath)?.getDeclarationOwnerNode(token.text)
         importSet.add(token.text)
       }
       if (filter && !(owner?.node && filter(owner.node, owner.doc))) {
@@ -1086,9 +1095,12 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
         detail: token.fromPath ? `imported from '${token.fromPath}'` : undefined,
       })
     }
-    const allDocs = await Promise.all(this.atscripts.values())
+    // (a document that failed to open exports nothing)
+    const allDocs = await Promise.all(
+      Array.from(this.atscripts.values(), d => d.catch(() => undefined))
+    )
     for (const doc of allDocs) {
-      if (doc !== atscript) {
+      if (doc && doc !== atscript) {
         for (const node of doc.exports.values()) {
           const name = node.id
           if (!name || importSet.has(name)) {
@@ -1148,9 +1160,7 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
     triggerKind?: 1 | 2 | 3
   ): Promise<CompletionItem[] | undefined> {
     const rule = createInsertTextRule(text, offset, triggerKind ?? 1)
-    const target = await this.openDocument(
-      atscript.resolveImportId(resolveAtscriptFromPath(block.fromPath!, atscript.id))
-    )
+    const target = await this.openImported(atscript, block.fromPath!)
     if (target) {
       const imports = atscript.imports.get(target.id)?.imports || []
       const importsSet = new Set(imports.map(i => i.text))
@@ -1206,32 +1216,32 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
 
   /**
    * Usages of the symbol under the cursor and the location(s) of its definition.
-   * A field ref (query field ref, field-path string arg) is resolved once for both.
+   * A property is the one its declaration makes, wherever and however it is named (see
+   * `AtscriptDoc.propsNamedBy`); to `rename` one, with those to rename together (see
+   * `AtscriptDoc.propsRenamedWith`).
    */
-  // eslint-disable-next-line @typescript-eslint/class-methods-use-this
+  // eslint-disable-next-line @typescript-eslint/class-methods-use-this, max-params
   referencesOf(
     atscript: AtscriptDoc,
     token: Token,
-    position: Position
+    position: Position,
+    rename = false
   ): {
     usages: Array<{ uri: string; range: Token['range'] }> | undefined
     definitions: Array<{ uri: string; range: Token['range'] }>
   } {
-    // (a field ref through a union: every field it names)
-    const fields = fieldRefTokens(token, atscript, position.character).flatMap(f =>
-      f.propToken ? [{ doc: f.doc, propToken: f.propToken }] : []
-    )
-    if (fields.length > 0) {
-      // (a usage of several of the fields once: by its location; `range` is a new object per read)
-      const usages = fields.flatMap(f => f.doc.usageListFor(f.propToken) ?? [])
-      const at = (u: (typeof usages)[number]) =>
-        `${u.uri}\0${u.range.start.line}:${u.range.start.character}`
+    // (through a union: every property it names; a merged one: each of its declarations)
+    const props = rename
+      ? atscript.propsRenamedWith(token, position.character)
+      : atscript.propsNamedBy(token, position.character)
+    if (props.length > 0) {
       return {
-        usages: [...new Map(usages.map(u => [at(u), u])).values()],
-        definitions: fields.map(f => ({ uri: f.doc.id, range: f.propToken.range })),
+        // (a place naming several of them once)
+        usages: atscript.usagesOfProps(props),
+        definitions: props.map(p => ({ uri: p.doc.id, range: p.propToken.nameRange })),
       }
     }
-    const usages = atscript.usageListFor(token)
+    const usages = atscript.usageListFor(token, position.character)
     const defLocations = atscript.getToDefinitionAt(position.line, position.character)
     if (defLocations) {
       return {
@@ -1244,10 +1254,7 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
     }
     return {
       usages,
-      definitions:
-        token.isDefinition || isProp(token.parentNode)
-          ? [{ uri: atscript.id, range: token.range }]
-          : [],
+      definitions: token.isDefinition ? [{ uri: atscript.id, range: token.range }] : [],
     }
   }
 
@@ -1427,14 +1434,16 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
         await new Promise(resolve => setTimeout(resolve, this.checksDelay))
         while (this.changeQueue.length > 0 || this.revalidateQueue.length > 0) {
           const id = (this.changeQueue.shift() ?? this.revalidateQueue.shift())!
-          try {
-            await this.checkQueued(id)
-          } catch (error) {
-            console.error('Failed to check', id, error)
+          // (one changed while it waited was checked ahead of its turn)
+          if (this.pendingCheck.has(id)) {
+            await reportFailure(`Failed to check ${id}`, () => this.checkQueued(id))
           }
-          if (this.changeQueue.length > 0 || this.revalidateQueue.length > 0) {
-            await new Promise(resolve => setTimeout(resolve, this.checksDelay))
+          if (this.changeQueue.length === 0) {
+            this.changesDone?.()
+            this.changesDone = undefined
           }
+          // (the messages received meanwhile first: an edit goes ahead of the backlog)
+          await new Promise(resolve => setImmediate(resolve))
         }
       } finally {
         this.idle = true
@@ -1451,16 +1460,44 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
     if (this.closedSet.delete(id) && !this.documents.get(id) && (await this.revertClosed(id))) {
       return
     }
-    const doc = await this.openDocument(id)
-    const changed = this.changedSet.has(id)
-    if (changed) {
-      const text = this.documents.get(id)?.getText()
-      if (typeof text === 'string') {
-        doc.update(text)
+    // (a change from here on marks it again)
+    const changed = this.changedSet.delete(id)
+    let doc: AtscriptDoc
+    try {
+      doc = await this.openDocument(id, changed ? this.documents.get(id)?.getText() : undefined)
+    } catch (error) {
+      if (changed) {
+        this.changedSet.add(id)
       }
-      this.changedSet.delete(id)
+      throw error
     }
     await this.checkDoc(doc, changed)
+  }
+
+  /** Writes the default output (`.as.d.ts`) of the saved document `uri`, as the editor has it. */
+  private async writeOutput(uri: string) {
+    if (this.changedSet.has(uri)) {
+      // (an edit right before the save: checked now, not when its turn comes)
+      await this.checkQueued(uri)
+    }
+    const atscript = await this.openDocument(uri)
+    // (that check may still run: the imports it reads)
+    await this.checkImports(atscript)
+    const { manager } = await this.resolveConfig(atscript.id)
+    const config = await manager.config()
+    const bld = new BuildRepo(config.rootDir!, this, [atscript])
+    await bld.write({ format: DEFAULT_FORMAT, outDir: config.outDir })
+  }
+
+  /**
+   * Waits until the edits so far, and document `id` itself when it waits for a check, are parsed
+   * and checked — not the documents to check again because of them.
+   */
+  private async changesChecked(id: string) {
+    if (this.pendingCheck.has(id)) {
+      this.queueChange(id)
+    }
+    await this.currentChanges
   }
 
   /**
@@ -1499,11 +1536,18 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
 
   addToChangeQueue(id: string) {
     this.changedSet.add(id)
-    if (this.pendingCheck.has(id)) {
-      return
+    this.queueChange(id)
+  }
+
+  /** Puts `id` in the change queue: ahead of the documents to check again, itself one or not. */
+  private queueChange(id: string) {
+    if (!this.changeQueue.includes(id)) {
+      this.pendingCheck.add(id)
+      this.changeQueue.push(id)
+      this.currentChanges = this.changesDone
+        ? this.currentChanges
+        : new Promise(resolve => (this.changesDone = resolve))
     }
-    this.pendingCheck.add(id)
-    this.changeQueue.push(id)
     this.triggerChecks()
   }
 
@@ -1522,8 +1566,7 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
       const { manager } = await this.resolveConfig(id)
       const config = await manager.getDocConfig()
       const atscript = new AtscriptDoc(id, config, manager)
-      atscript.update(td.getText())
-      await manager.onDocument(atscript)
+      await atscript.parse(td.getText())
       return atscript
     }
     return super._openDocument(id, text)
@@ -1667,6 +1710,16 @@ export class VscodeAtscriptRepo extends AtscriptRepo {
         }
       }
     }
+  }
+}
+
+/** Runs `job`; a failure is logged: left unhandled in a notification, it ends the server. */
+async function reportFailure(message: string, job: () => Promise<void>) {
+  try {
+    await job()
+  } catch (error) {
+    // oxlint-disable-next-line no-console
+    console.error(message, error)
   }
 }
 

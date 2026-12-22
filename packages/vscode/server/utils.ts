@@ -90,16 +90,15 @@ export async function getItnFileCompletions(
     )
     .map(entry => {
       if (entry.isDirectory()) {
-        // Append slash so user can continue navigating deeper
+        // (`getRelPath` leaves out an extension: a folder's name is whole)
         return {
-          path: getRelPath(uri, pathToFileURL(path.join(dir, entry.name)).href),
+          path: getRelPath(uri, pathToFileURL(path.join(dir, `${entry.name}.as`)).href),
           isDirectory: true,
         }
       } else if (entry.isFile() && entry.name.endsWith('.as')) {
-        // Remove the .as extension
-        const fileNoExt = path.join(dir, entry.name).slice(0, -4)
+        // (`getRelPath` leaves out the .as extension)
         return {
-          path: getRelPath(uri, pathToFileURL(fileNoExt).href),
+          path: getRelPath(uri, pathToFileURL(path.join(dir, entry.name)).href),
           isDirectory: false,
         }
       }
@@ -203,15 +202,15 @@ export function addImport(
 ): { range: TRange; newText: string } {
   // Regex explanation:
   // ^[ \t]*import\s*\{\s*  -> start of line with `import {`
-  // ([\s\S]*?)             -> lazy capture of everything inside braces until the matching }
+  // ([^{}]*)               -> everything inside the braces of this one statement
   // \}\s*from\s*(['"])     -> match the closing brace, `from`, then ' or "
-  // <fromPath>             -> we escape fromPath
+  // <fromPath>             -> we escape fromPath; written with or without `.as`
   // \2                     -> reference the same quote captured in (['"])
   // \s*;?[ \t]*(?=\r?\n|$) -> optional semicolon/spaces, then end-of-line or file
   const importRegex = new RegExp(
-    `(^[ \\t]*import\\s*\\{([\\s\\S]*?)\\}\\s*from\\s*(['"])${escapeReg(
+    `(^[ \\t]*import\\s*\\{([^{}]*)\\}\\s*from\\s*(['"])${escapeReg(
       fromPath
-    )}\\3\\s*;?[ \\t]*(?=\\r?\\n|$))`,
+    )}(?:\\.as)?\\3\\s*;?[ \\t]*(?=\\r?\\n|$))`,
     'm'
   )
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { TextDocument } from 'vscode-languageserver-textdocument'
 
-import { addImport, charBefore, createInsertTextRule } from './utils'
+import { tmpProject, uriOf } from './test-server'
+import { addImport, charBefore, createInsertTextRule, getItnFileCompletions } from './utils'
 
 describe('createInsertTextRule', () => {
   it('should return any word and no space if offset is 0', () => {
@@ -121,7 +123,54 @@ describe('charBefore', () => {
   })
 })
 
+describe('getItnFileCompletions', () => {
+  it('offers the import paths of files and folders, their names whole', async () => {
+    const dir = tmpProject({
+      'main.as': '',
+      'user.as': '',
+      'my.models.as': '',
+      'notes.txt': '',
+      'sub/x.as': '',
+      'v1.2/x.as': '',
+    })
+    const uri = uriOf(dir, 'main.as')
+    const paths = async (word: string) =>
+      (await getItnFileCompletions(uri, word))
+        .map(c => (c.isDirectory ? `${c.path}/` : c.path))
+        .toSorted()
+    expect(await paths('./')).toEqual(['./my.models', './sub/', './user', './v1.2/'])
+    expect(await paths('./us')).toEqual(['./user'])
+    expect(await paths('./sub/')).toEqual(['./sub/x'])
+  })
+})
+
 describe('addImport', () => {
+  const twoImports = [
+    "import { User } from './user'",
+    "import { Order } from './order'",
+    'import {\n  Part\n} from "./part.as"',
+    'export interface M { u: User }',
+  ].join('\n')
+  const applied = (name: string, from: string) =>
+    TextDocument.applyEdits(TextDocument.create('file:///m.as', 'atscript', 0, twoImports), [
+      addImport(twoImports, name, from),
+    ])
+
+  it('changes only the import statement of the file, wherever it stands', () => {
+    expect(applied('Line', './order')).toBe(
+      twoImports.replace('{ Order } from', '{ Line, Order } from')
+    )
+    expect(applied('Address', './user')).toBe(
+      twoImports.replace('{ User } from', '{ Address, User } from')
+    )
+  })
+
+  it('recognizes a path written with the extension, on several lines', () => {
+    expect(applied('Bolt', './part')).toBe(
+      twoImports.replace('{\n  Part\n} from', '{ Bolt, Part } from')
+    )
+  })
+
   it('adds a new import when none exists for fromPath', () => {
     const original = `
 const foo = 123;

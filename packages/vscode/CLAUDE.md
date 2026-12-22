@@ -35,7 +35,7 @@ VSCode extension providing syntax highlighting, LSP with go-to-definition, compl
 
 - **Two-process model**: Client (`dist/extension.cjs`) in extension host, Server (`dist/server.cjs`) as separate Node process via IPC.
 - **`VscodeAtscriptRepo`** extends `AtscriptRepo` with change/revalidate queues (debounced at 100ms).
-- **Dependency bootstrap**: The server loads `@atscript/core` from the project's `node_modules` (workspace folders first, then the extension's own, empty in the published `.vsix`) through `NODE_PATH`. Nothing is installed: when it is missing, a warning and a retry every 60s (or `Atscript: Restart Language Server`).
+- **Dependency bootstrap**: The server loads `@atscript/core` from the project's `node_modules` (workspace folders first, then the extension's own, empty in the published `.vsix`) through `NODE_PATH`. Nothing is installed: when it is missing or older than `MIN_CORE_VERSION` (`client/core-version.ts`; raise it whenever the server uses new core API), a warning and a retry every 60s (or `Atscript: Restart Language Server`).
 - **Completion trigger characters**: `@`, `.`, `,`, `{`, `'`, `"`.
 
 ## Commands
