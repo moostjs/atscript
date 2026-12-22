@@ -385,7 +385,7 @@ const roundTripped = buildJsonSchema(type)
 `fromJsonSchema` supports the full subset of JSON Schema produced by `buildJsonSchema`, including:
 
 - Object types with `properties` and `required`
-- Arrays with `items`, `minItems`, `maxItems`
+- Arrays with `items`, `minItems`, `maxItems`, `uniqueItems`
 - Tuples (array with `items` as an array and `additionalItems: false`)
 - `patternProperties` (as pattern props)
 - Unions (`anyOf`, `oneOf`)
@@ -395,7 +395,7 @@ const roundTripped = buildJsonSchema(type)
 - Enums (`enum` — converted to union of literals)
 - `title` / `description` (as `@meta.label` / `@meta.description`)
 - Constraints: `minLength`, `maxLength`, `minimum`, `maximum`, `pattern`, `minProperties`, `maxProperties`
-- `$ref` / `$defs` — references are resolved automatically from `$defs` or `definitions`
+- `$ref` / `$defs` — references are resolved automatically from `$defs` or `definitions`, recursive ones too. A reference that leads back to itself with no object or array in between throws
 
 ::: tip Use case: external schemas
 `fromJsonSchema` is useful for importing type definitions from external JSON Schema sources (OpenAPI specs, form generators, etc.) and using them with Atscript's validator at runtime.

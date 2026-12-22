@@ -30,7 +30,7 @@ export declare class Product {
   price: number
   inStock: boolean
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof Product, Product>
+  static type: TAtscriptTypeObject<keyof Product & string, Product>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof Product>
   static toJsonSchema: () => any
@@ -66,6 +66,17 @@ static __navProps: {
 An entry is the class, not a row type: to read it as a row type, take `InstanceType` of the class — of the array's element for a to-many relation (`InstanceType<NavPropsOf<typeof Post>['comments'][number]>`). A navigation property a view inherits from a table declared in another file is written `typeof import("./tables.as").OrderLine` when that table is not in scope in the view's file (see [Interface Extends](#interface-extends)).
 
 A navigation property is a field annotated `@db.rel.to`, `@db.rel.from`, `@db.rel.via` or `@db.rel.store` (a relation resolved by the store: an adapter that reads the related rows itself, without foreign keys). The list is `NAV_PROP_ANNOTATIONS`, exported by `@atscript/core` and, without loading the compiler (run-time or browser code), by `@atscript/core/nav`.
+
+Four more statics name fields by their annotations, each written only when a field has one:
+
+| Static      | Fields                                           | Type                                            |
+| ----------- | ------------------------------------------------ | ----------------------------------------------- |
+| `__pk`      | `@meta.id` (and single-field `@db.index.unique`) | the key's type, an object of several key fields |
+| `__version` | `@db.column.version`                             | the property name                               |
+| `__dim`     | `@db.column.dimension`                           | the property names                              |
+| `__measure` | `@db.column.measure`                             | the property names                              |
+
+They follow the annotations each field has at runtime: inherited fields count, and so do `annotate` blocks, in any file of the build. Like `__flat`, they exist only in the `.d.ts`.
 
 A [writable view](https://db.atscript.dev/views/writable-views) (`@db.view.writable`) also gets `static __write: typeof <Table>`, its `@db.view.for` table, the one a write through the view goes to: the [DB layer](https://db.atscript.dev) types such writes by the table, so a field the view declares itself (a join column, a computed field) is not part of a write. Like `__flat`, it exists only in the `.d.ts`.
 

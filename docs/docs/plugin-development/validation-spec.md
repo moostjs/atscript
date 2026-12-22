@@ -316,7 +316,7 @@ Note: for strings, the messages say "characters"; for arrays, the messages say "
 `@expect.array.uniqueItems` enforces that no two elements in the array are equal. How equality is determined depends on the element type and `@expect.array.key` annotations:
 
 1. **Primitive arrays** (`string[]`, `number[]`) — duplicates are detected by deep equality (JSON serialization).
-2. **Object arrays with `@expect.array.key` fields** — uniqueness is checked by key fields only. Multiple key fields form a composite key.
+2. **Object arrays with `@expect.array.key` fields** — uniqueness is checked by key fields only. Multiple key fields form a composite key. An element that is not an object, or lacks a key field, takes no part: its own validation reports it.
 3. **Object arrays without key fields** — duplicates are detected by deep equality of the whole object.
 
 `@expect.array.key` is a property-level annotation placed on fields **inside** the array element type. It marks which fields form the element's identity. Constraints:
@@ -390,7 +390,7 @@ Accept a configurable maximum number of errors (default: 10). Once exceeded, sto
 
 When a union fails (no branch matches), produce a single top-level error with all branch errors nested in `details` (a discriminated or nullable union may report one branch's errors instead: see [Unions](#unions)). This lets the consumer see exactly why each branch was rejected.
 
-A union nested in its own branches, with many branches each, rejects a value that fails deep down from every branch of every union above it: written out, its details grow exponentially with the depth. The reference validator decides such a union once per value and path within one `validate()` call, so the time stays proportional to the type and the value, and the result and the errors are the same as deciding it each time. The details are complete (nothing is left out): an outcome decided once is one error object wherever it is reported, so the error tree shares those objects and its memory stays proportional to the work. Walking every error of such a tree (or `JSON.stringify` of it) visits a shared error once per place it appears. Ordinary unions produce no shared errors.
+A union nested in its own branches, with many branches each, rejects a value that fails deep down from every branch of every union above it: written out, its details grow exponentially with the depth. The reference validator decides such a union once per value and path within one `validate()` call, so the time stays proportional to the type and the value. The error of a union decided once is reported in every branch that reaches it, with its `details` at the first place only: nothing is left out, and the errors stay small when written out (an error response). Ordinary unions report the details of every branch.
 
 ## Partial Validation
 
@@ -444,6 +444,7 @@ A validator may support a plugin mechanism allowing users to intercept and custo
 - **Input**: the type definition, the value being validated, and a context object
 - **Output**: `true` (accept), `false` (reject), or "no opinion" (fall through to built-in logic)
 - **Execution**: after the optional check, before type dispatch. Plugins run in registration order; the first definitive result wins.
+- **Rejecting without an error**: when validation fails and no error was reported, add one at the root (code `CUSTOM`), so a failure always has an error
 
 Plugins receive access to a context that includes:
 

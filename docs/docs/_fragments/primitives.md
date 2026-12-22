@@ -63,7 +63,7 @@ export interface User {
 
 Use them when the field has a real meaning that is stronger than plain `string`.
 
-Other string extensions include `string.ipv4` and `string.ipv6` for protocol-specific IP address validation, and `string.trimmed`: a string whose surrounding whitespace is removed before validation (the [`@normalize.trim`](/packages/typescript/annotations-reference#normalize-annotations-normalize) normalizer).
+Other string extensions include `string.ipv4` and `string.ipv6` for protocol-specific IP address validation (an IPv6 address may end in an IPv4 one, as in `::ffff:127.0.0.1`; a zone id, as in `fe80::1%eth0`, is refused), and `string.trimmed`: a string whose surrounding whitespace is removed before validation (the [`@normalize.trim`](/packages/typescript/annotations-reference#normalize-annotations-normalize) normalizer).
 
 ### Number Extensions
 

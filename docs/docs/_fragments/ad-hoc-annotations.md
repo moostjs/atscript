@@ -90,6 +90,8 @@ annotate User {
 
 This navigates into the nested `address` structure and annotates its `city` and `street` properties.
 
+A property whose name is quoted is quoted here too: `'first-name'` on its own, `address['zip-code']` in a path.
+
 Two rules decide where a path lands.
 
 **A path into another type is the referrer's own, at exactly that path.** The other type and its other uses are not annotated:

@@ -166,7 +166,7 @@ primitives: {
         documentation: 'Represents an email address.',
         annotations: {
           'expect.pattern': {
-            pattern: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$',
+            pattern: '^[^\\s@]+@[^\\s@][^\\s@.]*\\.[^\\s@]+$',
             message: 'Invalid email format.',
           },
         },

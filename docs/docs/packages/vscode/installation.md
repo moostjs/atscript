@@ -26,6 +26,8 @@ npm install @atscript/core
 ::: tip
 If `@atscript/core` is not found when the extension activates, it will show a warning and automatically retry every 60 seconds. Once you install the dependency, the language server will start on the next retry — no manual reload required.
 
+The extension runs on your project's `@atscript/core`, so the two must match: when the installed version is too old for the extension, a warning names both versions and the language server does not start. Update the package (`npm install @atscript/core@latest`, with your other `@atscript/*` packages), and it starts on the next retry.
+
 You can also trigger an immediate restart via the Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`) → **"Atscript: Restart Language Server"**.
 :::
 

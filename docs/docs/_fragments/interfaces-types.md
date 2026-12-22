@@ -94,6 +94,13 @@ export interface EnvConfig {
 
 That is useful for configuration objects, custom metadata maps, or other flexible records.
 
+### Names
+
+Two kinds of names are compile errors:
+
+- a property named like a member every JavaScript object inherits (`constructor`, `toString`, `valueOf`, …): reading it from data without it would give the inherited member
+- a type named by a reserved word of JavaScript (`delete`, `class`, …): types become classes in the generated code. Property names are free to use them
+
 ## Reuse Types By Reference
 
 ```atscript
@@ -107,6 +114,14 @@ export interface User {
 ```
 
 You can reference other types, self-reference, and use arrays of references naturally.
+
+A recursive type needs an object, an array or a tuple between the type and itself. A union that contains itself directly describes no value that ends, so the compiler reports it:
+
+```atscript
+type Json = string | number | Json[] // fine: through an array
+type A = string | B // Error: Circular type "A": it contains itself with no object, array or tuple in between
+type B = number | A // Error: Circular type "B": …
+```
 
 A reference is the referenced type itself, not a copy: at runtime `User.address` reads its structure and annotations from `Address`, so an [`annotate Address { … }`](/packages/typescript/ad-hoc-annotations) block reaches every place that uses `Address`. A property typed by a reference has its own `?` and its own annotations on top of the type's.
 

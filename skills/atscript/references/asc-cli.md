@@ -42,7 +42,7 @@ In `package.json`:
 
 ## `db sync` subcommand
 
-`asc db sync` ships in `@atscript/typescript` so one `asc` binary covers both codegen and schema sync. It drives the DB adapters from the **separate** `@atscript/db-*` packages (`@atscript/db` repo) and needs a `db` section in `atscript.config.*` plus an installed adapter to do anything. Flags: `--dry-run`, `--yes` (CI), `--force`, `--safe` (skip drops), `-c <path>`.
+`asc db sync` ships in `@atscript/typescript` so one `asc` binary covers both codegen and schema sync. It drives the DB adapters from the **separate** `@atscript/db-*` packages (`@atscript/db` repo) and needs a `db` section in `atscript.config.*` plus an installed adapter to do anything. Flags: `--dry-run`, `--yes` (CI; without it a destructive plan prompts, and stdin closed without an answer → nothing applied, exit `1`), `--force`, `--safe` (skip drops), `-c <path>`.
 
 CI-grade plan output (all plan-only — never apply):
 

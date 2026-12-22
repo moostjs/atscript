@@ -189,7 +189,7 @@ After safe validation, errors are available on `validator.errors`. Each error (`
 | `code`    | Stable UPPER_SNAKE code (see [Error Codes](#error-codes)); `CUSTOM` for a plugin error reported without a code                            |
 | `params`  | The values the message needs: limits, expected type, pattern, allowed values (JSON-safe; input copied into them is cut at 100 characters) |
 | `custom`  | `true` when `message` is app text (an annotation's message argument, `@expect.message`, a plugin's own message)                           |
-| `details` | The errors of each branch, for a union error                                                                                              |
+| `details` | The errors of each branch, for a union error (a nested union repeated in several branches: at its first place only)                         |
 
 ## Error Codes
 
@@ -370,6 +370,8 @@ const requirePositiveAmount: TValidatorPlugin = (ctx, def, value) => {
   return undefined
 }
 ```
+
+A plugin that returns `false` without calling `ctx.error()` rejects the value too. When nothing else reported an error, the validator adds one at the root: `Invalid value`, code `CUSTOM`.
 
 Give the error a code so apps can translate it by code:
 

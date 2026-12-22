@@ -1,6 +1,6 @@
 # Config
 
-`atscript.config.{ts,mts,cts,js,mjs,cjs}` at project root. Discovered by walking up from any `.as` file.
+`atscript.config.{ts,mts,cts,js,mjs,cjs}` at project root. Discovered by walking up from any `.as` file. Several in one folder: the first of `.js`, `.mjs`, `.cjs`, `.ts`, `.mts`, `.cts` wins, one warning names the ignored ones — keep one.
 
 ## `defineConfig`
 
@@ -26,7 +26,7 @@ TS configs (`.ts` / `.mts` / `.cts`) are bundled with rolldown before each load 
 | ------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `rootDir`     | `string`                            | Base dir; `include`/`exclude`/`entries`/`outDir` resolve against it. Relative = relative to the config file's dir (CLI from any subfolder, bundler, editor alike). Default: the config file's dir; no config file → CLI cwd / bundler `root`. |
 | `include`     | `string[]`                          | Globs of `.as` to parse. Default: `['**/*.as']`.                                                     |
-| `exclude`     | `string[]`                          | Globs to skip. Default: `['node_modules']`.                                                          |
+| `exclude`     | `string[]`                          | Globs to skip. Default: `['**/node_modules/**']`; your list replaces it.                                                          |
 | `generated`   | `string[]`                          | Globs (relative to `rootDir`, or absolute) of `.as` files a tool/plugin writes. Their own uses of a type don't count for the unreachable-`annotate` warning (they can't import the app's block file); read from the block file's config (build = editor). App files using the type directly still warn; files reaching it only via generated types aren't checked → import the block file at startup. Entry = files (dir → `/**`); `**` skips dot files; never a negation (`!`/`#` literal). Plugins add entries via `config()` → `{ generated: [...] }` (concatenated with the user's, same resolution). |
 | `entries`     | `string[]`                          | Explicit entry files (relative to `rootDir`) — replaces glob discovery. Used by `prepareFixtures()`. |
 | `outDir`      | `string`                            | Where generated outputs go. Default: next to sources.                                                |

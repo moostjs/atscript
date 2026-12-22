@@ -17,17 +17,17 @@ export default defineConfig({
 
 ### Options
 
-| Option              | Type                                | Default                 | Description                                                                                                                                                                                                                                 |
-| ------------------- | ----------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rootDir`           | `string`                            | Config file's directory | Directory containing your `.as` files. A relative path is relative to the config file's directory, wherever `asc`, the bundler or the editor runs from                                                                                      |
-| `include`           | `string[]`                          | `['**/*.as']`           | Glob patterns for `.as` files to compile. Exclude test-fixture directories (`**/test/**`, `**/__test__/**`, `**/__tests__/**`) — see [Testing Fixtures](/packages/typescript/testing-fixtures) for the dedicated fixture-compilation helper |
-| `exclude`           | `string[]`                          | `['node_modules']`      | Glob patterns to ignore                                                                                                                                                                                                                     |
-| `generated`         | `string[]`                          | —                       | `.as` files a tool or plugin generates — see [`generated`](#generated)                                                                                                                                                                      |
-| `format`            | `string`                            | Plugin-dependent        | Default output format for [CLI](/packages/typescript/cli). The TypeScript plugin supports `'dts'` (type declarations) and `'js'` (runtime code); defaults to `dts` when omitted                                                             |
-| `unknownAnnotation` | `'error' \| 'warn' \| 'allow'`      | `'error'`               | How to handle annotations not defined in config                                                                                                                                                                                             |
-| `plugins`           | `TAtscriptPlugin[]`                 | `[]`                    | Active plugins                                                                                                                                                                                                                              |
-| `annotations`       | `object`                            | —                       | Custom annotation definitions (see [Custom Annotations](/packages/typescript/custom-annotations))                                                                                                                                           |
-| `models`            | `() => unknown \| Promise<unknown>` | —                       | Extra Atscript models for [`asc db sync`](/packages/typescript/cli#models-that-ship-inside-packages), on top of the compiled `.as` files                                                                                                    |
+| Option              | Type                                | Default                  | Description                                                                                                                                                                                                                                 |
+| ------------------- | ----------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rootDir`           | `string`                            | Config file's directory  | Directory containing your `.as` files. A relative path is relative to the config file's directory, wherever `asc`, the bundler or the editor runs from                                                                                      |
+| `include`           | `string[]`                          | `['**/*.as']`            | Glob patterns for `.as` files to compile. Exclude test-fixture directories (`**/test/**`, `**/__test__/**`, `**/__tests__/**`) — see [Testing Fixtures](/packages/typescript/testing-fixtures) for the dedicated fixture-compilation helper |
+| `exclude`           | `string[]`                          | `['**/node_modules/**']` | Glob patterns to ignore                                                                                                                                                                                                                     |
+| `generated`         | `string[]`                          | —                        | `.as` files a tool or plugin generates — see [`generated`](#generated)                                                                                                                                                                      |
+| `format`            | `string`                            | Plugin-dependent         | Default output format for [CLI](/packages/typescript/cli). The TypeScript plugin supports `'dts'` (type declarations) and `'js'` (runtime code); defaults to `dts` when omitted                                                             |
+| `unknownAnnotation` | `'error' \| 'warn' \| 'allow'`      | `'error'`                | How to handle annotations not defined in config                                                                                                                                                                                             |
+| `plugins`           | `TAtscriptPlugin[]`                 | `[]`                     | Active plugins                                                                                                                                                                                                                              |
+| `annotations`       | `object`                            | —                        | Custom annotation definitions (see [Custom Annotations](/packages/typescript/custom-annotations))                                                                                                                                           |
+| `models`            | `() => unknown \| Promise<unknown>` | —                        | Extra Atscript models for [`asc db sync`](/packages/typescript/cli#models-that-ship-inside-packages), on top of the compiled `.as` files                                                                                                    |
 
 ### `generated`
 
@@ -77,11 +77,11 @@ plugins: [ts({ jsonSchema: 'lazy' })]
 
 Controls how JSON Schema support is handled in generated code. On the frontend, pulling in the `buildJsonSchema` function adds unnecessary weight when you don't need it — so Atscript lets you choose the right trade-off for your use case.
 
-| Value               | Import added                                                 | `toJsonSchema()` behavior                                                                                                          |
-| ------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `false` _(default)_ | None                                                         | Throws a runtime error                                                                                                             |
-| `'lazy'`            | `buildJsonSchema` imported                                   | Computed on first call, cached until the next metadata write                                                                       |
-| `'bundle'`          | `bundledSchemaOf` (with `buildJsonSchema` as its fallback)   | Pre-computed at build time, embedded as static JSON (built at runtime instead when the loaded `annotate` blocks differ, see below) |
+| Value               | Import added                                               | `toJsonSchema()` behavior                                                                                                          |
+| ------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `false` _(default)_ | None                                                       | Throws a runtime error                                                                                                             |
+| `'lazy'`            | `buildJsonSchema` imported                                 | Computed on first call, cached until the next metadata write                                                                       |
+| `'bundle'`          | `bundledSchemaOf` (with `buildJsonSchema` as its fallback) | Pre-computed at build time, embedded as static JSON (built at runtime instead when the loaded `annotate` blocks differ, see below) |
 
 ```javascript
 // Default — no JSON schema overhead (best for frontend)
@@ -109,11 +109,11 @@ The [`buildJsonSchema` options](/packages/typescript/json-schema#options) the ge
 plugins: [ts({ jsonSchema: 'bundle', jsonSchemaOptions: { closed: true } })]
 ```
 
-| Option        | Default | Effect                                                        |
-| ------------- | ------- | ------------------------------------------------------------- |
-| `closed`      | `false` | `additionalProperties: false` on every object                 |
+| Option        | Default | Effect                                                       |
+| ------------- | ------- | ------------------------------------------------------------ |
+| `closed`      | `false` | `additionalProperties: false` on every object                |
 | `annotations` | `true`  | `@meta.description` → `description`, `@meta.label` → `title` |
-| `enums`       | `true`  | A union of literals → `enum`                                  |
+| `enums`       | `true`  | A union of literals → `enum`                                 |
 
 The `strict` option (LLM tool schemas) is not a plugin option: pass it to `buildJsonSchema()` at runtime. See [Strict LLM tool schemas](/packages/typescript/json-schema#strict-llm-tool-schemas).
 
@@ -141,6 +141,7 @@ Even with `exampleData: false`, you can import `createDataFromAnnotatedType` fro
 
 ```typescript
 import { createDataFromAnnotatedType } from '@atscript/typescript/utils'
+
 import { Product } from './product.as'
 
 const example = createDataFromAnnotatedType(Product, { mode: 'example' })

@@ -70,8 +70,8 @@ Write `.as` files generated from another source (OpenAPI document, DB schema, pr
 
 ### `resolve(id)` / `load(id)`
 
-- `resolve(id)` — import specifier → absolute URI / stable ID. Return `undefined` to fall through to default resolution.
-- `load(id)` — source text for a resolved ID. Use for virtual `.as` (schema registry, DB, …).
+- `resolve(id)` — called with (a) an import specifier that is not a path, as written (`@models/user`, `virtual:types`) → return an absolute path / file URL (`.as` optional), or another package specifier; (b) the ID (file URL) of a document being opened. Return `undefined` to fall through to default resolution. Generated code keeps the specifier as written → the bundler (`resolve.alias`) and `tsconfig` `paths` need the SAME alias.
+- `load(id)` — source text for a resolved ID (`''` is a text). Use for virtual `.as` (schema registry, DB, …) or preprocessing; honoured by `asc` / `build()` and the bundler plugin.
 
 Document IDs of files are file URLs, `pathToFileURL(absPath).href`, in every host (a space, `%`, `#`, non-ASCII percent-encoded). Path from an ID: `fileUriToPath(doc.id)` (`@atscript/core`), never `slice(7)`. Non-file IDs need `resolve` to return a stable string.
 
@@ -82,7 +82,7 @@ Called after parse + semantic-node registration. Returns `Promise<void> | void`.
 - Synthesizing virtual properties (e.g. `@db.rel.via` reads the relation table, injects synthetic fields).
 - Recording relationships for `buildEnd`.
 
-Never mutate destructively — append, don't delete. Unexpected mutations break snapshot tests and the LSP. Runs once, when the document is first opened: report problems from `diagnostics`, not here.
+Never mutate destructively — append, don't delete. Unexpected mutations break snapshot tests and the LSP. Runs after every parse: first open, and each change of the document's text (new nodes each time; never twice for the same nodes) — not when another document changes: report problems from `diagnostics`, not here.
 
 ### `diagnostics(doc)`
 

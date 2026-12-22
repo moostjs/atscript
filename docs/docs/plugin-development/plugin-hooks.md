@@ -8,7 +8,7 @@ This page documents all eight hooks in the `TAtscriptPlugin` interface — their
 | -------------------------------- | ----------------------- | ------------------------------ | ------------------------------------ |
 | `config(config)`                 | At startup (once)       | `TAtscriptConfig \| undefined` | Sequential, merged with `defu`       |
 | `buildStart(config)`             | Before discovery        | `void`                         | Sequential, all plugins called       |
-| `resolve(id)`                    | Opening a document      | `string \| undefined`          | Sequential, last non-undefined wins  |
+| `resolve(id)`                    | Opening or importing    | `string \| undefined`          | Sequential, last non-undefined wins  |
 | `load(id)`                       | Loading source content  | `string \| undefined`          | Sequential, first non-undefined wins |
 | `onDocument(doc)`                | After parsing           | `void`                         | Sequential, all plugins called       |
 | `diagnostics(doc)`               | Computing diagnostics   | `TMessages \| undefined`       | Sequential, messages concatenated    |
@@ -141,7 +141,10 @@ export const schemaPlugin = (options: { source: string; output: string }) =>
 resolve?(id: string): Promise<string | undefined> | string | undefined
 ```
 
-Called when the repo opens a document or resolves an import. Allows you to remap module IDs — useful for virtual modules, path aliases, or rewriting import paths.
+Allows you to remap module IDs — useful for virtual modules, path aliases, or rewriting import paths. Called with:
+
+- **an import specifier that is not a path** (`@models/user`, `virtual:generated-types`), as written, before it is looked up as a package. Return an absolute path or a file URL, with or without the `.as` extension, to name the imported document; return another specifier to look that one up as a package. Relative imports (`./user`) are resolved without the hook.
+- **the ID of a document being opened** (its file URL), before `load()`.
 
 **Execution**: All plugins are called. The last non-`undefined` return wins. If all plugins return `undefined`, the original ID is used.
 
@@ -165,13 +168,17 @@ resolve(id) {
 }
 ```
 
+::: warning The bundler and TypeScript need the same alias
+The hook tells Atscript which document an import names. The generated `.as.js` and `.as.d.ts` keep the specifier as written (`import { User } from '@models/user.as'`), so configure the same alias in your bundler (`resolve.alias` in Vite and Rolldown) and in `compilerOptions.paths` of your `tsconfig.json`.
+:::
+
 ## load()
 
 ```typescript
 load?(id: string): Promise<string | undefined> | string | undefined
 ```
 
-Called to get the source content for a document. Allows plugins to provide virtual file content without a real file on disk.
+Called to get the source content for a document. Allows plugins to provide virtual file content without a real file on disk. The `asc` CLI, `build()` and the bundler plugin read every `.as` file this way; the VSCode extension takes the text of an open file from the editor.
 
 **Execution**: Plugins are called sequentially. The first to return a non-`undefined` string wins (early exit). If no plugin provides content, the file is read from disk.
 
@@ -205,9 +212,9 @@ load(id) {
 onDocument?(doc: AtscriptDoc): Promise<void> | void
 ```
 
-Called after a document is parsed and its AST is fully built. All plugins receive the call in sequence — there is no early exit.
+Called after a document is parsed and its AST is fully built: when the document is first opened, and again after each change of its text (an edit in the editor, a hot update), which builds a new AST. All plugins receive the call in sequence — there is no early exit.
 
-**Use cases**: Post-parse processing, injecting virtual properties, patching the AST. To report problems, use [`diagnostics()`](#diagnostics): `onDocument()` runs once, when the document is first opened, so a message recorded here is not computed again when the document or a document it reads changes.
+**Use cases**: Post-parse processing, injecting virtual properties, patching the AST. To report problems, use [`diagnostics()`](#diagnostics): `onDocument()` does not run again when another document changes, so a message recorded here goes stale when it depends on one.
 
 **Example — Add computed fields:**
 

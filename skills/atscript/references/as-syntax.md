@@ -140,6 +140,10 @@ export interface Order {
 
 Inline `{ … }` valid anywhere a type is. Merged with parent annotations at runtime.
 
+**Names (compile errors):** a prop named like an `Object.prototype` member (`constructor`, `toString`, `valueOf`, `hasOwnProperty`, `__proto__`, …), at any depth; a type named by a JS reserved word (`interface delete`; as prop names they are fine).
+
+**Self-containing unions (compile error)** `Circular type "A": it contains itself with no object, array or tuple in between`: `type A = string | B`, `type B = number | A`. Recurse through a field, an array or a tuple (`type Json = string | Json[]`).
+
 ## Pattern properties
 
 ```atscript
@@ -195,6 +199,7 @@ annotate MyInterface {
   age
   @label 'Mutated City'
   address.city        // dotted paths reach into nested objects
+                      // quoted props: 'first-name', address['zip-code']
 }
 
 // Non-mutating — leaves MyInterface alone, exports a new merged view.

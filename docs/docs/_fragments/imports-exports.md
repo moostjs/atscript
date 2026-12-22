@@ -108,6 +108,8 @@ When Atscript encounters a bare import specifier (one that doesn't start with `.
 
 4. If no `exports` match, it falls back to looking for the file directly at `node_modules/<package>/<subpath>.as`.
 
+A config plugin can map a specifier to a file before this lookup — a path alias such as `@models/user`, or a virtual module — with its [`resolve()` hook](/plugin-development/plugin-hooks#resolve). Your bundler and TypeScript need the same alias.
+
 ### Publishing Packages with .as Files
 
 To publish a package that exports `.as` files, declare them in `package.json` using the standard `exports` field with an `"atscript"` condition:

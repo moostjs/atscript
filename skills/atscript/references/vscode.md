@@ -24,8 +24,8 @@ No configuration needed — walks up from the open `.as` to find `atscript.confi
   - Annotation arguments: `values` enums, `true`/`false`, type names for `ref` args, fields inside `query` / `expr` / `order` backticks (plus `coalesce(`, `+ - * /`, `asc` / `desc` by position) and field-path strings — scoped by the spec's `fieldScope` / `refFilter` hooks ([annotations.md](annotations.md#custom-annotations)).
 - **Hover** — annotation → `AnnotationSpec.description`; type reference → its documentation + the named type's type-level annotations as the build reads them (its own, its `annotate` blocks' over them, any file).
 - **Go-to-definition** — cross-file, through `export annotate` re-exports to the declaration.
-- **Find-references** — all usages of a type/primitive.
-- **Rename** — refactor-safe across all `.as`.
+- **Find-references** — all usages of a type or property.
+- **Rename** — types and properties, across all `.as`: a property by what each place resolves to (type paths, `annotate` entries, `ref` / query / field-path arguments; through `extends`, aliases, `as` copies), same-named props of other types untouched.
 - **Signature help** — inside annotation args, shows expected parameter types. Triggers: `,` and space.
 - **Generate on save** — runs `BuildRepo.write({ format: DEFAULT_FORMAT })` whenever a `.as` is saved. The TS plugin treats `DEFAULT_FORMAT` like `'dts'`, so only `.as.d.ts` is written (plus `atscript.d.ts` via `buildEnd`). Runtime `.as.js` is **not** emitted on save — bundlers via `unplugin-atscript` produce that.
 
@@ -65,9 +65,11 @@ Extension needs `@atscript/core` at runtime. Resolution order:
 
 If neither resolves, the extension shows a warning ("`@atscript/core` not found … Retrying in 60s") and re-checks every 60 seconds. No global lookup, no bundled fallback, no auto-install prompt. Install `@atscript/core` in the workspace to enable the LSP.
 
+A project core older than the extension needs → warning naming both versions, server not started, same 60 s re-check. Update `@atscript/core` (all `@atscript/*` together).
+
 ## Troubleshooting
 
-- **Highlighting works but no diagnostics / completions** — server failed to start. Open _Output → Atscript Language Server_.
+- **Highlighting works but no diagnostics / completions** — `@atscript/core` missing or too old (see the warning), or the server failed to start. Open _Output → Atscript Language Server_.
 - **Completions missing for a new plugin annotation** — save the config; if the plugin is a package you just rebuilt, run _Atscript: Restart Language Server_.
 - **`atscript.d.ts` not regenerating** — run `npx asc -f dts`, or save any `.as` to trigger the built-in on-save build.
 - **Wrong config picked up in a monorepo** — server walks up from the open `.as`. Place `atscript.config.*` at the package root (picked up without a restart).

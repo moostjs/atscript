@@ -90,11 +90,13 @@ Diagnostics update automatically when related files change. If you modify a type
 
 ### Find References
 
-Right-click a type or interface name and select **"Find All References"** to see every usage across the workspace.
+Right-click a type, interface or property name and select **"Find All References"** to see every usage across the workspace.
 
 ### Rename Symbol
 
-Right-click a type or interface name and select **"Rename Symbol"** (`F2`) to rename it and update all references across files.
+Right-click a type, interface or property name and select **"Rename Symbol"** (`F2`) to rename it and update all references across files.
+
+A property is followed wherever it is named: type paths (`User.address.city`), `annotate` entries, and annotation arguments that name fields — also through interfaces that extend its own, type aliases and `annotate … as` copies. A property of the same name in another type is left alone. When a path names the properties of several types at once — `U.name` with `type U = A | B`, or a merge `A & B` of two types having it —, renaming one of them renames them all.
 
 ## Hover Information
 

@@ -100,6 +100,8 @@ npx asc db sync --format markdown --out schema-plan.md
 npx asc db sync --format json
 ```
 
+A destructive plan asks for confirmation. When stdin closes without an answer (a CI job without `--yes`), nothing is applied and the command exits `1`.
+
 ### The inventory must be complete
 
 A sync plan is a diff between your `.as` models and the live schema — so a model the CLI failed to load looks exactly like a table you deleted, and the plan proposes dropping it. The inventory is every exported type carrying `@db.table`, `@db.view` or `@db.view.for` — a view declared with only `@db.view.for` is a managed view, exactly as `DbSpace.get()` treats it. `asc db sync` refuses to plan from a partial inventory:

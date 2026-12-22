@@ -15,7 +15,7 @@ Create `atscript.config.js` in your project root. Supported formats:
 - `atscript.config.mts` - TypeScript ESM
 - `atscript.config.cts` - TypeScript CommonJS
 
-A TypeScript config is bundled with rolldown when it is loaded (with the local files it imports; packages are imported as usual); a JavaScript one is imported as it is. The bundled copy goes into `node_modules/.atscript-temp/` of the nearest `node_modules` folder (beside the config only when there is none), where linters, formatters and git do not see it, and is removed when the load ends. A config that fails to load (a syntax error, a package it imports that is not installed or not built yet, or code that throws) stops `asc` with an error and fails the bundler plugin's build, dev server and test run; the editor falls back to the built-in config until the file changes. When several config files exist in the same directory, the first one in the order above is used (JavaScript variants before TypeScript ones).
+A TypeScript config is bundled with rolldown when it is loaded (with the local files it imports; packages are imported as usual); a JavaScript one is imported as it is. The bundled copy goes into `node_modules/.atscript-temp/` of the nearest `node_modules` folder (beside the config only when there is none), where linters, formatters and git do not see it, and is removed when the load ends. A config that fails to load (a syntax error, a package it imports that is not installed or not built yet, or code that throws) stops `asc` with an error and fails the bundler plugin's build, dev server and test run; the editor falls back to the built-in config until the file changes. When several config files exist in the same directory, the first one in the order above is used (JavaScript variants before TypeScript ones), and a warning names the ignored ones.
 
 ## defineConfig Helper
 
@@ -70,11 +70,11 @@ Entries are never negations — list files to skip in `exclude`.
 #### `exclude`
 
 - **Type:** `string[]`
-- **Default:** `['node_modules']`
-- **Description:** Glob patterns for files to exclude
+- **Default:** `['**/node_modules/**']` (every `node_modules` folder, nested ones too)
+- **Description:** Glob patterns for files to exclude. Your list replaces the default: keep `'**/node_modules/**'` in it when `include` can match files of installed packages
 
 ```javascript
-exclude: ['**/temp/**', '**/*.draft.as']
+exclude: ['**/node_modules/**', '**/temp/**', '**/*.draft.as']
 ```
 
 #### `generated`
@@ -204,7 +204,7 @@ The format is an open string field - each plugin decides which formats to suppor
 - **VSCode extension**: Uses this setting to determine what files to generate on save
 - **asc CLI**: Uses this setting by default (overridden by `-f` flag if provided)
 - **unplugin-atscript**: Ignores this setting (always generates what the bundler needs)
-  :::
+:::
 
 #### `outDir`
 

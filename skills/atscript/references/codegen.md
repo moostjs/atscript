@@ -43,7 +43,7 @@ export declare class User {
   name: string
 
   static __is_atscript_annotated_type: true
-  static type: TAtscriptTypeObject<keyof User, User>
+  static type: TAtscriptTypeObject<keyof User & string, User>
   static metadata: TMetadataMap<AtscriptMetadata>
   static validator: (opts?: Partial<TValidatorOptions>) => Validator<typeof User>
   static toJsonSchema: () => any
@@ -56,6 +56,8 @@ For `export type X = …` aliases: `export type X = …` plus a `declare namespa
 DB entities (`@db.table` / `@db.view` / `@db.view.for`) also get `static __flat` / `__ownProps` — dot-path → type maps the DB layer uses for filters, `$select`, `$sort` (`FlatOf<T>` / `OwnPropsOf<T>` in `@atscript/typescript/utils` read them): intermediate paths `never`, `@db.json` fields `string`, and optional entries `<type> | null` (`"address.zip"?: string | null` — the DB layer treats optional as nullable in filters; instance props stay `zip?: string`).
 
 Nav props (`@db.rel.to` / `.from` / `.via`, and `.store`: a relation resolved by the store, an adapter that reads the related rows itself, without foreign keys) are listed in `__flat` with nothing below them (`"author"?: never`; the target's paths live in its own `__flat`), left out of `__ownProps`, and listed in `static __navProps` as the target table's class (`"author"?: typeof Author`, `"comments": (typeof Comment)[]`, so relation filters / `$with` controls are typed by the target's statics; read an entry as a row type with `InstanceType`, a to-many one indexed first: `InstanceType<NavPropsOf<typeof Post>['comments'][number]>`). An inherited nav prop whose table is not in scope in the view's file is written `typeof import("./tables.as").OrderLine` (rule below). The list: `NAV_PROP_ANNOTATIONS` from `@atscript/core`, or from `@atscript/core/nav` in run-time/browser code (no compiler loaded).
+
+By field annotation (own, inherited or written by an `annotate` block in any file of the build; type-only, absent when no field has it): `static __pk` (type of the `@meta.id` field(s) and single-field `@db.index.unique` ones; `PrimaryKeyOf<T>` reads it), `static __version: "<prop>"` (`@db.column.version`), `static __dim` / `__measure` (prop names of `@db.column.dimension` / `.measure`).
 
 A `@db.view.writable` view also gets `static __write: typeof <its @db.view.for table>` (type-only): the DB layer types writes through the view by that table.
 

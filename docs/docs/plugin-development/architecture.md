@@ -129,9 +129,9 @@ Default config (built-in primitives + @expect.* + @meta.* + @emit.*)
 
 Called at the start of a build (the `asc` CLI, `build()`, and every build of the bundler plugin), with the final config, before any `.as` file is discovered or read. Use this to write `.as` files generated from another source. The VSCode extension does not call it. See [buildStart()](/plugin-development/plugin-hooks#buildstart).
 
-### 3. `resolve(id)` — When Opening a Document
+### 3. `resolve(id)` — When Opening or Importing a Document
 
-Called for each document ID. Plugins can remap paths (e.g., virtual modules, aliases). All plugins are called; the last non-`undefined` return wins.
+Called for each document ID, and for each import specifier that is not a path (`@models/user`). Plugins can remap paths (e.g., virtual modules, aliases). All plugins are called; the last non-`undefined` return wins.
 
 A file's document ID is its file URL, `pathToFileURL(path).href`, in every host (`asc`, the bundler plugin, the editor): percent-encoded for a space, `%`, `#`, `~`, brackets or non-ASCII characters. Get a document's path with `fileUriToPath(doc.id)` from `@atscript/core` rather than cutting off `file://`, and build an ID with `pathToFileURL(path).href` (for `getDoc()`, say).
 
@@ -141,7 +141,7 @@ Called to provide file content. The first plugin to return a string wins. If no 
 
 ### 5. `onDocument(doc)` — After Parsing
 
-Called after a document is parsed and its AST is built. All plugins receive the call in sequence. Use this to inject virtual properties or transform the AST.
+Called after a document is parsed and its AST is built, again after each change of its text. All plugins receive the call in sequence. Use this to inject virtual properties or transform the AST.
 
 ### 6. `diagnostics(doc)` — With the Document's Diagnostics
 
