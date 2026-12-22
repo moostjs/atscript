@@ -1,6 +1,9 @@
 ---
 layout: home
 
+title: 'Atscript: one model for TypeScript types, validation and database'
+titleTemplate: false
+
 hero2:
   kicker: 'One model. Types · DB · UI.'
   text: 'Define your data once.'

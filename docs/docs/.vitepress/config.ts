@@ -298,6 +298,14 @@ const atscriptGrammar = {
 }
 
 export default defineConfig({
+  sitemap: { hostname: 'https://atscript.dev' },
+  // One address per page for search engines: the same as in the sitemap.
+  transformHead: ({ pageData }) => {
+    if (pageData.isNotFound) return []
+    const path = pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
+    return [['link', { rel: 'canonical', href: `https://atscript.dev/${path}` }]]
+  },
+
   title: 'Atscript',
   description:
     'Define your models once — get TypeScript types, runtime validation, and DB metadata from a single .as model',
