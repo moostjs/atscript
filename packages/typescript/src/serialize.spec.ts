@@ -1166,7 +1166,7 @@ describe('ref serialization', () => {
   // them so downstream JSON.parse succeeds. Previously asserted by a bug report against
   // `serializeFormSchema` (which is a pure delegate to serializeAnnotatedType).
   it('emits JSON-safe backslash escapes for regex-bearing metadata', () => {
-    const EMAIL_REGEX = '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$'
+    const EMAIL_REGEX = '^[^\\s@]+@[^\\s@][^\\s@.]*\\.[^\\s@]+$'
     const source = defineAnnotatedType('object').prop(
       'email',
       defineAnnotatedType()

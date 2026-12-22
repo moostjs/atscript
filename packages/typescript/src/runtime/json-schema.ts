@@ -971,7 +971,8 @@ function applyUnionConstraints(
  * `buildJsonSchema(fromJsonSchema(schema))` preserves structure and constraints.
  *
  * Supports the JSON Schema subset produced by `buildJsonSchema` plus
- * common extensions like `oneOf` (treated as union) and `enum` (union of literals).
+ * common extensions like `oneOf` (treated as union) and `enum` (union of literals). A `$ref`
+ * that leads back to itself with no object or array in between throws.
  *
  * @example
  * ```ts
@@ -987,6 +988,20 @@ function applyUnionConstraints(
 export function fromJsonSchema(schema: TJsonSchema): TAtscriptAnnotatedType {
   const defsSource = schema.$defs || schema.definitions || {}
   const resolved = new Map<string, TAtscriptAnnotatedType>()
+  /** The references being resolved with no object or array between them and the current schema. */
+  let direct = new Set<string>()
+  /** {@link convert} of a schema below an object or an array: a value may recurse through it. */
+  const convertBelow = (s: TJsonSchema): TAtscriptAnnotatedType => {
+    const outer = direct
+    direct = new Set()
+    const type = convert(s)
+    direct = outer
+    return type
+  }
+
+  /** A node of its own over `type` (a `$ref`'s, perhaps not filled yet), for one use of it. */
+  const useOf = (type: TAtscriptAnnotatedType): TAnnotatedTypeHandle =>
+    defineAnnotatedType().type(type).over([type])
 
   /** `title` → `@meta.label`, `description` → `@meta.description` (not on a shared `$ref`). */
   const convert = (s: TJsonSchema): TAtscriptAnnotatedType => {
@@ -1008,18 +1023,38 @@ export function fromJsonSchema(schema: TJsonSchema): TAtscriptAnnotatedType {
 
     if (s.$ref) {
       const refName = s.$ref.replace(/^#\/(\$defs|definitions)\//, '')
-      if (resolved.has(refName)) {
-        return resolved.get(refName)!
+      if (direct.has(refName)) {
+        throw new Error(`Circular $ref: ${s.$ref}`)
       }
-      if (defsSource[refName]) {
-        // Insert placeholder before recursion to handle circular $refs
-        const placeholder = defineAnnotatedType().designType('any').$type
-        resolved.set(refName, placeholder)
-        const type = convert(defsSource[refName])
+      const known = resolved.get(refName)
+      if (known) {
+        return known
+      }
+      const source = defsSource[refName] as TJsonSchema | undefined
+      if (!source) {
+        throw new Error(`Unresolvable $ref: ${s.$ref}`)
+      }
+      direct.add(refName)
+      let type: TAtscriptAnnotatedType
+      if (source.$ref) {
+        // (another name of the definition it refers to)
+        type = convert(source)
         resolved.set(refName, type)
-        return type
+      } else {
+        // The node the references below it (a recursive type) hold: filled in place.
+        const node = defineAnnotatedType()
+        type = node.$type
+        resolved.set(refName, type)
+        const built = convert(source)
+        Object.assign(type.type, built.type)
+        node.copyMetadata(built.metadata)
       }
-      throw new Error(`Unresolvable $ref: ${s.$ref}`)
+      direct.delete(refName)
+      return type
+    }
+
+    if (s.not && Object.keys(s.not).length === 0) {
+      return defineAnnotatedType().designType('never').tags('never').$type
     }
 
     if ('const' in s) {
@@ -1042,6 +1077,7 @@ export function fromJsonSchema(schema: TJsonSchema): TAtscriptAnnotatedType {
       for (const item of s.anyOf) {
         handle.item(convert(item))
       }
+      annotateKeyCounts(handle, s)
       return handle.$type
     }
 
@@ -1050,6 +1086,15 @@ export function fromJsonSchema(schema: TJsonSchema): TAtscriptAnnotatedType {
       for (const item of s.oneOf) {
         handle.item(convert(item))
       }
+      annotateKeyCounts(handle, s)
+      return handle.$type
+    }
+
+    const keyCounts = s.minProperties !== undefined || s.maxProperties !== undefined
+    if (keyCounts && s.allOf?.length === 1 && !s.type) {
+      // (a use of a `$defs` entry with key counts of its own, as `buildJsonSchema` writes it)
+      const handle = useOf(convert(s.allOf[0]))
+      annotateKeyCounts(handle, s)
       return handle.$type
     }
 
@@ -1075,24 +1120,22 @@ export function fromJsonSchema(schema: TJsonSchema): TAtscriptAnnotatedType {
       if (s.properties) {
         for (const [key, propSchema] of Object.entries(s.properties)) {
           const optional = !required.has(key)
-          const propType = convert(
+          const propType = convertBelow(
             optional ? withoutNullType(propSchema as TJsonSchema) : (propSchema as TJsonSchema)
           )
+          // (a `$ref`'s node is shared: optional is this use of it only)
+          const shared = optional && (propSchema as TJsonSchema).$ref
+          const node = shared ? useOf(propType).$type : propType
           if (optional) {
-            propType.optional = true
+            node.optional = true
           }
-          handle.prop(key, propType)
+          handle.prop(key, node)
         }
       }
       for (const [pattern, propSchema] of Object.entries(s.patternProperties ?? {})) {
-        handle.propPattern(compilePattern(pattern), convert(propSchema as TJsonSchema))
+        handle.propPattern(compilePattern(pattern), convertBelow(propSchema as TJsonSchema))
       }
-      if (typeof s.minProperties === 'number') {
-        handle.annotate('expect.minKeys', { count: s.minProperties })
-      }
-      if (typeof s.maxProperties === 'number') {
-        handle.annotate('expect.maxKeys', { count: s.maxProperties })
-      }
+      annotateKeyCounts(handle, s)
       return handle.$type
     }
 
@@ -1100,17 +1143,22 @@ export function fromJsonSchema(schema: TJsonSchema): TAtscriptAnnotatedType {
       if (Array.isArray(s.items)) {
         const handle = defineAnnotatedType('tuple')
         for (const item of s.items) {
-          handle.item(convert(item))
+          handle.item(convertBelow(item))
         }
         return handle.$type
       }
-      const itemType = s.items ? convert(s.items) : defineAnnotatedType().designType('any').$type
+      const itemType = s.items
+        ? convertBelow(s.items)
+        : defineAnnotatedType().designType('any').$type
       const handle = defineAnnotatedType('array').of(itemType)
       if (typeof s.minItems === 'number') {
         handle.annotate('expect.minLength', { length: s.minItems })
       }
       if (typeof s.maxItems === 'number') {
         handle.annotate('expect.maxLength', { length: s.maxItems })
+      }
+      if (s.uniqueItems === true) {
+        handle.annotate('expect.array.uniqueItems', true)
       }
       return handle.$type
     }
@@ -1182,6 +1230,16 @@ function withoutNullType(s: TJsonSchema): TJsonSchema {
   }
   const types = s.type.filter((t: string) => t !== 'null')
   return { ...s, type: types.length === 1 ? types[0] : types }
+}
+
+/** Maps `minProperties` / `maxProperties` onto `@expect.minKeys` / `maxKeys`. */
+function annotateKeyCounts(handle: TAnnotatedTypeHandle, s: TJsonSchema): void {
+  if (typeof s.minProperties === 'number') {
+    handle.annotate('expect.minKeys', { count: s.minProperties })
+  }
+  if (typeof s.maxProperties === 'number') {
+    handle.annotate('expect.maxKeys', { count: s.maxProperties })
+  }
 }
 
 /**

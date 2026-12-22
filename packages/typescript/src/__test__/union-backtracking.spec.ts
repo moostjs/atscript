@@ -7,12 +7,13 @@ import {
   type TAtscriptTypeObject,
 } from '../runtime/annotated-type'
 import { Validator, type TValidatorOptions } from '../runtime/validator'
+import type { TError } from '../runtime/validator-messages'
 
 // A union nested in its own branches, many branches each: a value failing deep down fails every
 // branch of every union above it, so a walk deciding each union anew does (branches)^(depth) work
 // and keeps every discarded branch's errors (dense oracle seeds 863 / 1210: ~36 branches a level,
 // 0.3 s and > 2 GB per failed validation). The walk decides a union over the same value and path
-// once per call, and a failed union's details stay bounded.
+// once per call, and lists a failed union's details once.
 
 const lit = (v: string) => $().designType('string').value(v).$type
 
@@ -97,58 +98,18 @@ class CountingWalk extends Validator {
   }
 }
 
-/** The errors `errors` stand for, details expanded (a shared error counted wherever it is). */
-function expandedCount(errors: any[]): number {
-  const memo = new Map<object, number>()
-  const count = (e: any): number => {
-    let n = memo.get(e)
-    if (n === undefined) {
-      n = 1 + (e.details ?? []).reduce((sum: number, d: any) => sum + count(d), 0)
-      memo.set(e, n)
-    }
-    return n
-  }
-  return errors.reduce((sum, e) => sum + count(e), 0)
-}
-
 /**
- * The structure ids of error trees (one table: equal trees, shared or not, get one id) — paths,
- * messages, details in order.
+ * What the errors of a tree with `details` say, each once: their path and message, and those of
+ * their details.
  */
-function structureIds(): (errors: any[]) => number {
-  const ids = new Map<string, number>()
-  const memo = new Map<object, number>()
-  const intern = (key: string) => {
-    let id = ids.get(key)
-    if (id === undefined) {
-      id = ids.size
-      ids.set(key, id)
-    }
-    return id
-  }
-  const idOf = (e: any): number => {
-    let id = memo.get(e)
-    if (id === undefined) {
-      id = intern(JSON.stringify([e.path, e.message, (e.details ?? []).map(idOf)]))
-      memo.set(e, id)
-    }
-    return id
-  }
-  return errors => intern(JSON.stringify(errors.map(idOf)))
-}
-
-/** The distinct error objects reachable from `errors`. */
-function distinctCount(errors: any[]): number {
-  const seen = new Set<object>()
-  const stack = [...errors]
-  while (stack.length > 0) {
-    const e = stack.pop()
-    if (!seen.has(e)) {
-      seen.add(e)
-      stack.push(...(e.details ?? []))
+function detailed(errors: TError[], out = new Set<string>()): Set<string> {
+  for (const e of errors) {
+    if (e.details) {
+      out.add(JSON.stringify([e.path, e.message, e.details.map(d => [d.path, d.message])]))
+      detailed(e.details, out)
     }
   }
-  return seen.size
+  return out
 }
 
 const OPTS: Array<Partial<TValidatorOptions>> = [
@@ -172,24 +133,65 @@ describe('union backtracking (round 24 part 3)', () => {
     }
   })
 
-  // No bound — a union decided once per value and path is ONE error
-  // object wherever its outcome is reported, so the details are complete and their memory stays
-  // proportional to the work (a DAG: the shared errors are one object each).
-  it("a failed union's details are complete, the outcomes decided once shared", () => {
+  // A union decided once per value and path is reported in every branch reaching it: with its
+  // details at the first place only, so the tree stays small written out (an error response) and
+  // nothing is left out.
+  it("a failed union's details are listed once, wherever it is reported", () => {
     const u = chainUnion(6)
     const w = new Validator(u)
-    expect(w.validate(chainValue(7, 'k5', 'bad'), true)).toBe(false)
-    // (every error of every alternative, as deciding each union anew: was bounded at ~1000)
+    expect(w.validate(chainValue(6, 'k5', 'bad'), true)).toBe(false)
     const anew = new Validator(u)
     ;(anew as any).wasteBranch = () => {}
-    expect(anew.validate(chainValue(7, 'k5', 'bad'), true)).toBe(false)
-    expect(expandedCount(w.errors)).toBe(expandedCount(anew.errors))
-    expect(expandedCount(w.errors)).toBeGreaterThan(400_000)
-    const ids = structureIds()
-    expect(ids(w.errors)).toBe(ids(anew.errors))
-    // (one object per error made: shared where an outcome was reused)
-    expect(distinctCount(w.errors)).toBeLessThan(2000)
+    expect(anew.validate(chainValue(6, 'k5', 'bad'), true)).toBe(false)
+    expect(detailed(w.errors)).toEqual(detailed(anew.errors))
+    // (was 31 MB)
+    expect(JSON.stringify(w.errors).length).toBeLessThan(100_000)
   }, 60_000)
+
+  /** `Expr = number | {left: Expr, op: string} | {left: Expr, fn: string}` (no discriminator). */
+  function exprUnion(): TAtscriptAnnotatedType {
+    const u = $('union').item($().designType('number').$type)
+    for (const name of ['op', 'fn']) {
+      const text = $().designType('string').$type
+      u.item($('object').prop('left', u.$type).prop(name, text).$type)
+    }
+    return u.$type
+  }
+
+  /** `{left: {left: … 'bad', op}, op}`, `depth` objects deep. */
+  function exprValue(depth: number): unknown {
+    let v: unknown = 'bad'
+    for (let i = 0; i < depth; i++) {
+      v = { left: v, op: '+' }
+    }
+    return v
+  }
+
+  it('the errors of a deep expression stay small written out', () => {
+    const sizes = [20, 40].map(depth => {
+      const w = new Validator(exprUnion())
+      expect(w.validate(exprValue(depth), true)).toBe(false)
+      expect(w.errors).toHaveLength(1)
+      return JSON.stringify(w.errors).length
+    })
+    // (was over 512 MB at depth 20: `JSON.stringify` threw)
+    expect(sizes[0]).toBeLessThan(100_000)
+    // (paths grow with the depth)
+    expect(sizes[1]).toBeLessThan(sizes[0] * 4)
+  })
+
+  it('the details first met in a branch the errors leave out are still reported', () => {
+    const expr = exprUnion()
+    const branch = (kind: string) => $('object').prop('kind', lit(kind)).prop('expr', expr).$type
+    const doc = $('union').item(branch('a')).item(branch('b')).$type
+    const errorsOf = (kind: string) => {
+      const w = new Validator(doc)
+      w.validate({ kind, expr: exprValue(12) }, true)
+      return w.errors
+    }
+    // (`a` is tried first: its errors are dropped for a `b`)
+    expect(detailed(errorsOf('b'))).toEqual(detailed(errorsOf('a')))
+  })
 
   it('the same result as without backtracking for a valid value (and passes decided once)', () => {
     const u = chainUnion(6)

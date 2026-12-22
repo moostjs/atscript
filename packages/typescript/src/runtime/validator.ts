@@ -179,7 +179,8 @@ export class Validator<
    * unions over objects failed) since the outermost union, as in the pre-check — ordinary walks
    * never make it. It decides each such union once, with the same result and the same error object
    * (both depend only on these, the options and the input, which the walk never changes), and
-   * records the same strips again.
+   * records the same strips again. The errors of the call list the details of such an error once
+   * (see {@link detailsOnce}).
    */
   private unionMemo?: Map<object, TUnionOutcome[]>
   /** Union branches being checked (`> 0`: inside a union branch). */
@@ -364,12 +365,17 @@ export class Validator<
     if (this.unionMemo !== undefined) {
       // (made by this walk only once it wasted work: see `unionMemo`)
       this.unionMemo = undefined
+      detailsOnce(this.errors, new Set())
     }
     if (this.strips.length > 0) {
       // 'strip' deletes only when the whole value passed
       performStrips(this.strips, passed)
     }
     if (!passed) {
+      if (this.errors.length === 0) {
+        // (a plugin's verdict, reported without an error)
+        this.error('Invalid value')
+      }
       if (this.opts.translate) {
         this.errors = localizeErrors(this.errors, this.opts.translate)
       }
@@ -650,7 +656,7 @@ export class Validator<
     }
 
     // (all of them: an outcome decided once — see `unionMemo` — is one error object wherever it
-    // is reported, so details of unions nested in their own branches share their errors)
+    // is reported, until `detailsOnce`)
     const errors =
       this.discriminatedErrors(def, value, details, starts ?? []) ??
       this.nullableErrors(def, value, details, starts ?? []) ??
@@ -983,19 +989,15 @@ export class Validator<
     }
     const uniqueItems = metadata.get('expect.array.uniqueItems')
     if (uniqueItems) {
-      const separator = '▼↩'
       const seen = new Set<string>()
       const keyProps = arrayKeyProps(of)
       for (let idx = 0; idx < value.length; idx++) {
         const item = value[idx]
-        let key: string
-        if (keyProps.length > 0) {
-          key = ''
-          for (const prop of keyProps) {
-            key += JSON.stringify(item[prop]) + separator
-          }
-        } else {
-          key = JSON.stringify(item)
+        const key: string | undefined =
+          keyProps.length > 0 ? itemKey(item, keyProps) : JSON.stringify(item)
+        if (key === undefined) {
+          // (no value to compare: the item's own validation tells)
+          continue
         }
         if (seen.has(key)) {
           this.push(String(idx))
@@ -1401,6 +1403,42 @@ export class Validator<
     }
     return count
   }
+}
+
+/**
+ * Leaves the `details` of an error reported in several places (one object: a union decided once,
+ * see `Validator.unionMemo`) at the first of them only. Written out in each, they grow
+ * exponentially with the depth of a union nested in its own branches.
+ */
+function detailsOnce(errors: TError[], seen: Set<TError>) {
+  for (const [i, error] of errors.entries()) {
+    if (error.details === undefined) {
+      continue
+    }
+    if (seen.has(error)) {
+      const { details: _, ...rest } = error
+      errors[i] = rest
+    } else {
+      seen.add(error)
+      detailsOnce(error.details, seen)
+    }
+  }
+}
+
+/** The key of array item `item` (the values of its `keyProps`); `undefined` when it has none. */
+function itemKey(item: unknown, keyProps: string[]): string | undefined {
+  if (typeof item !== 'object' || item === null) {
+    return undefined
+  }
+  let key = ''
+  for (const prop of keyProps) {
+    const value = JSON.stringify((item as Record<string, unknown>)[prop])
+    if (value === undefined) {
+      return undefined
+    }
+    key += `${value}▼↩`
+  }
+  return key
 }
 
 /** The message argument of a constraint annotation (`{ message }`), if any. */

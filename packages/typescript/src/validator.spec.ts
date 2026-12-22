@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest'
 
 import { defineAnnotatedType, type TAtscriptAnnotatedType } from './runtime/annotated-type'
-import { Validator, type TValidatorPlugin, type TValidatorPluginContext } from './runtime/validator'
+import {
+  Validator,
+  ValidatorError,
+  type TValidatorPlugin,
+  type TValidatorPluginContext,
+} from './runtime/validator'
 
 describe('Validator at primitives', () => {
   it('should validate primitive string', () => {
@@ -271,6 +276,25 @@ describe('Validator at arrays', () => {
     expect(validator.validate(['hello', 123], true)).toBe(false)
     expect(validator.validate(['hello', {}], true)).toBe(false)
   })
+
+  it('unique items by key: an item without its key is reported by its own validation', () => {
+    const str = () => defineAnnotatedType().designType('string')
+    const item = defineAnnotatedType('object')
+      .prop('id', str().annotate('expect.array.key', true).$type)
+      .prop('part', str().annotate('expect.array.key', true).$type)
+    const t = defineAnnotatedType('array').of(item.$type).annotate('expect.array.uniqueItems', true)
+    const validator = new Validator(t.$type)
+    const errorsOf = (value: unknown) => {
+      validator.validate(value, true)
+      return validator.errors.map(e => `${e.path}: ${e.code}`)
+    }
+    expect(errorsOf([null])).toEqual(['0: TYPE_OBJECT'])
+    expect(errorsOf(['x', 'x'])).toEqual(['0: TYPE_OBJECT', '1: TYPE_OBJECT'])
+    expect(errorsOf([{ id: 'a' }, { id: 'a' }])).toEqual(['0.part: TYPE', '1.part: TYPE'])
+    expect(errorsOf([null, { id: 'a', part: 'b' }, { id: 'a', part: 'b' }])).toEqual([
+      '2: UNIQUE_ITEMS',
+    ])
+  })
 })
 
 describe('Validator at union', () => {
@@ -370,6 +394,33 @@ describe('Validator external context', () => {
 
     validator.validate('hello', true)
     expect(seen).toBeUndefined()
+  })
+})
+
+describe('Validator plugin verdict without an error', () => {
+  const str = defineAnnotatedType().designType('string').$type
+  const invalid = { path: '', message: 'Invalid value', code: 'CUSTOM', params: {}, custom: true }
+
+  it('is reported as one error at the root', () => {
+    const type = defineAnnotatedType('object').prop('a', str).$type
+    const reject: TValidatorPlugin = (_, def) => (def === str ? false : undefined)
+    for (const [def, value] of [
+      [str, 'x'],
+      [type, { a: 'x' }],
+    ] as const) {
+      const validator = new Validator(def, { plugins: [reject] })
+      expect(validator.validate(value, true)).toBe(false)
+      expect(validator.errors).toEqual([invalid])
+      expect(() => validator.validate(value)).toThrow(ValidatorError)
+    }
+  })
+
+  it('adds nothing when an error is reported', () => {
+    const type = defineAnnotatedType('object').prop('a', str).prop('b', str).$type
+    const reject: TValidatorPlugin = ctx => (ctx.path === 'a' ? false : undefined)
+    const validator = new Validator(type, { plugins: [reject] })
+    expect(validator.validate({ a: 'x', b: 1 }, true)).toBe(false)
+    expect(validator.errors.map(e => e.path)).toEqual(['b'])
   })
 })
 

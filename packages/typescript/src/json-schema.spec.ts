@@ -777,6 +777,35 @@ describe('fromJsonSchema', () => {
       expect(type.metadata.get('expect.minLength')).toEqual({ length: 1 })
       expect(type.metadata.get('expect.maxLength')).toEqual({ length: 5 })
     })
+
+    it('should convert uniqueItems', () => {
+      const schema = { type: 'array', items: { type: 'string' }, uniqueItems: true }
+      const type = fromJsonSchema(schema)
+      expect(type.validator().validate(['a', 'b'], true)).toBe(true)
+      expect(type.validator().validate(['a', 'a'], true)).toBe(false)
+      expect($$(type)).toEqual(schema)
+    })
+
+    it('should convert key counts beside anyOf / oneOf', () => {
+      const object = { type: 'object', properties: { a: { type: 'string' } } }
+      for (const key of ['anyOf', 'oneOf']) {
+        const type = fromJsonSchema({
+          [key]: [object, { type: 'null' }],
+          minProperties: 1,
+          maxProperties: 2,
+        })
+        expect(type.validator().validate({ a: 'x' }, true)).toBe(true)
+        expect(type.validator().validate(null, true)).toBe(true)
+        expect(type.validator().validate({}, true)).toBe(false)
+        expect($$(type)).toMatchObject({ minProperties: 1, maxProperties: 2 })
+      }
+    })
+
+    it('should convert an impossible type (`not: {}`)', () => {
+      const type = fromJsonSchema({ not: {} })
+      expect(type.validator().validate(1, true)).toBe(false)
+      expect($$(type)).toEqual({ not: {} })
+    })
   })
 
   describe('round-trip with buildJsonSchema', () => {
@@ -883,6 +912,83 @@ describe('fromJsonSchema', () => {
   describe('error handling', () => {
     it('should throw on unresolvable $ref', () => {
       expect(() => fromJsonSchema({ $ref: '#/definitions/Foo' })).toThrow(/Unresolvable \$ref/)
+    })
+
+    it('should throw on a $ref leading back to itself with no object or array between', () => {
+      const ref = (name: string) => ({ $ref: `#/$defs/${name}` })
+      for (const $defs of [
+        { A: ref('A') },
+        { A: ref('B'), B: ref('A') },
+        { A: { anyOf: [{ type: 'string' }, ref('A')] } },
+      ]) {
+        expect(() => fromJsonSchema({ ...ref('A'), $defs })).toThrow(/Circular \$ref/)
+      }
+    })
+  })
+
+  describe('references', () => {
+    const errorsOf = (type: TAtscriptAnnotatedType, value: unknown) => {
+      const v = type.validator()
+      v.validate(value, true)
+      return v.errors.map(e => `${e.path}: ${e.code}`)
+    }
+    const ref = (name: string) => ({ $ref: `#/$defs/${name}` })
+
+    it('a recursive $ref is checked at every level and round-trips', () => {
+      const type = fromJsonSchema({
+        ...ref('Node'),
+        $defs: {
+          Node: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              kids: { type: 'array', items: ref('Node') },
+              next: ref('Alias'),
+            },
+            required: ['name', 'kids'],
+          },
+          Alias: ref('Node'),
+        },
+      })
+      const leaf = { name: 'x', kids: [] }
+      expect(errorsOf(type, { ...leaf, kids: [leaf], next: { ...leaf, next: leaf } })).toEqual([])
+      expect(errorsOf(type, { name: 'a', kids: [{ name: 'b', kids: [{ bad: 1 }] }] })).toEqual([
+        'kids.0.kids.0.name: TYPE',
+        'kids.0.kids.0.kids: TYPE_ARRAY',
+        'kids.0.kids.0.bad: UNEXPECTED_PROPERTY',
+      ])
+      expect(errorsOf(type, { ...leaf, next: { ...leaf, next: { name: 1, kids: [] } } })).toEqual([
+        'next.next.name: TYPE',
+      ])
+      const again = fromJsonSchema($$(type))
+      expect(errorsOf(again, { name: 'a', kids: [{ name: 'b', kids: [5] }] })).toEqual([
+        'kids.0.kids.0: TYPE_OBJECT',
+      ])
+    })
+
+    it('a shared $ref is optional only where its prop is', () => {
+      const type = fromJsonSchema({
+        type: 'object',
+        properties: { home: ref('A'), work: ref('A'), last: ref('A') },
+        required: ['home', 'last'],
+        $defs: {
+          A: { type: 'object', properties: { c: { type: 'string' } }, required: ['c'] },
+        },
+      })
+      const a = { c: 'x' }
+      expect(errorsOf(type, {})).toEqual(['home: TYPE_OBJECT', 'last: TYPE_OBJECT'])
+      expect(errorsOf(type, { home: a, last: a })).toEqual([])
+      expect(errorsOf(type, { home: a, last: a, work: {} })).toEqual(['work.c: TYPE'])
+    })
+
+    it('a use of a $ref with key counts of its own', () => {
+      const type = fromJsonSchema({
+        type: 'object',
+        properties: { a: { allOf: [ref('A')], minProperties: 1 }, b: ref('A') },
+        required: ['a', 'b'],
+        $defs: { A: { type: 'object', properties: { c: { type: 'string' } } } },
+      })
+      expect(errorsOf(type, { a: {}, b: {} })).toEqual(['a: MIN_KEYS'])
     })
   })
 })

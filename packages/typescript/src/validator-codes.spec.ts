@@ -39,7 +39,7 @@ const union = (...items: TAtscriptAnnotatedType[]) => {
   return h
 }
 
-const EMAIL = '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$'
+const EMAIL = '^[^\\s@]+@[^\\s@][^\\s@.]*\\.[^\\s@]+$'
 
 /** [name, type, value, expected errors (path, code, params; custom message when given)] */
 const CASES: Array<
