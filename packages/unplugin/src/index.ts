@@ -1,4 +1,3 @@
-import { readFile } from 'fs/promises'
 import { createRequire } from 'module'
 import path from 'path'
 import { pathToFileURL } from 'url'
@@ -388,10 +387,12 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
   const resolveAs = (id: string, importer: string) => {
     // Bare specifiers (e.g., 'my-lib/user.as') — let bundler's native resolution handle it.
     // The package.json exports will resolve to compiled .as.mjs/.as.js.
-    if (!id.startsWith('.') && !id.startsWith('/')) {
+    // (an absolute path is the file itself: written so, or by an alias plugin)
+    const absolute = path.isAbsolute(id)
+    if (!absolute && !id.startsWith('.')) {
       return null
     }
-    const resolved = path.join(path.dirname(importer), id)
+    const resolved = absolute ? id : path.join(path.dirname(importer), id)
     // In the dts graph, serving the JS render would bind the symbol to a JS
     // chunk and ship it untyped — resolve to a `<file>.as.d.ts` id instead,
     // which `load` serves via render('dts').
@@ -399,6 +400,16 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
       return `${resolved}.d.ts`
     }
     return resolved
+  }
+
+  /**
+   * The source text of `.as` file `file` as the repo reads it: a config plugin's `load` hook may
+   * provide it (a virtual document, a preprocessed one).
+   */
+  const sourceOf = async (file: string) => {
+    const id = pathToFileURL(file).href
+    const { manager } = await repo.loadPluginManagerFor(id)
+    return manager.load((await manager.resolve(id)) ?? id)
   }
 
   /** Records the `.as` files `doc` (loaded from `file`) imports (see `importers`). */
@@ -762,7 +773,7 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
       const sourceId = moduleFile(isDts ? id.slice(0, -'.d.ts'.length) : id)
       if (sourceId.endsWith('.as')) {
         await whenStarted()
-        const code = (await readFile(sourceId, 'utf8')).toString()
+        const code = await sourceOf(sourceId)
         // (before it is compiled: an edit is what fixes a module that fails)
         readFiles.add(sourceId)
         if (viteServer) {
@@ -876,7 +887,7 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
       const blocksBefore = hasBlocks(loaded.get(id)) || blocksOutside()
       const text =
         viteServer && change?.event === 'update'
-          ? await readFile(id, 'utf8').catch(() => undefined)
+          ? await sourceOf(id).catch(() => undefined)
           : undefined
       let files = candidates
       if (text === undefined) {
