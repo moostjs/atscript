@@ -77,7 +77,8 @@ function buildWith(bundler: string, options: Record<string, unknown> = {}, proje
   return out.trim().split('\n').at(-1)!
 }
 
-describe('the build load check in real bundler builds', () => {
+// (each case starts several Node processes)
+describe('the build load check in real bundler builds', { timeout: 60_000 }, () => {
   it('runs in one-shot Rollup (the plugin loaded through `require`), Rolldown and Vite builds', () => {
     expect(buildWith('rollup-cjs')).toMatch(/^FAILED .*fails to load/)
     expect(buildWith('rollup-cjs', {}, configured)).toMatch(/^FAILED .*fails to load/)
