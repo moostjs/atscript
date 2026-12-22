@@ -1,3 +1,14 @@
+## [0.2.48](https://github.com/moostjs/atscript/compare/v0.2.47...v0.2.48) (2026-12-22)
+
+
+### Bug Fixes
+
+* **core:** onDocument after every parse, resolve gets import specifiers, unclosed blocks reported ([d6a82a8](https://github.com/moostjs/atscript/commit/d6a82a82b1006db12778219317af20da9940631d))
+* **typescript:** .d.ts statics read effective annotations; static __version; reserved name errors ([01f52f2](https://github.com/moostjs/atscript/commit/01f52f2aed95f88f6a79e3d0601a1e092d3b67de))
+* **typescript:** asc db sync exits 1 when stdin closes without an answer ([de49242](https://github.com/moostjs/atscript/commit/de49242e7b8a3900c277508a593d8ba634d0b03f))
+* **typescript:** JSON Schema with recursive $ref and key counts; nested union errors stay small ([ef0f114](https://github.com/moostjs/atscript/commit/ef0f114c7659722b53abed1b3477b1565a83a2a6))
+* **unplugin:** config plugins' load and resolve hooks serve .as files; absolute ids resolve ([035a9e0](https://github.com/moostjs/atscript/commit/035a9e0ff23e5f4f80bbf7c2df051be96f90a6ce))
+* **vscode:** rename and references by declaration, edits checked first, outdated core reported ([af9fdd5](https://github.com/moostjs/atscript/commit/af9fdd540f863923b501c9f4a280658b81ec7c80))
 ## [0.2.47](https://github.com/moostjs/atscript/compare/v0.2.46...v0.2.47) (2026-12-15)
 
 
