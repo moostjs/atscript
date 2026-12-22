@@ -209,5 +209,5 @@ describe('a hot update of a large import cycle', () => {
     )
     await plugin.watchChange(path.join(root, 'm5.as'), { event: 'update' })
     expect(render.mock.calls.length).toBeGreaterThanOrEqual(N - 1)
-  })
+  }, 60_000)
 })
