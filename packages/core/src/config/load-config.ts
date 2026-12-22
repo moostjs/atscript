@@ -169,14 +169,23 @@ export async function resolveConfigFile(
   }
 }
 
+/** The folders whose ignored configs were reported (see `findConfigFileName`). */
+const reportedDirs = new Set<string>()
+
+/** The config file of folder `dir`; others beside it are ignored, reported once per process. */
 async function findConfigFileName(dir: string): Promise<string | undefined> {
   const names = new Set(await readdir(dir).catch(() => [] as string[]))
-  for (const extension of SUPPORTED_CONFIG_FORMATS) {
-    const fileName = `${DEFAULT_CONFIG_BASE}${extension}`
-    if (names.has(fileName)) {
-      return fileName
-    }
+  const [used, ...ignored] = SUPPORTED_CONFIG_FORMATS.map(
+    extension => `${DEFAULT_CONFIG_BASE}${extension}`
+  ).filter(name => names.has(name))
+  if (ignored.length > 0 && !reportedDirs.has(dir)) {
+    reportedDirs.add(dir)
+    // oxlint-disable-next-line no-console
+    console.warn(
+      `[atscript] Using ${path.join(dir, used)}; ignored in the same folder: ${ignored.join(', ')}`
+    )
   }
+  return used
 }
 
 /**

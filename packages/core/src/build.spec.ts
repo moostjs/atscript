@@ -296,3 +296,31 @@ describe('buildStart', () => {
     expect(events).toEqual(['config', 'buildStart'])
   })
 })
+
+describe('the default `exclude`', () => {
+  const files = {
+    'src/a.as': 'export interface A { id: string }\n',
+    'node_modules/lib/models.as': 'export interface Broken { x: Nope }\n',
+    'packages/x/node_modules/lib/models.as': 'export interface Broken { x: Nope }\n',
+    'packages/x/b.as': 'export interface B { id: string }\n',
+  }
+  const sources = async (config: Partial<TAtscriptConfig>) => {
+    const root = makeProject(files)
+    const builder = await build({
+      rootDir: root,
+      plugins: [emitPlugin(name => ({ fileName: `${name}.d.ts`, content: '' }))],
+      ...config,
+    })
+    const out = await builder.generate({ format: 'dts' } as TAtscriptConfigOutput)
+    return out.map(o => path.relative(root, o.source)).toSorted()
+  }
+
+  it('skips every node_modules folder, at the root and nested', async () => {
+    expect(await sources({})).toEqual(['packages/x/b.as', 'src/a.as'])
+    expect(await sources({ exclude: [] })).toEqual(['packages/x/b.as', 'src/a.as'])
+  })
+
+  it('is replaced by the configured one', async () => {
+    expect(await sources({ exclude: ['packages/**', '**/lib/**'] })).toEqual(['src/a.as'])
+  })
+})

@@ -163,12 +163,13 @@ async function fileExists(filePath: string): Promise<boolean> {
   }
 }
 
-// Resolution cache: `${fromDir}\0${specifier}` → resolved absolute path or undefined
-const resolveCache = new Map<string, string | undefined>()
+// Resolution cache: `${fromDir}\0${specifier}` → resolved absolute path (a specifier not found is
+// looked up again: its package may be installed meanwhile)
+const resolveCache = new Map<string, string>()
 
 /**
  * Clear the bare specifier resolution cache.
- * Call this when node_modules may have changed (e.g., after install).
+ * Call this when a package already resolved may have moved.
  */
 export function clearResolveBareCache(): void {
   resolveCache.clear()
@@ -194,12 +195,15 @@ export async function resolveBareSpecifier(
 ): Promise<string | undefined> {
   specifier = withoutAsExtension(specifier)
   const cacheKey = `${fromDir}\0${specifier}`
-  if (resolveCache.has(cacheKey)) {
-    return resolveCache.get(cacheKey)
+  const known = resolveCache.get(cacheKey)
+  if (known !== undefined) {
+    return known
   }
 
   const result = await _resolveBareSpecifier(specifier, fromDir)
-  resolveCache.set(cacheKey, result)
+  if (result !== undefined) {
+    resolveCache.set(cacheKey, result)
+  }
   return result
 }
 

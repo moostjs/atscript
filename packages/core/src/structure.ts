@@ -742,6 +742,7 @@ export class StructureModel {
   /** layers per unit: path key -> layers (blocks and `as` entries) */
   private readonly layers = new Map<string, Map<string, Layer[]>>()
   private readonly exprMemo = new Map<SemanticNode, TStructExpr>()
+  private readonly propsMemo = new Map<SemanticStructureNode, TStructProp[]>()
   /** chain refs whose plain chain stands in `exprMemo` while their positions are found */
   private readonly placeholders = new Set<SemanticNode>()
   /** chain refs resolved, by node: the type path written (see {@link crossings}) */
@@ -965,7 +966,12 @@ export class StructureModel {
   }
 
   private propsOf(doc: AtscriptDoc, struct: SemanticStructureNode): TStructProp[] {
+    const known = this.propsMemo.get(struct)
+    if (known) {
+      return known
+    }
     const out: TStructProp[] = []
+    this.propsMemo.set(struct, out)
     for (const [name, prop] of struct.props) {
       // (its type when read: an object's shape needs its props' names only — a type path written
       // as a prop's type is not resolved by a walk that only passes the object)

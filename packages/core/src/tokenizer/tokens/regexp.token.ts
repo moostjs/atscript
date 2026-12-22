@@ -2,7 +2,7 @@ import { Node } from '@prostojs/parser'
 
 import type { TLexicalToken } from '../types'
 
-const REGEXP_LITERAL_RE = /\/(?![/*])(?:\\.|\[.*?]|[^/\\\n\r[])*\/[dgimsuy]*/
+const REGEXP_LITERAL_RE = /\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n\r])*]|[^/\\\n\r[])*\/[dgimsuy]*/
 
 /**
  * Regexp literal inside a backtick expression: only directly after the

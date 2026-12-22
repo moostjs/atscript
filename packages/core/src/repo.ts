@@ -99,6 +99,9 @@ export class AtscriptRepo {
    */
   protected readonly atscripts = new Map<string, Promise<AtscriptDoc>>()
 
+  /** The documents being parsed again: their `onDocument` hooks may still run. */
+  private readonly reparsing = new Set<Promise<AtscriptDoc>>()
+
   public sharedPluginManager: TPluginManagers | undefined
 
   /** The shared plugin manager once its plugins' `config` hooks ran (see `loadPluginManagerFor`). */
@@ -331,25 +334,45 @@ export class AtscriptRepo {
     return config
   }
 
+  /**
+   * The document `id`, opened when it is not yet; given `text`, with that content. The plugins'
+   * `onDocument` hooks ran for it — and for every document parsed again meanwhile, which it may
+   * read. One that fails to open or to be parsed again is dropped: the next open starts afresh.
+   */
   async openDocument(id: string, text?: string): Promise<AtscriptDoc> {
-    let atscript = this.atscripts.get(id)
-    if (atscript) {
-      // (an empty text is a text: a file emptied is parsed as empty)
-      if (text !== undefined) {
-        atscript = atscript.then(d => {
-          d.update(text)
-          return d
-        })
-        this.atscripts.set(id, atscript)
+    const known = this.atscripts.get(id)
+    // (an empty text is a text: a file emptied is parsed as empty)
+    if (known && text === undefined) {
+      if (this.reparsing.size > 0) {
+        await Promise.allSettled(this.reparsing)
       }
-    } else {
-      atscript = this._openDocument(id, text) as Promise<AtscriptDoc>
-      atscript.catch(() => {
-        this.atscripts.delete(id)
-      })
-      this.atscripts.set(id, atscript)
+      return known
     }
-    return atscript
+    const opening = known ? this.reparse(known, text!) : this._openDocument(id, text)
+    this.atscripts.set(id, opening)
+    opening.catch(() => {
+      if (this.atscripts.get(id) === opening) {
+        this.atscripts.delete(id)
+      }
+    })
+    return opening
+  }
+
+  /** Gives document `opened` the content `text` (see `reparsing`). */
+  private reparse(opened: Promise<AtscriptDoc>, text: string): Promise<AtscriptDoc> {
+    const parsing = opened.then(async doc => {
+      try {
+        await doc.parse(text)
+      } catch (error) {
+        doc.updateDependencies([])
+        throw error
+      }
+      return doc
+    })
+    const settled = () => this.reparsing.delete(parsing)
+    this.reparsing.add(parsing)
+    parsing.then(settled, settled)
+    return parsing
   }
 
   /**
@@ -394,8 +417,7 @@ export class AtscriptRepo {
       throw new TypeError(`Document not found: ${newId}`)
     }
     const atscript = new AtscriptDoc(id, await manager.getDocConfig(), manager)
-    atscript.update(content)
-    await manager.onDocument(atscript)
+    await atscript.parse(content)
     return atscript
   }
 
@@ -427,6 +449,27 @@ export class AtscriptRepo {
     )
   }
 
+  /**
+   * The file URL of the document that import specifier `specifier` (not a path) of document `id`
+   * names: a plugin's `resolve` hook may answer with an absolute path or a file URL (an alias, a
+   * virtual module; with or without `.as`), or with another specifier; else a package's file.
+   */
+  private async resolveSpecifier(specifier: string, id: string): Promise<string | undefined> {
+    const { manager } = await this.resolveConfig(id)
+    const target = (await manager.resolve(specifier)) ?? specifier
+    if (target.startsWith('file://') || path.isAbsolute(target)) {
+      const file = fileUriToPath(target)
+      return pathToFileUri(file.endsWith('.as') ? file : `${file}.as`)
+    }
+    const file = await resolveBareSpecifier(target, path.dirname(fileUriToPath(id)))
+    if (file === undefined) {
+      return undefined
+    }
+    const uri = pathToFileUri(file)
+    this.resolvedToBare.set(uri, specifier)
+    return uri
+  }
+
   async checkImport(
     atscript: AtscriptDoc,
     from: Token,
@@ -441,9 +484,8 @@ export class AtscriptRepo {
 
     // Resolve bare specifier placeholders (bare:xxx.as) to actual file:// URIs
     if (isBareId(forId)) {
-      const fromDir = path.dirname(fileUriToPath(atscript.id))
-      const resolved = await resolveBareSpecifier(from.text, fromDir)
-      if (!resolved) {
+      const resolvedUri = await this.resolveSpecifier(from.text, atscript.id)
+      if (!resolvedUri) {
         report([
           {
             severity: 1,
@@ -453,10 +495,8 @@ export class AtscriptRepo {
         ])
         return
       }
-      const resolvedUri = pathToFileUri(resolved)
       atscript.resolvedImports.set(forId, resolvedUri)
       atscript.rekeyImport(forId, resolvedUri)
-      this.resolvedToBare.set(resolvedUri, from.text)
       forId = resolvedUri
     }
 

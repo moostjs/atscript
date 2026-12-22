@@ -329,4 +329,26 @@ describe('resolveConfigFile', () => {
     await expect(resolveConfigFile(uri, path.join(dir, 'app'))).resolves.toBeUndefined()
     await expect(resolveConfigFile(uri, dir)).resolves.toBe(path.join(dir, 'atscript.config.mjs'))
   })
+
+  it('several configs in a folder: the first one, the ignored ones named in one warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const dir = tmpDir()
+    for (const name of ['atscript.config.ts', 'atscript.config.js', 'atscript.config.d.ts']) {
+      writeFileSync(path.join(dir, name), '')
+    }
+    const used = path.join(dir, 'atscript.config.js')
+    expect(await resolveConfigFile(dir)).toBe(used)
+    expect(warn.mock.calls).toEqual([
+      [expect.stringMatching(/Using .*atscript\.config\.js; ignored .*: atscript\.config\.ts$/u)],
+    ])
+    // (each lookup of a document under it — the editor's, a hot update's — finds it again)
+    mkdirSync(path.join(dir, 'src'))
+    await Promise.all([resolveConfigFile(path.join(dir, 'src/a.as')), resolveConfigFile(dir)])
+    expect(warn).toHaveBeenCalledTimes(1)
+
+    const single = tmpDir()
+    writeFileSync(path.join(single, 'atscript.config.ts'), '')
+    await resolveConfigFile(single)
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
 })

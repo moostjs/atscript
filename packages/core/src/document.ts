@@ -13,10 +13,12 @@ import type { TAnnotationsTree } from './config'
 import { isPhantomPath, unwoundFields } from './flatten'
 import {
   fieldRefTokens,
+  getArgSpec,
   getQueryScope,
   getDeclaredValue,
   resolveFieldPathArgSegments,
   resolveFieldRefsAt,
+  type TFieldRefTarget,
 } from './lsp/field-refs'
 import { moduleId, packageOfFile } from './module-id'
 import { IdRegistry } from './parser/id-registry'
@@ -57,7 +59,7 @@ import { TSeverity } from './parser/types'
 import { fileUriToPath, getRelPath, resolveAtscriptFromPath } from './parser/utils'
 import type { PluginManager } from './plugin/plugin-manager'
 import type { TAtscriptPlugin, TAtscriptRenderFormat, TAtscriptRenderOptions } from './plugin/types'
-import type { TStructError, TStructExpr, TStructLayer, TStructSlot } from './structure'
+import type { TStructDecl, TStructError, TStructExpr, TStructLayer, TStructSlot } from './structure'
 import {
   baseSlot,
   MERGE_TOO_COMPLEX,
@@ -70,7 +72,7 @@ import { BlocksIndex } from './token-index/blocks-index'
 import { TokensIndex } from './token-index/tokens-index'
 import type { ITokensIndex } from './token-index/types'
 import { tokenize } from './tokenizer'
-import type { TCommentSpan } from './tokenizer'
+import type { TCommentSpan, TUnclosed } from './tokenizer'
 import type { TLexicalToken } from './tokenizer/types'
 
 /**
@@ -522,6 +524,16 @@ export interface TUnwound extends TUnwoundField {
   collapsed?: true
 }
 
+/** A place naming a symbol (see `AtscriptDoc.usageListFor`). */
+interface TUsage {
+  /** The document's id. */
+  uri: string
+  range: Token['range']
+  token: Token
+  /** Of a property: the declared props the place names (through a union or a merge: several). */
+  props?: SemanticNode[]
+}
+
 /** A position of a type path being walked (see `AtscriptDoc.unwindType`). */
 type TPathPosition = Omit<TUnwoundField, 'def'> & { def: SemanticNode | undefined }
 
@@ -594,7 +606,8 @@ export class AtscriptDoc {
   public blocksIndex: ITokensIndex = new BlocksIndex()
 
   /**
-   * Imports map by URI, contains from Token and imports[] tokens
+   * Imports map by URI, contains from Token and imports[] tokens (several import statements of
+   * one file: the first one's path, the names of all)
    */
   public imports = new Map<string, { from: Token; imports: Token[] }>()
 
@@ -679,10 +692,19 @@ export class AtscriptDoc {
    */
   rekeyImport(oldKey: string, newKey: string) {
     const entry = this.imports.get(oldKey)
-    if (entry) {
+    if (entry && oldKey !== newKey) {
       this.imports.delete(oldKey)
-      this.imports.set(newKey, entry)
+      this.addImport(newKey, entry)
     }
+  }
+
+  /** Adds an import statement's names to the entry of its file (see {@link imports}). */
+  private addImport(importId: string, { from, imports }: { from: Token; imports: Token[] }) {
+    const known = this.imports.get(importId)
+    this.imports.set(
+      importId,
+      known ? { from: known.from, imports: [...known.imports, ...imports] } : { from, imports }
+    )
   }
 
   updateDependencies(docs: AtscriptDoc[]) {
@@ -781,13 +803,17 @@ export class AtscriptDoc {
     return span !== undefined && offset < span.end
   }
 
-  update(text: string, debug = false) {
+  /**
+   * Parses `text` as the document's new content. Returns whether it was parsed: the same text
+   * keeps its nodes. Without the plugins' `onDocument` hooks: see {@link parse}.
+   */
+  update(text: string, debug = false): boolean {
     if (text === this._text && this.nodes.length > 0 && !debug) {
       // (the same text: the same nodes — parsing it again would make new ones, and what was
       // derived from the old ones at this epoch, keyed by them, would no longer hold; its
       // diagnostics, derived from other documents too, are computed again)
       this.clearMessages()
-      return
+      return false
     }
     if (text !== this._text) {
       this.changed()
@@ -795,7 +821,8 @@ export class AtscriptDoc {
     this._text = text
     this.cleanup()
     this.commentSpans = []
-    const rawTokens = tokenize(text, debug, this.commentSpans)
+    const unclosed: TUnclosed[] = []
+    const rawTokens = tokenize(text, debug, this.commentSpans, unclosed)
     const ni = new NodeIterator(rawTokens, []).move()
     this.nodes = runPipes(
       [pipes.importPipe, pipes.type, pipes.interfaceType, pipes.annotatePipe],
@@ -807,6 +834,28 @@ export class AtscriptDoc {
     this.semanticMessages = ni.getErrors()
     this.registerNodes(this.nodes)
     this.parseUnregisteredBacktickArgs(rawTokens)
+    this.registerMessages(
+      unclosed.map(({ text: opening, range }) => ({
+        severity: TSeverity.Error,
+        message: `Unclosed "${opening}"`,
+        range,
+      }))
+    )
+    return true
+  }
+
+  /**
+   * {@link update}, then the plugins' `onDocument` hooks when the text was parsed — how a host
+   * gives a document its content.
+   */
+  async parse(text: string): Promise<void> {
+    if (this.update(text) && this.manager) {
+      await this.manager.onDocument(this)
+      // (what was derived from the document before the hooks changed it no longer holds)
+      this.changed()
+      resetCaches()
+      this.clearMessages()
+    }
   }
 
   /** Lexical backtick tokens already parsed by `registerAnnotation`. */
@@ -2068,6 +2117,25 @@ export class AtscriptDoc {
   }
 
   /**
+   * The normalized paths of entry `names` of `annotate` block `block` (of this document), below
+   * the declaration `target` it writes into, in the structure model `m`. `null`: the model
+   * refuses the path; `undefined`: it does not know the target.
+   */
+  private entryPaths(
+    block: SemanticAnnotateNode,
+    names: string[]
+  ): { m: StructureModel; target: TStructDecl; paths: string[][] } | null | undefined {
+    const m = this.structure()
+    const decl = block.isMutating ? m.declOf(this, block.targetName) : m.declOfNode(block)
+    if (!decl) {
+      return undefined
+    }
+    const target = block.isMutating ? m.plainTarget(decl) : decl
+    const paths = m.normalize(target, names, block.isMutating)
+    return typeof paths === 'string' ? null : { m, target, paths }
+  }
+
+  /**
    * The type entry `names` of `annotate` block `block` (of this document) names, from the
    * structure model: the entry's first normalized path, the types
    * written at its node — one: that type; several (a merged field): the core algebra's merge of
@@ -2078,16 +2146,11 @@ export class AtscriptDoc {
     block: SemanticAnnotateNode,
     names: string[]
   ): { def: SemanticNode; doc: AtscriptDoc } | null | undefined {
-    const m = this.structure()
-    const decl = block.isMutating ? m.declOf(this, block.targetName) : m.declOfNode(block)
-    if (!decl) {
-      return undefined
+    const at = this.entryPaths(block, names)
+    if (!at) {
+      return at
     }
-    const target = block.isMutating ? m.plainTarget(decl) : decl
-    const paths = m.normalize(target, names, block.isMutating)
-    if (typeof paths === 'string') {
-      return null
-    }
+    const { m, target, paths } = at
     const slot = m.slotAt(target, paths[0])
     const ends = (slot?.ends ?? []).filter(e => e.node)
     if (ends.length === 0) {
@@ -2319,10 +2382,7 @@ export class AtscriptDoc {
    * Usages of the symbol `token` stands for. `character` (the cursor column)
    * narrows a dotted field-path string argument to the segment under the cursor.
    */
-  usageListFor(
-    token: Token,
-    character?: number
-  ): Array<{ uri: string; range: Token['range']; token: Token }> | undefined {
+  usageListFor(token: Token, character?: number): TUsage[] | undefined {
     if (token.isDefinition) {
       const refs = this.referred
         .filter(t => t.text === token.text)
@@ -2345,93 +2405,9 @@ export class AtscriptDoc {
       return refs
       // eslint-disable-next-line max-statements-per-line
     }
-    // Field refs (query field refs, field-path string args) stand for the property they name
-    // (through a union: each field's)
-    const fieldUsages = fieldRefTokens(token, this, character).flatMap(f =>
-      f.propToken ? [f.doc.usageListFor(f.propToken) ?? []] : []
-    )
-    if (fieldUsages.length > 0) {
-      return fieldUsages.flat()
-    }
-    if (isProp(token.parentNode)) {
-      const propName = token.parentNode.id
-      if (!propName) {
-        return undefined
-      }
-
-      // Find the parent interface/structure that owns this prop
-      let parentName: string | undefined
-      for (const node of this.nodes) {
-        if (
-          (isInterface(node) || isStructure(node)) &&
-          node.props.get(propName) === token.parentNode
-        ) {
-          parentName = node.id
-          break
-        }
-      }
-      if (!parentName) {
-        return undefined
-      }
-
-      const refs: Array<{ uri: string; range: Token['range']; token: Token }> = []
-
-      const searchDoc = (doc: AtscriptDoc, uri: string) => {
-        // Ref chains: e.g., Product.description in type position
-        for (const t of doc.referred) {
-          if (t.text !== parentName || !isRef(t.parentNode) || !t.parentNode.hasChain) {
-            continue
-          }
-          const chainToken = t.parentNode.chain[0]
-          if (chainToken?.text === propName) {
-            refs.push({ uri, range: chainToken.range, token: chainToken })
-          }
-        }
-        // Annotate block entries: e.g., annotate Product { description: ... }
-        for (const node of doc.nodes) {
-          if (!isAnnotate(node) || node.targetName !== parentName) {
-            continue
-          }
-          for (const entry of node.entries) {
-            if (entry.id === propName) {
-              const entryToken = entry.token('identifier')
-              if (entryToken) {
-                refs.push({ uri, range: entryToken.range, token: entryToken })
-              }
-            }
-          }
-        }
-        // Query field refs: e.g. `status = 'active'` in a query argument
-        for (const qfr of doc.queryFieldRefs) {
-          if (qfr.fieldRef.text !== propName) {
-            continue
-          }
-          if (resolveFieldRefsAt(qfr.fieldRef, doc).some(f => f.prop === token.parentNode)) {
-            refs.push({ uri, range: qfr.fieldRef.range, token: qfr.fieldRef })
-          }
-        }
-        // Field-path string args, any segment: e.g. `'amount'`, `'address.city'`
-        // (a segment naming the property at several positions — through a union — once)
-        for (const arg of doc.fieldPathArgs) {
-          const segments = new Set<string>()
-          for (const target of resolveFieldPathArgSegments(arg, doc, propName)) {
-            const at = `${target.range.start.line}:${target.range.start.character}`
-            if (target.prop === token.parentNode && !segments.has(at)) {
-              segments.add(at)
-              refs.push({ uri, range: target.range, token: arg })
-            }
-          }
-        }
-      }
-
-      searchDoc(this, this.id)
-
-      // Cross-file: the documents importing the parent type
-      for (const d of this.importersNaming(this.registry.definitions.get(parentName)?.parentNode)) {
-        searchDoc(d, d.id)
-      }
-
-      return refs
+    const props = this.propsNamedBy(token, character)
+    if (props.length > 0) {
+      return this.usagesOfProps(props)
     }
     {
       const defForToken = this.getDefinitionFor(token)
@@ -2440,6 +2416,156 @@ export class AtscriptDoc {
       }
     }
     return undefined
+  }
+
+  /**
+   * The declared properties `token` names, each with its declaring document and name token: a
+   * property's own name; a segment of a type path (`User.name`) or of an `annotate` entry; a
+   * field ref (a query field ref, a field-path string argument — `character` as in {@link
+   * usageListFor}). Through a union, every field's; a merged field, each of its declarations.
+   */
+  propsNamedBy(token: Token, character?: number): TDeclaredProp[] {
+    const node = token.parentNode
+    let props: SemanticNode[]
+    if (isProp(node) && node.token('identifier') === token) {
+      props = [node]
+    } else if (isRef(node) && !token.annotationRef) {
+      const { line, character: column } = token.range.start
+      const block = this.annotateBlockAt(line, column)
+      const segment = node.chain.indexOf(token) + 1
+      if (block?.entries.includes(node)) {
+        props =
+          segment > 0 || token === node.token('identifier')
+            ? this.entryProps(block, entryParts(node).slice(0, segment + 1))
+            : []
+      } else {
+        props = segment > 0 ? this.pathProps(node.id!, node.chain.slice(0, segment)) : []
+      }
+    } else {
+      props = fieldRefTokens(token, this, character).flatMap(f => declaredProps(f.prop))
+    }
+    return declarationsOf(props)
+  }
+
+  /** The usages of `props`, a place naming several of them once. */
+  usagesOfProps(props: TDeclaredProp[]): TUsage[] {
+    const usages = props.flatMap(p => p.doc.propUsages(p.prop))
+    const at = (u: TUsage) => `${u.uri}\0${u.range.start.line}:${u.range.start.character}`
+    return [...new Map(usages.map(u => [at(u), u])).values()]
+  }
+
+  /**
+   * The declared properties to rename together with `token`: those it names ({@link
+   * propsNamedBy}), and any other a place naming one of them names too — through a union or a
+   * merge, `AB.name` is each member's `name`: renamed in one member only, the path would go on
+   * naming the others.
+   */
+  propsRenamedWith(token: Token, character?: number): TDeclaredProp[] {
+    const props = new Set(this.propsNamedBy(token, character).map(p => p.prop))
+    // (the iteration goes on to the props added meanwhile)
+    for (const prop of props) {
+      for (const { props: named } of declaringDocs.get(prop)?.propUsages(prop) ?? []) {
+        named!.forEach(p => props.add(p))
+      }
+    }
+    return declarationsOf(props)
+  }
+
+  /** The declared props type path `name.chain` of this document names. */
+  private pathProps(name: string, chain: string[] | Token[]): SemanticNode[] {
+    return unwoundFields(this.unwindType(name, chain)).flatMap(f =>
+      isProp(f.node) ? declaredProps(f.node) : []
+    )
+  }
+
+  /** The declared props entry `names` of `annotate` block `block` (of this document) names. */
+  private entryProps(block: SemanticAnnotateNode, names: string[]): SemanticNode[] {
+    const at = this.entryPaths(block, names)
+    return at ? at.paths.flatMap(p => at.m.declaredProps(at.target, p)) : []
+  }
+
+  /**
+   * The usages of declared prop `prop` of this document: decided by what each place of its name
+   * resolves to, in this document and in those importing it, directly or not (they reach it
+   * through types that need not name its declaration).
+   */
+  private propUsages(prop: SemanticNode): TUsage[] {
+    // (an import cycle: this document is among them)
+    return [...new Set([this, ...this.transitive('dependants')])].flatMap(d => d.usagesOf(prop))
+  }
+
+  /** The usages of declared prop `prop` in this document. */
+  private usagesOf(prop: SemanticNode): TUsage[] {
+    const name = prop.id
+    if (name === undefined) {
+      return []
+    }
+    const refs: TUsage[] = []
+    /** Adds `token` when `props`, what it names, has the prop. */
+    const add = (token: Token, props: SemanticNode[], range = token.nameRange) => {
+      if (props.includes(prop)) {
+        refs.push({ uri: this.id, range, token, props })
+      }
+    }
+    // Annotate block entries, any segment: e.g. `annotate Product { address.city }`
+    const entries = new Set<SemanticNode>()
+    for (const block of this.nodes) {
+      if (!isAnnotate(block)) {
+        continue
+      }
+      for (const entry of block.entries) {
+        entries.add(entry)
+        const parts = entryParts(entry)
+        parts.forEach((part, i) => {
+          if (part === name) {
+            add(
+              i === 0 ? entry.token('identifier')! : entry.chain[i - 1],
+              this.entryProps(block, parts.slice(0, i + 1))
+            )
+          }
+        })
+      }
+    }
+    // Type paths, any segment: e.g. `Product.address.city` in type position
+    for (const t of this.referred) {
+      const ref = t.parentNode
+      if (isRef(ref) && !entries.has(ref) && ref.token('identifier') === t) {
+        ref.chain.forEach((c, i) => {
+          if (c.text === name) {
+            add(c, this.pathProps(t.text, ref.chain.slice(0, i + 1)))
+          }
+        })
+      }
+    }
+    // Type path arguments: e.g. `Product.address.city` of an annotation taking a `ref`
+    for (const arg of this.annotations.flatMap(a => a.args)) {
+      arg.refPath?.forEach((c, i) => {
+        if (c.text === name && getArgSpec(arg, this)?.type === 'ref') {
+          const head = arg.text.slice(0, arg.text.indexOf('.'))
+          add(c, this.pathProps(head, arg.refPath!.slice(0, i + 1)))
+        }
+      })
+    }
+    // Query field refs: e.g. `status = 'active'` in a query argument
+    const named = (fields: TFieldRefTarget[]) => fields.flatMap(f => declaredProps(f.prop))
+    for (const { fieldRef } of this.queryFieldRefs) {
+      if (fieldRef.text === name) {
+        add(fieldRef, named(resolveFieldRefsAt(fieldRef, this)))
+      }
+    }
+    // Field-path string args, any segment: e.g. `'amount'`, `'address.city'`
+    for (const arg of this.fieldPathArgs) {
+      // (a segment naming several fields — through a union — once, with all of them)
+      const segments = new Map<number, TFieldRefTarget[]>()
+      for (const field of resolveFieldPathArgSegments(arg, this, name)) {
+        const at = field.range.start.character
+        segments.set(at, [...(segments.get(at) ?? []), field])
+      }
+      for (const fields of segments.values()) {
+        add(arg, named(fields), fields[0].range)
+      }
+    }
+    return refs
   }
 
   /**
@@ -2626,7 +2752,7 @@ export class AtscriptDoc {
 
   registerImport({ from, imports, block }: { from: Token; imports: Token[]; block: Token }) {
     const importId = resolveAtscriptFromPath(from.text, this.id)
-    this.imports.set(importId, { from, imports })
+    this.addImport(importId, { from, imports })
     this.blocksIndex.add(block)
     block.blockType = 'import'
     block.fromPath = from.text
@@ -4394,6 +4520,22 @@ export function distinctFields(unwound?: TUnwound): TUnwoundField[] {
     }
   }
   return out
+}
+
+/** A declared property, with the document declaring it and its name token. */
+interface TDeclaredProp {
+  doc: AtscriptDoc
+  prop: SemanticNode
+  propToken: Token
+}
+
+/** `props`, each once, with where they are declared (one no document declares: none). */
+function declarationsOf(props: Iterable<SemanticNode>): TDeclaredProp[] {
+  return [...new Set(props)].flatMap(prop => {
+    const doc = declaringDocs.get(prop)
+    const propToken = prop.token('identifier')
+    return doc && propToken ? [{ doc, prop, propToken }] : []
+  })
 }
 
 /** Whether contributor lists `a` and `b` are one field's: the same props, in the same order. */

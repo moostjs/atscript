@@ -62,10 +62,21 @@ export interface TAtscriptPlugin {
    */
   buildStart?: (config: TAtscriptConfig & { rootDir: string }) => Promise<void> | void
 
+  /**
+   * Maps the ID of a document being opened (a file URL), or the specifier of an import that is not
+   * a path (`@models/user`, `virtual:types`; before it is looked up as a package): for one, an
+   * absolute path or a file URL names the imported document. The generated code keeps the
+   * specifier as written, so the bundler needs the same alias.
+   */
   resolve?: (id: string) => Promise<string | undefined> | string | undefined
 
+  /** The source text of a document (`undefined`: the next plugin's, else the file on disk). */
   load?: (id: string) => Promise<string | undefined> | string | undefined
 
+  /**
+   * Runs after each parse of a document — when it is first opened, and again after each change
+   * of its text, which makes new nodes. The place to change its nodes (`addVirtualProp`).
+   */
   onDocument?: (doc: AtscriptDoc) => Promise<void> | void
 
   /**

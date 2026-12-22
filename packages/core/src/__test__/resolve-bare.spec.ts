@@ -239,4 +239,16 @@ describe('resolveBareSpecifier', () => {
     expect(result).toBeTruthy()
     expect(result!.endsWith('/src/user.as')).toBe(true)
   })
+
+  it('finds a package installed after a failed lookup', async () => {
+    clearResolveBareCache()
+    const fromDir = path.join(testDir, 'src')
+    expect(await resolveBareSpecifier('late-pkg/user', fromDir)).toBeUndefined()
+    const pkgDir = path.join(testDir, 'node_modules', 'late-pkg')
+    await mkdir(pkgDir, { recursive: true })
+    await writeFile(path.join(pkgDir, 'package.json'), '{ "name": "late-pkg" }')
+    await writeFile(path.join(pkgDir, 'user.as'), 'export type Id = string')
+    const found = await resolveBareSpecifier('late-pkg/user', fromDir)
+    expect(found?.endsWith('/late-pkg/user.as')).toBe(true)
+  })
 })

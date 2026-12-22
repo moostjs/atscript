@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { parseAtscript } from '..'
 import { AnnotationSpec } from '../../annotations'
 import { AtscriptDoc } from '../../document'
-import type { SemanticAnnotateNode } from '../nodes/annotate-node'
+import { entryParts, type SemanticAnnotateNode } from '../nodes/annotate-node'
 import { SemanticPrimitiveNode } from '../nodes/primitive-node'
 
 const primitives = new Map<string, SemanticPrimitiveNode>()
@@ -30,6 +30,35 @@ annotate MyInterface {
     expect(annotateNode.isMutating).toBe(true)
     expect(annotateNode.targetName).toBe('MyInterface')
     expect(annotateNode.token('identifier')).toBeUndefined()
+  })
+
+  it('an entry naming a quoted property', () => {
+    const doc = new AtscriptDoc('file:///m.as', { primitives, unknownAnnotation: 'allow' })
+    const entries = (body: string) => {
+      doc.update(
+        `interface A {\n  id: string\n  'first-name': { 'x-y': string }\n}\nannotate A {\n${body}\n}`
+      )
+      return (doc.nodes[1] as SemanticAnnotateNode).entries.map(e => entryParts(e))
+    }
+    expect(
+      entries(
+        `  @meta.label 'a'\n  'first-name'\n  @meta.label 'b'\n  'first-name'['x-y']\n  @meta.label 'c'\n  id`
+      )
+    ).toEqual([['first-name'], ['first-name', 'x-y'], ['id']])
+    expect(doc.getDiagMessages()).toEqual([])
+    entries(`  @meta.label 'a'\n  'last-name'`)
+    expect(doc.getDiagMessages().map(m => m.message)).toEqual([
+      'Unknown property "last-name" in "A"',
+    ])
+  })
+
+  it('an entry that names no property is an error', () => {
+    for (const body of ['5', '[*]', "@meta.label 'a'\n  {}"]) {
+      const { messages } = parseAtscript(
+        `interface A {\n  id: string\n}\nannotate A {\n  ${body}\n}`
+      )
+      expect(messages.length).toBeGreaterThan(0)
+    }
   })
 
   it('non-mutating annotate with as', () => {

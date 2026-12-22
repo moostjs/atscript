@@ -3,7 +3,10 @@ import type { TPrimitiveConfig } from '../parser/nodes'
 const IPV4_PATTERN =
   '^((25[0-5]|2[0-4]\\d|1\\d{2}|[1-9]\\d|\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d{2}|[1-9]\\d|\\d)$'
 const IPV6_PATTERN =
-  '^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$'
+  '^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|' +
+  // (an IPv4 address in the last two groups: `::ffff:127.0.0.1`)
+  '(([0-9a-fA-F]{1,4}:){6}|([0-9a-fA-F]{1,4}:){5}:|([0-9a-fA-F]{1,4}:){4}(:[0-9a-fA-F]{1,4})?:|([0-9a-fA-F]{1,4}:){3}(:[0-9a-fA-F]{1,4}){0,2}:|([0-9a-fA-F]{1,4}:){2}(:[0-9a-fA-F]{1,4}){0,3}:|[0-9a-fA-F]{1,4}:(:[0-9a-fA-F]{1,4}){0,4}:|:(:[0-9a-fA-F]{1,4}){0,5}:)' +
+  `${IPV4_PATTERN.slice(1, -1)})$`
 
 const positive: Partial<TPrimitiveConfig> = {
   documentation: 'Number that greater than or equal to zero.',
@@ -33,7 +36,8 @@ export const primitives: Record<string, TPrimitiveConfig> = {
         documentation: 'Represents an email address.',
         annotations: {
           'expect.pattern': {
-            pattern: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$',
+            // (one way to match: the separating dot is the domain's first after its first character)
+            pattern: '^[^\\s@]+@[^\\s@][^\\s@.]*\\.[^\\s@]+$',
             message: 'Invalid email format.',
           },
         },
@@ -113,7 +117,7 @@ export const primitives: Record<string, TPrimitiveConfig> = {
         documentation: 'Represents an IP address (IPv4 or IPv6).',
         annotations: {
           'expect.pattern': {
-            pattern: `(?:${IPV4_PATTERN.slice(1, -1)})|(?:${IPV6_PATTERN.slice(1, -1)})`,
+            pattern: `^(?:${IPV4_PATTERN.slice(1, -1)}|${IPV6_PATTERN.slice(1, -1)})$`,
             flags: 'i',
             message: 'Invalid IP address.',
           },

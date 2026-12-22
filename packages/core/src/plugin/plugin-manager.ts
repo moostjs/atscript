@@ -126,7 +126,7 @@ export class PluginManager {
     for (const plugin of this.plugins) {
       if (plugin.load) {
         const content = await plugin.load(id)
-        if (content) {
+        if (typeof content === 'string') {
           return content
         }
       }
@@ -134,10 +134,15 @@ export class PluginManager {
     return readFile(filePath, 'utf8')
   }
 
+  /**
+   * Runs the plugins' `onDocument` hooks for `doc`, just parsed: in the same tick as long as they
+   * are synchronous, so nothing reads the document before they changed it.
+   */
   async onDocument(doc: AtscriptDoc) {
     for (const plugin of this.plugins) {
-      if (plugin.onDocument) {
-        await plugin.onDocument(doc)
+      const running = plugin.onDocument?.(doc)
+      if (running) {
+        await running
       }
     }
   }

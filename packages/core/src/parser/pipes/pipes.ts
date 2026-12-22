@@ -142,7 +142,7 @@ const importPipe = $pipe('import', [
 
 const annotateEntry = $pipe('ref', [
   annotations(),
-  refWithChain(),
+  refWithChain(true),
   pun(';', ',', '\n').orEob().lookBehind(),
 ]).skip('\n', ';', ',') as TPipe
 

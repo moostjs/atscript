@@ -17,8 +17,10 @@ import type { TExpect, TTarget } from '../types'
 import type { TPipe } from './core.pipe'
 import { runPipes, runPipesOnce } from './core.pipe'
 
-export function refWithChain() {
+/** A name with its path (`User.address.city`); `quoted`: the name may be a string, a property's. */
+export function refWithChain(quoted = false) {
   const s = {
+    head: { node: quoted ? ['identifier', 'text'] : 'identifier' } as TExpect,
     id: { node: 'identifier' } as TExpect,
     dot: { node: 'punctuation', text: '.' } as TExpect,
     block: { node: 'block', text: '[' } as TExpect,
@@ -30,10 +32,11 @@ export function refWithChain() {
       if (!ni.$) {
         return false
       }
-      if (ni.satisfies(s.id)) {
+      if (ni.satisfies(s.head)) {
         ni.accepted()
         target.node.saveToken(new Token(ni.$), 'identifier')
       } else {
+        ni.unexpected()
         return false
       }
       ni.move()
@@ -149,16 +152,17 @@ export function annotations() {
             argToken.type === 'identifier' &&
             !['true', 'false', 'undefined', 'null'].includes(argToken.text)
           ) {
-            let chainText = argToken.text
+            const path: Token[] = []
             while (ni.satisfies(opts.dot) && ni.next()?.satisfies(opts.ident)) {
               ni.accepted()
               ni.move()
-              chainText += `.${ni.$!.text}`
+              path.push(new Token(ni.$!))
               ni.accepted()
               ni.move()
             }
-            if (chainText !== argToken.text) {
-              argToken = argToken.clone({ text: chainText })
+            if (path.length > 0) {
+              argToken = argToken.clone({ text: [argToken, ...path].map(t => t.text).join('.') })
+              argToken.refPath = path
             }
           }
           addArgument(argToken)

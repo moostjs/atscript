@@ -389,7 +389,9 @@ interface Report {
       expect(fieldRefTokens(token, doc, arg.character)).toHaveLength(1)
       expect(doc.getToDefinitionAt(arg.line, arg.character)).toHaveLength(1)
       const h = posOf(doc, 'h: string')
-      expect(doc.getUsageListAt(h.line, h.character)).toHaveLength(1)
+      // (the block's entry `work.h`, and the string once)
+      const entry = posOf(doc, 'work.h\n}', 5)
+      expect(doc.getUsageListAt(h.line, h.character)?.map(u => u.range.start)).toEqual([entry, arg])
     })
   })
 

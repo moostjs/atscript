@@ -44,7 +44,8 @@ function getArgSpecAt(
   return doc.resolveAnnotation(annotationToken.text.slice(1))?.arguments[index]
 }
 
-function getArgSpec(argToken: Token, doc: AtscriptDoc): TAnnotationArgument | undefined {
+/** The spec of annotation argument `argToken`. */
+export function getArgSpec(argToken: Token, doc: AtscriptDoc): TAnnotationArgument | undefined {
   const annotationRef = argToken.annotationRef
   if (!annotationRef || typeof argToken.index !== 'number') {
     return undefined

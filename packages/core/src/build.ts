@@ -43,9 +43,10 @@ export async function build(config: Partial<TAtscriptConfigInput>) {
   } else {
     // If no explicit `entries` provided, we look for .as files
     // - default to include all **/*.as if `include` is empty
-    // - exclude node_modules by default or use user-provided excludes
+    // - exclude every node_modules folder by default or use user-provided excludes
     const includes = config.include && config.include.length > 0 ? config.include : ['**/*.as']
-    const excludes = config.exclude && config.exclude.length > 0 ? config.exclude : ['node_modules']
+    const excludes =
+      config.exclude && config.exclude.length > 0 ? config.exclude : ['**/node_modules/**']
 
     const found = await glob(includes, {
       cwd: rootDir,

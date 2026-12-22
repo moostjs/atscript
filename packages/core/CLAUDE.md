@@ -50,9 +50,9 @@ Plugins implement the `TAtscriptPlugin` interface with these hooks (all optional
 | Hook                             | When called                                     | Purpose                                                                                                |
 | -------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `config(config)`                 | During `PluginManager.config()` init            | Extend/modify the merged config (add primitives, annotations, etc.); return value is merged via `defu` |
-| `resolve(id)`                    | `AtscriptRepo._openDocument`                    | Resolve a document ID to a final path (virtual modules, aliases)                                       |
+| `resolve(id)`                    | `AtscriptRepo._openDocument`, `checkImport`     | Resolve a document ID, or a non-path import specifier, to a path (virtual modules, aliases)            |
 | `load(id)`                       | `AtscriptRepo._openDocument`                    | Provide file content for a document ID (virtual file systems)                                          |
-| `onDocument(doc)`                | After a doc is parsed and registered            | Post-parse processing (add virtual props, validate, etc.)                                              |
+| `onDocument(doc)`                | After each parse of a doc (`AtscriptDoc.parse`) | Post-parse processing (add virtual props, validate, etc.)                                              |
 | `render(doc, format)`            | `AtscriptDoc.render()` / `BuildRepo.generate()` | Generate output files (`.d.ts`, `.js`, etc.) from a parsed document                                    |
 | `buildEnd(output, format, repo)` | After all docs are rendered                     | Post-build hook (aggregate outputs, generate index files)                                              |
 

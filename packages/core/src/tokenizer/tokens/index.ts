@@ -3,7 +3,7 @@ import { Node } from '@prostojs/parser'
 
 import type { TLexicalToken } from '../types'
 import { AIdentifierToken } from './a-identifier.token'
-import { BlockToken } from './block.token'
+import { BLOCK_PAIRS, BlockToken } from './block.token'
 import { commentNodes } from './comment.token'
 import { IdentifierToken } from './identifier.token'
 import { NumberToken } from './number.token'
@@ -107,6 +107,27 @@ export interface TCommentSpan {
   end: number
 }
 
+/** An opening delimiter (`{`, `(`, `[`, `/*`) with no closing one. */
+export interface TUnclosed {
+  text: string
+  range: ReturnType<TLexicalToken['getRange']>
+}
+
+/** The opening delimiter `text` of block or comment `item`. */
+function openingOf(item: ParsedNode, text: string): TUnclosed {
+  return { text, range: { start: toPos(item.start), end: toPos(item.start, text.length) } }
+}
+
+/** Whether block `item` of `source` ends with its own closing character, not at the end of input. */
+function isClosedBlock(item: ParsedNode, source: string): boolean {
+  const last = item.content[item.content.length - 1]
+  return (
+    source[item.end.offset - 1] === BLOCK_PAIRS[(item.data as TLexicalToken).text] &&
+    // (that character closes the last nested block instead)
+    !(typeof last === 'object' && last.end.offset === item.end.offset)
+  )
+}
+
 /**
  * Recursively extract TLexicalToken[] from a ParsedNode tree.
  * Replaces the v0.5 mapContent('children', callback) + global loop.
@@ -120,7 +141,11 @@ export interface TCommentSpan {
  * line is 1-based, column is 1-based.
  * VSCode expects 0-based line, 0-based character.
  */
-export function extractTokens(node: ParsedNode, comments?: TCommentSpan[]): TLexicalToken[] {
+export function extractTokens(
+  node: ParsedNode,
+  comments?: TCommentSpan[],
+  unclosed?: { source: string; found: TUnclosed[] }
+): TLexicalToken[] {
   const content = node.content
   const tokens: TLexicalToken[] = []
   content.forEach((item, index) => {
@@ -150,13 +175,19 @@ export function extractTokens(node: ParsedNode, comments?: TCommentSpan[]): TLex
       const closed =
         item.node === commentNodes.block &&
         item.end.offset - item.start.offset === data.text.length + 4
+      if (item.node === commentNodes.block && !closed) {
+        unclosed?.found.push(openingOf(item, '/*'))
+      }
       comments?.push({ start: item.start.offset, end: item.end.offset + (closed ? 0 : 1) })
       if (/[\n\r]/u.test(data.text)) {
         tokens.push({ type: 'punctuation', text: '\n', getRange: data.getRange })
       }
       return
     }
-    data.children = extractTokens(item, comments)
+    if (unclosed && data.type === 'block' && !isClosedBlock(item, unclosed.source)) {
+      unclosed.found.push(openingOf(item, data.text))
+    }
+    data.children = extractTokens(item, comments, unclosed)
     tokens.push(data)
   })
   return tokens

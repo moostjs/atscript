@@ -32,6 +32,17 @@ export class Token {
     return this._data.getRange()
   }
 
+  /** The {@link range} of `text`: a string's without its quotes. */
+  get nameRange() {
+    const { start, end } = this.range
+    return this.type === 'text' && !this.multiline && start.line === end.line
+      ? {
+          start: { line: start.line, character: start.character + 1 },
+          end: { line: end.line, character: end.character - 1 },
+        }
+      : { start, end }
+  }
+
   get children() {
     return this._data.children || []
   }
@@ -83,6 +94,11 @@ export class Token {
    * Prop patterns ([*] or [regexp]) are storing patterns here
    */
   public pattern?: RegExp
+
+  /**
+   * Only for annotation arguments: the segments of a type path after its head (`a`, `b` of `T.a.b`)
+   */
+  public refPath?: Token[]
 
   public parentNode?: SemanticNode
 

@@ -23,7 +23,10 @@ export function createBlockToken(pairs: Record<string, string>): Node<TLexicalTo
   })
 }
 
+/** The closing character of each block, by its opening one. */
+export const BLOCK_PAIRS: Record<string, string> = { '{': '}', '(': ')', '[': ']' }
+
 /**
  * Block node
  */
-export const BlockToken = createBlockToken({ '{': '}', '(': ')', '[': ']' })
+export const BlockToken = createBlockToken(BLOCK_PAIRS)
