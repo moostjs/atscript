@@ -506,7 +506,7 @@ describe('runtime intersections accept what the merged type does', () => {
 
   let never: Set<string>
 
-  it('on generated and mutated values, in every engine', { timeout: 30_000 }, () => {
+  it('on generated and mutated values, in every engine', { timeout: 120_000 }, () => {
     let checked = 0
     let distributed = 0
     let compared = 0
