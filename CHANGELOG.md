@@ -1,3 +1,14 @@
+## [0.2.50](https://github.com/moostjs/atscript/compare/v0.2.49...v0.2.50) (2026-12-23)
+
+
+### Bug Fixes
+
+* **unplugin:** webpack builds resolve .as imports again (Recursion in resolving) ([b4573af](https://github.com/moostjs/atscript/commit/b4573afc0c082c577ca0e6599017a2b46d221afc))
+
+
+### Features
+
+* **cli:** asc -f takes several formats, e.g. dts,js ([5eee066](https://github.com/moostjs/atscript/commit/5eee066ea64337fa88994ba51eeb0835333f1994))
 ## [0.2.49](https://github.com/moostjs/atscript/compare/v0.2.48...v0.2.49) (2026-12-22)
 ## [0.2.48](https://github.com/moostjs/atscript/compare/v0.2.47...v0.2.48) (2026-12-22)
 
