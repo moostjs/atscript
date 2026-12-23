@@ -120,6 +120,42 @@ export default {
 
 :::
 
+### Next.js
+
+Add the webpack plugin in `next.config.mjs` and run Next with webpack (`next dev --webpack`, `next build --webpack`):
+
+```javascript
+// next.config.mjs
+import atscript from 'unplugin-atscript/webpack'
+
+export default {
+  webpack(config) {
+    config.plugins.push(atscript())
+    return config
+  },
+}
+```
+
+The plugin does not run in Turbopack. There, generate the modules into a folder of their own and import them from it:
+
+```javascript
+// atscript.config.mjs
+import { defineConfig } from '@atscript/core'
+import ts from '@atscript/typescript'
+
+export default defineConfig({
+  rootDir: 'models',
+  outDir: '../generated', // relative to rootDir
+  plugins: [ts()],
+})
+```
+
+```javascript
+import { User } from '../generated/user.as'
+```
+
+Run [`asc -f dts,js`](/packages/typescript/cli) before `next dev` and `next build`, and after each change of an `.as` file. The separate folder is required: next to the generated files, Turbopack would pick the `.as` sources, which it cannot read.
+
 ## Options
 
 The plugin takes the same options on every bundler entry:

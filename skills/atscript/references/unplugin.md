@@ -45,6 +45,8 @@ module.exports = {
 }
 ```
 
+**Next.js:** push the webpack entry's plugin in `next.config.mjs` → `webpack(config) { config.plugins.push(atscript()); return config }`, and run `next dev --webpack` / `next build --webpack`. Not in Turbopack: there set `outDir` in `atscript.config` to a folder without the `.as` sources (e.g. `rootDir: 'models', outDir: '../generated'`), run `asc -f dts,js` first, and import `../generated/user.as`. With the outputs next to the sources Turbopack resolves `./b.as` to the source → `Unknown module type`.
+
 **Rollup / Rolldown / esbuild / Rspack / Farm:** identical — import the matching entry, add to `plugins`.
 
 ## Options
