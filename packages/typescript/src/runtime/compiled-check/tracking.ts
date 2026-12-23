@@ -159,6 +159,13 @@ export class AnnotationMap<K = unknown, V = unknown> extends Map<K, V> {
   }
 }
 
+/**
+ * What Vue's `markRaw()` sets: `reactive()` hands these maps out as they are. A type inside a
+ * reactive object would otherwise give proxies of them, on which the native `Map` methods throw
+ * and which no record kept per map (see `watched`, `layers.ts`) knows.
+ */
+Object.defineProperty(AnnotationMap.prototype, '__v_skip', { value: true })
+
 /** Props map of runtime object types: a `Map` whose writes are tracked. */
 // oxlint-disable-next-line max-classes-per-file
 export class PropsMap<K = unknown, V = unknown> extends Map<K, V> {
