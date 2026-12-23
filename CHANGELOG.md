@@ -1,3 +1,9 @@
+## [0.2.51](https://github.com/moostjs/atscript/compare/v0.2.50...v0.2.51) (2026-12-23)
+
+
+### Bug Fixes
+
+* **typescript:** a type inside a Vue reactive object can be validated and derived from ([d3ddf71](https://github.com/moostjs/atscript/commit/d3ddf717b7ca68b1380eecc3420ed4629e423f4b))
 ## [0.2.50](https://github.com/moostjs/atscript/compare/v0.2.49...v0.2.50) (2026-12-23)
 
 
