@@ -392,6 +392,11 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
     if (!absolute && !id.startsWith('.')) {
       return null
     }
+    // (webpack resolves what this hook returns, which runs the hook again: the same path a second
+    // time is a "Recursion in resolving" error. webpack finds an absolute path by itself)
+    if (absolute && meta?.framework === 'webpack') {
+      return null
+    }
     const resolved = absolute ? id : path.join(path.dirname(importer), id)
     // In the dts graph, serving the JS render would bind the symbol to a JS
     // chunk and ship it untyped — resolve to a `<file>.as.d.ts` id instead,
