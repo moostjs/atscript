@@ -390,6 +390,7 @@ Users trigger specific formats via the CLI:
 npx asc              # all plugins' default output (DEFAULT_FORMAT)
 npx asc -f types     # only the 'types' format
 npx asc -f runtime   # only the 'runtime' format
+npx asc -f types,runtime   # both, in one run
 ```
 
 ## Two-Pass Rendering

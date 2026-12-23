@@ -26,7 +26,7 @@ pnpm add @atscript/typescript @atscript/core
 
 ```bash
 # Compile .as files to .d.ts + .js
-npx asc -f js
+npx asc -f dts,js
 
 # Diagnostics only
 npx asc --noEmit

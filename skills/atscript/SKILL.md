@@ -46,6 +46,7 @@ Build:
 ```bash
 npx asc            # emits .d.ts (default) + project-wide atscript.d.ts
 npx asc -f js      # emits runtime .js metadata
+npx asc -f dts,js  # both in one run
 ```
 
 Full walkthrough with a first `.as` file, consume snippet, and troubleshooting → [getting-started.md](references/getting-started.md).

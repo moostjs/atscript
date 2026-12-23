@@ -71,8 +71,7 @@ For this quick start, the default TypeScript plugin is enough.
 Run:
 
 ```bash
-npx asc -f dts
-npx asc -f js
+npx asc -f dts,js
 ```
 
 This gives you:

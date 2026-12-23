@@ -13,7 +13,7 @@ npx asc [options]
 | Option                  | Description                                                                                                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `-c, --config <path>`   | Path to config file. If omitted, auto-detects `atscript.config.{js,mjs,cjs,ts,mts,cts}` walking up from the CWD (JS variants are checked first in each directory). |
-| `-f, --format <format>` | Output format (`dts` or `js`). If omitted, the TypeScript plugin emits `.d.ts` (its default branch); pass `-f js` to get `.js` output.                             |
+| `-f, --format <format>` | Output format: `dts`, `js`, or both in one run (`-f dts,js`). If omitted, the TypeScript plugin emits `.d.ts`.                                                     |
 | `--noEmit`              | Run diagnostics only, don't write files                                                                                                                            |
 | `--skipDiag`            | Skip diagnostics, always emit files — the only way to emit while errors are present                                                                                |
 | `--help`                | Display help                                                                                                                                                       |
@@ -28,6 +28,9 @@ npx asc
 
 # Generate .js files with runtime metadata
 npx asc -f js
+
+# Generate both in one run
+npx asc -f dts,js
 
 # Use a specific config file
 npx asc -c path/to/atscript.config.ts

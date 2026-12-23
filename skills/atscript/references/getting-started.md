@@ -53,6 +53,7 @@ export interface User {
 npx asc            # .d.ts (default)
 npx asc -f dts     # explicit
 npx asc -f js      # .js runtime metadata
+npx asc -f dts,js  # both in one run
 ```
 
 Outputs next to `user.as`:

@@ -50,14 +50,14 @@ function project(name: string, config: boolean): string {
   return dir
 }
 
-function asc(dir: string, runtime?: string) {
+function asc(dir: string, runtime?: string, format = 'js') {
   const env = { ...process.env }
   if (runtime) {
     env.ATSCRIPT_REALM_RUNTIME = runtime
   } else {
     delete env.ATSCRIPT_REALM_RUNTIME
   }
-  const r = spawnSync(process.execPath, [path.join(pkg, 'dist/cli.cjs'), '-f', 'js'], {
+  const r = spawnSync(process.execPath, [path.join(pkg, 'dist/cli.cjs'), '-f', format], {
     cwd: dir,
     env,
     encoding: 'utf8',
@@ -79,6 +79,15 @@ describe('the CLI build load check', () => {
     const ok = asc(dir)
     expect(ok.status).toBe(0)
     expect(existsSync(path.join(dir, 'src/a.as.js'))).toBe(true)
+  })
+
+  it('`-f dts,js` writes the types and the runtime modules in one run', () => {
+    const dir = project('both', false)
+    expect(asc(dir, undefined, 'dts,js').status).toBe(0)
+    for (const file of ['src/a.as.d.ts', 'src/a.as.js', 'src/b.as.d.ts', 'src/b.as.js']) {
+      expect(existsSync(path.join(dir, file))).toBe(true)
+    }
+    expect(existsSync(path.join(dir, 'atscript.d.ts'))).toBe(true)
   })
 
   it('`withLoadCheck` of one copy of the package checks the renders of another (CommonJS and ESM)', () => {

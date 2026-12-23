@@ -1,5 +1,5 @@
 import type { TAtscriptConfigOutput } from '@atscript/core'
-import { build, DEFAULT_FORMAT } from '@atscript/core'
+import { build } from '@atscript/core'
 import { Cli, CliOption, CliExample } from '@moostjs/event-cli'
 import type { TConsoleBase } from 'moost'
 import { Controller, Description, InjectMoostLogger, Optional } from 'moost'
@@ -8,6 +8,7 @@ import { withLoadCheck } from '../codegen/js-next'
 import { getConfig } from './config'
 import { collectDiagnostics } from './diagnostics'
 import { NOTHING_EMITTED_MESSAGE, emitDecision } from './emit-policy'
+import { parseFormats } from './formats'
 
 @Controller()
 export class Commands {
@@ -17,6 +18,7 @@ export class Commands {
   @Description('Builds .as files using --config and --format')
   @CliExample('-c atscript.config.js', 'Build .as files using atscript.config.js')
   @CliExample('-f dts', 'Build "d.ts" files for ".as" files')
+  @CliExample('-f dts,js', 'Build both "d.ts" and "js" files')
   @CliExample('--noEmit', 'Only check for errors, do not emit files')
   @CliExample('--skipDiag', 'Emit files without running diagnostics')
   async default(
@@ -27,7 +29,9 @@ export class Commands {
 
     @CliOption('f', 'format')
     @Optional()
-    @Description('Output format (e.g. js, dts). Omit to run all plugins with their default output.')
+    @Description(
+      'Output format (e.g. js, dts), or several separated by commas. Omit to run all plugins with their default output.'
+    )
     format?: string,
 
     @CliOption('noEmit')
@@ -41,8 +45,9 @@ export class Commands {
     skipDiag?: boolean
   ) {
     const config = await getConfig(configFile, this.logger)
-    config.format = format || DEFAULT_FORMAT
-    this.logger.log(`Format: ${__DYE_CYAN__}${config.format}${__DYE_COLOR_OFF__}`)
+    const formats = parseFormats(format)
+    config.format = formats[0]
+    this.logger.log(`Format: ${__DYE_CYAN__}${formats.join(', ')}${__DYE_COLOR_OFF__}`)
     const builder = await build(config)
 
     let errorCount = 0
@@ -61,9 +66,12 @@ export class Commands {
     if (decision === 'emit') {
       // (a real build: its generated modules' loads are checked — one state per process, whichever
       // copy of the plugin the config loads)
-      const out = await withLoadCheck(() => builder.write(config as TAtscriptConfigOutput))
-      for (const { target } of out) {
-        this.logger.log(`✅ created ${__DYE_GREEN__}${target}${__DYE_COLOR_OFF__}`)
+      for (const each of formats) {
+        const output = { ...config, format: each } as TAtscriptConfigOutput
+        const out = await withLoadCheck(() => builder.write(output))
+        for (const { target } of out) {
+          this.logger.log(`✅ created ${__DYE_GREEN__}${target}${__DYE_COLOR_OFF__}`)
+        }
       }
     }
 
