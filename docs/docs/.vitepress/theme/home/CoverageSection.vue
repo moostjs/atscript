@@ -8,7 +8,7 @@ const GROUPS: Array<[title: string, all: string, links: Link[]]> = [
     'Language',
     '/packages/typescript/interfaces-types',
     [
-      ['Unions, intersections, arrays', '/packages/typescript/interfaces-types'],
+      ['Unions, intersections, arrays', '/packages/typescript/combine-types'],
       ['Types like string.email', '/packages/typescript/primitives'],
       ['Import one model into another', '/packages/typescript/imports-exports'],
       ['Annotate a type from another file', '/packages/typescript/ad-hoc-annotations'],
@@ -27,7 +27,7 @@ const GROUPS: Array<[title: string, all: string, links: Link[]]> = [
       ],
       ['Faster, compiled validators', '/packages/typescript/compiled-validators'],
       ['Read labels and rules in code', '/packages/typescript/metadata-export'],
-      ['Strict schemas for LLM tools', '/packages/typescript/json-schema#strict-llm-tool-schemas'],
+      ['Strict schemas for LLM tools', '/packages/typescript/json-schema-llm'],
       ['Send a type to the client as JSON', '/packages/typescript/serialization'],
     ],
   ],
@@ -52,7 +52,7 @@ const GROUPS: Array<[title: string, all: string, links: Link[]]> = [
       ['Generate code in another language', '/plugin-development/code-generation'],
       ['Hooks into the build', '/plugin-development/plugin-hooks'],
       ['Tests for plugins', '/plugin-development/testing-plugins'],
-      ['How it works inside', '/plugin-development/architecture'],
+      ['How it works inside', '/plugin-development/document-api'],
     ],
   ],
 ]

@@ -11,7 +11,7 @@ const READERS = [
   ['ts', 'TypeScript', 'user.as.d.ts'],
   ['check', 'Validator', 'User.validator()'],
   ['db', 'Database', 'PostgreSQL'],
-  ['json', 'JSON Schema', 'User.toJsonSchema()'],
+  ['json', 'JSON Schema', 'buildJsonSchema(User)'],
   ['form', 'Form', '<AsForm>'],
 ] as const
 </script>
