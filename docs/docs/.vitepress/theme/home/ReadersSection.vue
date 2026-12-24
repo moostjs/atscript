@@ -216,13 +216,13 @@ label:has(:focus-visible) {
   font-size: 15px;
 }
 /* A sheet on the colour of the reader, down to its edge. */
-.home .result > :deep([class*='language-']),
+.landing .result > :deep([class*='language-']),
 .result > div {
   flex: 1;
   border-radius: 8px;
   background: var(--vp-c-bg);
 }
-.home .result :deep(pre code) {
+.landing .result :deep(pre code) {
   white-space: pre-wrap;
 }
 @media (min-width: 640px) {

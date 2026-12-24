@@ -12,11 +12,11 @@ import StartLinks from './StartLinks.vue'
 </template>
 
 <style scoped>
-.home .night {
+.landing .night {
   padding-block: 112px 96px;
 }
 /* Down to the footer. */
-.home .night::before {
+.landing .night::before {
   background: #471aec;
   clip-path: polygon(0 40px, 100% 0, 100% 100%, 0 100%);
 }

@@ -81,12 +81,12 @@ const bars = ENGINES.map(([engine, name]) => ({
   display: grid;
   gap: 14px;
 }
-.home .gate pre {
+.landing .gate pre {
   padding: 14px 0;
   border-radius: 12px;
   background: var(--vp-c-bg-soft);
 }
-.home .gate pre code {
+.landing .gate pre code {
   font-size: 13px;
 }
 mark {

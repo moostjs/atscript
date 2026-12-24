@@ -81,10 +81,10 @@ const DATABASES = [
 </template>
 
 <style scoped>
-.home .night {
+.landing .night {
   padding-block: 92px 88px;
 }
-.home .night::before {
+.landing .night::before {
   background: #23184d;
 }
 .tables {
@@ -157,10 +157,10 @@ figcaption {
   font-size: 13px;
   font-weight: 600;
 }
-.home figure :deep(pre) {
+.landing figure :deep(pre) {
   padding: 12px 0 14px;
 }
-.home figure :deep(pre code) {
+.landing figure :deep(pre code) {
   font-size: 13px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

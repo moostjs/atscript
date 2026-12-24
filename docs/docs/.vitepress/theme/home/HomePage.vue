@@ -16,7 +16,7 @@ import './mock.css'
 </script>
 
 <template>
-  <div class="home">
+  <div class="landing">
     <HeroSection />
     <ReadersSection />
     <MergeSection />

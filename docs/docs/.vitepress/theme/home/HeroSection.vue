@@ -27,7 +27,7 @@ import StartLinks from './StartLinks.vue'
 </template>
 
 <style scoped>
-.home .hero {
+.landing .hero {
   margin-top: calc((var(--vp-nav-height) + var(--vp-layout-top-height, 0px)) * -1);
   padding-top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px) + 28px);
   padding-bottom: 52px;
@@ -155,7 +155,7 @@ h1 {
   }
 }
 @media (min-width: 860px) {
-  .home .hero {
+  .landing .hero {
     padding-top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px) + 56px);
     padding-bottom: 84px;
   }
