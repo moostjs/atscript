@@ -1,33 +1,63 @@
-# VSCode Extension
+# VS Code Extension
 
-The Atscript VSCode extension provides first-class editor support for `.as` files — syntax highlighting, IntelliSense, real-time diagnostics, navigation, and automatic `.d.ts` generation on save.
+The extension shows errors in your `.as` files while you type, completes names, jumps to definitions, and writes the TypeScript types each time you save.
 
-::: info LSP Requirement
-The extension provides syntax highlighting out of the box. For IntelliSense, diagnostics, and other LSP features, `@atscript/core` must be installed in your project. See [Installation](/packages/vscode/installation) for details.
+## Install
+
+Search for **Atscript** in the Extensions view (`Ctrl+Shift+X`, on macOS `Cmd+Shift+X`) and install the extension by **moost**. Or install it from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=moost.atscript-as), or in a terminal:
+
+```bash
+code --install-extension moost.atscript-as
+```
+
+You need VS Code 1.80 or newer.
+
+## Prepare the project
+
+Colors work at once. Everything else needs `@atscript/core` in the project, because the extension checks your models with the same version that builds them:
+
+```bash
+npm install -D @atscript/core
+npm install @atscript/typescript
+```
+
+To get the types on save, the config has to name the TypeScript plugin:
+
+```js
+// atscript.config.js
+import { defineConfig } from '@atscript/core'
+import ts from '@atscript/typescript'
+
+export default defineConfig({
+  rootDir: 'src',
+  plugins: [ts()],
+})
+```
+
+This is the same file that `asc` and the bundler use. If your project was set up with the [Quick Start](/packages/typescript/quick-start), it is all there.
+
+::: warning Open the right folder
+The extension looks for `@atscript/core` in the `node_modules` directly in the folder that you opened. A global installation is not found. In a monorepo, install it in the root too, or open the folder of the package.
 :::
 
-## What's in This Section
+## Try it
 
-- [Installation](/packages/vscode/installation) — install the extension and set up your project
-- [Features](/packages/vscode/features) — syntax highlighting, IntelliSense, diagnostics, navigation, and more
-- [Configuration](/packages/vscode/configuration) — project configuration and editor settings
+Write a model with an error in it:
 
-## Quick Overview
+```atscript
+// src/order.as
+export interface Order {
+    @meta.label 'Email'
+    customer: strin.email
+}
+```
 
-| Feature                     | Description                                                                      |
-| --------------------------- | -------------------------------------------------------------------------------- |
-| **Syntax Highlighting**     | Full grammar support for `.as` files — works immediately, no dependencies needed |
-| **IntelliSense**            | Context-aware completions for annotations, types, imports, and properties        |
-| **Diagnostics**             | Real-time error reporting and unused token hints                                 |
-| **Go to Definition**        | Navigate to type and interface declarations across files                         |
-| **Find References**         | Locate all usages of a type, interface or property                               |
-| **Rename Symbol**           | Rename types, interfaces and properties, and update all references               |
-| **Hover Information**       | Inline documentation for annotations and type references                         |
-| **Signature Help**          | Annotation argument signatures as you type                                       |
-| **Auto `.d.ts` Generation** | Generates TypeScript declarations on save                                        |
-| **Config Watching**         | Reloads when an `atscript.config.*` file is edited, created or deleted           |
+`strin` is underlined: `Unknown identifier "strin"`. Correct it to `string`, and save. The file `order.as.d.ts` appears, folded under `order.as` in the Explorer.
 
-## Requirements
+If nothing is underlined, see [Troubleshooting](./configuration#troubleshooting).
 
-- VSCode 1.80.0 or higher
-- `@atscript/core` — installed in your project root for LSP features (see [Installation](/packages/vscode/installation))
+## Next steps
+
+- [Features](./features): all that the extension does
+- [Configuration and Troubleshooting](./configuration)
+- [Completion and Navigation in Arguments](/plugin-development/editor-support): support for your own annotations

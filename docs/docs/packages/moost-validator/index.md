@@ -1,135 +1,114 @@
-# @atscript/moost-validator
+# Validation in Moost
 
-Use Atscript models as runtime validation contracts in Moost handlers.
+`@atscript/moost-validator` checks the arguments of your [Moost](https://moost.org) handlers against `.as` models. The handler runs only with valid data, and a wrong request gets a status 400 with the list of errors.
 
-`@atscript/moost-validator` gives you three small integration points:
-
-- `coercionPipe()` converts string route params and query values into the scalar shapes the handler's type expects
-- `validatorPipe()` validates handler arguments whose runtime type comes from an `.as` model
-- `validationErrorTransform()` turns `ValidatorError` into `HttpError(400)` for HTTP apps
-
-::: tip Best Path For New Users
-If you are evaluating this package for the first time, read these in order:
-
-1. [Why Atscript In Moost?](/packages/moost-validator/why-atscript-validation)
-2. [Validation Pipe](/packages/moost-validator/validation-pipe)
-3. [Coercion Pipe](/packages/moost-validator/coercion-pipe)
-4. [Error Handling](/packages/moost-validator/error-handling)
-   :::
-
-## What This Package Gives You
-
-- one `.as` model for TypeScript types and runtime validation
-- automatic validation in Moost handlers
-- the same Atscript validator options you already use elsewhere
-- optional HTTP-friendly error conversion when you use `@moostjs/event-http`
-
-## Public API
-
-Each integration point has a global form (apply app-wide) and a decorator form (apply to one controller or handler):
-
-| Export                          | Form                | Use it to                                                              |
-| ------------------------------- | ------------------- | --------------------------------------------------------------------- |
-| `coercionPipe(opts?)`           | global pipe         | Coerce string params/query toward the handler's type — see [Coercion Pipe](/packages/moost-validator/coercion-pipe) |
-| `UseCoercionPipe(opts?)`        | method/class decorator | Same coercion, scoped to one controller or handler                  |
-| `validatorPipe(opts?)`          | global pipe         | Validate handler args against their `.as` type — see [Validation Pipe](/packages/moost-validator/validation-pipe) |
-| `UseValidatorPipe(opts?)`       | method/class decorator | Same validation, scoped to one controller or handler               |
-| `validationErrorTransform()`    | global interceptor  | Convert `ValidatorError` → `HttpError(400)` — see [Error Handling](/packages/moost-validator/error-handling) |
-| `UseValidationErrorTransform()` | method decorator    | Same conversion, scoped to one handler                                |
-
-`validatorPipe` accepts `Partial<TValidatorOptions>` (the standard Atscript [validator options](/packages/typescript/validation)); `coercionPipe` accepts `TCoercionOptions` (`sources` — which param sources to coerce). The two compose: coercion runs at `TRANSFORM` priority, validation at `VALIDATE`, so `applyGlobalPipes(coercionPipe(), validatorPipe())` coerces first, then validates.
-
-## Installation
-
-::: code-group
-
-```bash [pnpm]
-pnpm add @atscript/moost-validator
-```
-
-```bash [npm]
-npm install @atscript/moost-validator
-```
-
-:::
-
-### Peer Dependencies
-
-You also need:
-
-- `@atscript/core`
-- `@atscript/typescript`
-- `moost`
-- `@moostjs/event-http`
-
-::: tip Non-HTTP setups
-`@moostjs/event-http` is a hard peer because the package re-exports `validationErrorTransform()`, which references `HttpError` from that package. If you build a non-HTTP Moost app you can still install `@moostjs/event-http` to satisfy the peer and simply ignore the HTTP transform — only `validatorPipe()` is used in that case.
-:::
-
-## Quick Start
-
-### 1. Define A DTO In Atscript
+Without it, `@Body() order: CreateOrder` is only a promise: TypeScript types are gone at runtime, and nobody checks what the client has sent.
 
 ```atscript
-export interface CreateUserDto {
-    @meta.label 'Display Name'
-    @expect.minLength 2, 'Name must be at least 2 characters'
-    name: string
+// src/create-order.as
+export interface CreateOrder {
+    @expect.minLength 2
+    product: string
 
-    email: string.email
-
-    @expect.minLength 8, 'Password must be at least 8 characters'
-    password: string
+    @expect.min 1
+    quantity: number.int
 }
 ```
 
-### 2. Register The Pipe And HTTP Error Transform
-
-```typescript
-import { Moost } from 'moost'
-import { MoostHttp } from '@moostjs/event-http'
-import { validatorPipe, validationErrorTransform } from '@atscript/moost-validator'
-import { UsersController } from './users.controller'
-
-const app = new Moost()
-app.adapter(new MoostHttp())
-
-app.applyGlobalPipes(validatorPipe())
-app.applyGlobalInterceptors(validationErrorTransform())
-
-app.registerControllers(UsersController)
-await app.init()
-```
-
-### 3. Use The DTO In A Controller
-
-```typescript
-import { Controller } from 'moost'
+```ts
+// src/orders.controller.ts
 import { Body, Post } from '@moostjs/event-http'
-import { CreateUserDto } from './create-user.dto.as'
+import { Controller } from 'moost'
+import { CreateOrder } from './create-order.as'
 
-@Controller('users')
-export class UsersController {
+@Controller('orders')
+export class OrdersController {
   @Post('')
-  async create(@Body() dto: CreateUserDto) {
-    // dto has already been validated
-    return { id: '123', ...dto }
+  create(@Body() order: CreateOrder) {
+    return { created: order.product } // order is valid here
   }
 }
 ```
 
-Without the pipe, the TypeScript annotation alone does not validate request data. With the pipe in place, your handler runs only after Atscript validation succeeds.
+```ts
+// src/main.ts
+import { coercionPipe, validationErrorTransform, validatorPipe } from '@atscript/moost-validator'
+import { MoostHttp } from '@moostjs/event-http'
+import { Moost } from 'moost'
+import { OrdersController } from './orders.controller'
 
-## HTTP And Non-HTTP Usage
+const app = new Moost()
+const http = app.adapter(new MoostHttp())
+app.applyGlobalPipes(coercionPipe(), validatorPipe())
+app.applyGlobalInterceptors(validationErrorTransform())
+app.registerControllers(OrdersController)
+await app.init()
+await http.listen(3000)
+```
 
-- `validatorPipe()` is the core integration and works anywhere Moost resolves handler arguments
-- `validationErrorTransform()` is HTTP-specific because it converts `ValidatorError` into `HttpError`
+::: tip Start on moost.org
+[Validation](https://moost.org/validation/) in the Moost docs leads you through the installation and the build, and shows bodies, paths, queries and partial updates. The pages here cover what is special to this package.
+:::
 
-If you are not building an HTTP app, keep `validatorPipe()` and use your own error interceptor for your adapter or event format.
+## What is in the package
 
-## Next Steps
+| For the whole app | For one controller or handler | What it does |
+|---|---|---|
+| `coercionPipe(options?)` | `@UseCoercionPipe(options?)` | turns texts from the path and the query into numbers and booleans |
+| `validatorPipe(options?)` | `@UseValidatorPipe(options?)` | cleans the value, then checks it |
+| `validationErrorTransform()` | `@UseValidationErrorTransform()` | turns a failed check into a status 400 |
 
-- [Why Atscript In Moost?](/packages/moost-validator/why-atscript-validation) — what this package removes from your handlers
-- [Validation Pipe](/packages/moost-validator/validation-pipe) — global setup, PATCH payloads, unknown props, and common options
-- [Coercion Pipe](/packages/moost-validator/coercion-pipe) — numeric/boolean route params and query DTOs without manual parsing
-- [Error Handling](/packages/moost-validator/error-handling) — how the built-in HTTP error transform works
+- `validatorPipe()` accepts all [options of the validator](/packages/typescript/validation-reference#options), for example `unknownProps`.
+- It checks only arguments whose type comes from an `.as` file. All others pass unchecked.
+- An argument with `@Optional()` is not checked when it is missing or `null`. Any other value is, also the empty text of `?email=`.
+- Pipes add up. `@UseValidatorPipe({ partial: true })` does not switch off a `validatorPipe()` of the whole app: both check the value.
+- Without `validationErrorTransform()`, the client gets a 500 for wrong data.
+- The package needs `@moostjs/event-http` even in an app without HTTP. There, use only the pipes.
+
+## A type for a single value
+
+A model does not have to be an object. This checks one value wherever you use the type:
+
+```atscript
+// src/types.as
+export type Email = string.email
+```
+
+```ts
+// src/newsletter.controller.ts
+import { Get, Query } from '@moostjs/event-http'
+import { Controller } from 'moost'
+import { Email } from './types.as'
+
+@Controller('newsletter')
+export class NewsletterController {
+  @Get('status')
+  status(@Query('email') email: Email) {
+    return { email }
+  }
+}
+```
+
+If you compile with plain `tsc`, such a type is not checked: see [Coercion Pipe](/packages/moost-validator/coercion-pipe#what-your-build-must-keep).
+
+## Normalized input
+
+If the model has `@normalize.*` annotations, `validatorPipe()` applies them before the check, and your handler gets the clean value:
+
+```atscript
+export interface Subscribe {
+    @normalize.trim
+    @normalize.lowercase
+    email: string.email
+
+    @normalize.trim
+    name: string.required
+}
+```
+
+A body `{ "email": " Ann@Example.COM ", "name": " Ann " }` arrives as `{ email: 'ann@example.com', name: 'Ann' }`. The rules are in [Convert and Clean Input](/packages/typescript/clean-input#what-normalizefortype-changes).
+
+## Pages
+
+- [Coercion Pipe](/packages/moost-validator/coercion-pipe): which values are converted, and what your build must keep
+- [Error Handling](/packages/moost-validator/error-handling): the answer that the client gets, and how to change it

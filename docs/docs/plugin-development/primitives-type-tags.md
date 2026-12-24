@@ -1,553 +1,245 @@
 # Custom Primitives
 
-Primitives are the fundamental scalar types in Atscript — `string`, `number`, `boolean`, `decimal`, `long`, and their semantic extensions like `string.email` or `number.int`. Plugins can add new primitive types and extensions that work identically to built-in ones: they appear in IntelliSense, carry constraint annotations, and generate appropriate type tags at runtime.
+A primitive is a built-in type such as `string` or `number.int`. With your own, such as `geo.latitude`, you give a name to a type together with its rules, and use it in every model. It behaves like the built-in ones: the editor completes it, the validator checks it, and TypeScript sees the plain type below it.
 
-For a first plugin, keep the scope small:
-
-- start with one scalar extension like `geo.latitude`
-- attach validation through built-in `@expect.*` annotations via the primitive's `annotations` map
-- only reach for object, tuple, or phantom primitives when your plugin really needs them
-
-## What Primitives Are
-
-A primitive in Atscript has:
-
-- An underlying **type** — one of the final scalar types (`string`, `number`, `boolean`, `decimal`, `long`, `void`, `null`, `phantom`) or a complex type definition
-- Optional **documentation** — shown in hover tooltips in the editor
-- Optional **annotations** — applied automatically to every use of the primitive (e.g., `expect.min: 0`)
-- Optional **semantic tags** — string identifiers for runtime type discrimination
-- Optional **extensions** — sub-primitives accessed via dot notation (e.g., `string.email`)
-
-When a primitive has extensions, it becomes a namespace. `string` is a usable type on its own, and `string.email` is a more specific variant that inherits everything from `string` plus its own annotations.
-
-## The TPrimitiveConfig Interface
-
-Primitives are defined with `TPrimitiveConfig`:
-
-```typescript
-interface TPrimitiveConfig {
-  type?: TPrimitiveTypeDef
-  documentation?: string
-  tags?: string[]
-  isContainer?: boolean
-  annotations?: Record<string, TPrimitiveAnnotationValue>
-  extensions?: Record<string, Partial<TPrimitiveConfig>>
-}
-```
-
-| Field           | Type                                       | Description                                                                                  |
-| --------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `type`          | `TPrimitiveTypeDef`                        | Underlying scalar or complex type. Inherited from parent if omitted.                         |
-| `documentation` | `string`                                   | Markdown text shown in IntelliSense. Inherited from parent if omitted.                       |
-| `tags`          | `string[]`                                 | Semantic tags for runtime discrimination (e.g., `['email']`).                                |
-| `isContainer`   | `boolean`                                  | If `true`, the primitive itself cannot be used — one of its extensions must be chosen.       |
-| `annotations`   | `Record<string, TPrimitiveAnnotationValue>` | Annotations applied automatically wherever this primitive is used. Merged with parent's map. |
-| `extensions`    | `Record<string, Partial<TPrimitiveConfig>>` | Sub-primitives accessible via dot notation.                                                  |
-
-### The `annotations` Map
-
-Each entry maps a fully-qualified annotation name (the same name used in `.as` files) to its value. The value shape matches the annotation's argument list:
-
-```typescript
-type TPrimitiveAnnotationArg = string | number | boolean
-type TPrimitiveAnnotationArgs = Record<string, TPrimitiveAnnotationArg>
-type TPrimitiveAnnotationValue =
-  | boolean                              // no-arg annotation (e.g., 'expect.int': true)
-  | string                               // single string arg
-  | number                               // single number arg (e.g., 'expect.min': 0)
-  | TPrimitiveAnnotationArgs             // multi named args (e.g., { pattern: '...', message: '...' })
-  | (TPrimitiveAnnotationArg | TPrimitiveAnnotationArgs)[] // multiple occurrences (with multiple: true)
-```
-
-Annotations declared in a primitive's `annotations` map are **identical** to writing the same annotation in `.as` source on every field that uses the primitive. They participate in normal validation and inheritance.
-
-That includes annotations whose spec sets `passedWhenReferred: false`: they reach every field typed with the primitive, directly or through a type alias. A field that references another field (`createdAt: Order.createdAt`) does not get them. See [Ref boundaries](/plugin-development/annotation-system#ref-boundaries-passedwhenreferred).
-
-## The Final Scalar Types
-
-`TPrimitiveTypeFinal` is the set of underlying scalar kinds a primitive can resolve to:
-
-```typescript
-type TPrimitiveTypeFinal =
-  | 'string'
-  | 'number'
-  | 'boolean'
-  | 'decimal'
-  | 'long'
-  | 'void'
-  | 'null'
-  | 'phantom'
-```
-
-- `string`, `number`, `boolean` — the standard scalars
-- `decimal` — string-backed arbitrary-precision numeric (`^[+-]?\d+(\.\d+)?$`). See [Validation Specification](/plugin-development/validation-spec#decimal-format-check).
-- `long` — string-backed signed 64-bit integer (canonical text, -2^63 … 2^63-1). See [Validation Specification](/plugin-development/validation-spec#long-format-check).
-- `void`, `null` — terminal value types
-- `phantom` — non-data primitive used for runtime-discoverable metadata fields (see [Phantom Primitives](#phantom-primitives))
-
-`never` is also a valid primitive name (no `type` field — represents the impossible type).
-
-## Adding Primitives via config()
-
-Register primitives in your plugin's `config()` hook:
-
-```typescript
+```ts
+// plugins/geo.ts
 import { createAtscriptPlugin } from '@atscript/core'
 
 export const geoPlugin = () =>
   createAtscriptPlugin({
     name: 'geo',
-    config() {
-      return {
-        primitives: {
-          geo: {
-            isContainer: true,
-            documentation: 'Geographic data types',
-            extensions: {
-              latitude: {
-                type: 'number',
-                documentation: 'Latitude coordinate (-90 to 90)',
-                tags: ['latitude'],
-                annotations: { 'expect.min': -90, 'expect.max': 90 },
-              },
-              longitude: {
-                type: 'number',
-                documentation: 'Longitude coordinate (-180 to 180)',
-                tags: ['longitude'],
-                annotations: { 'expect.min': -180, 'expect.max': 180 },
-              },
-              postalCode: {
-                type: 'string',
-                documentation: 'Postal/ZIP code',
-                tags: ['postalCode'],
-                annotations: {
-                  'expect.pattern': {
-                    pattern: '^[A-Z0-9 -]{3,10}$',
-                    flags: 'i',
-                    message: 'Invalid postal code format',
-                  },
-                },
-              },
+    config: () => ({
+      primitives: {
+        geo: {
+          isContainer: true,
+          documentation: 'Places on a map',
+          extensions: {
+            latitude: {
+              type: 'number',
+              documentation: 'Degrees north, from -90 to 90',
+              annotations: { 'expect.min': -90, 'expect.max': 90 },
+            },
+            longitude: {
+              type: 'number',
+              documentation: 'Degrees east, from -180 to 180',
+              annotations: { 'expect.min': -180, 'expect.max': 180 },
             },
           },
         },
-      }
-    },
+      },
+    }),
   })
 ```
 
-Usage in `.as` files:
-
 ```atscript
-export interface Location {
-    @meta.label "Latitude"
-    lat: geo.latitude
-
-    @meta.label "Longitude"
-    lng: geo.longitude
-
-    @meta.label "ZIP Code"
-    zip: geo.postalCode
+// src/shop.as
+export interface Shop {
+    name: string
+    latitude: geo.latitude
+    longitude: geo.longitude
 }
 ```
 
-### Real-World Example: Built-In `string.email`
+```ts
+// src/check.ts
+import { Shop } from './shop.as.js'
 
-The built-in `string` primitive ships with several extensions, including `string.email`:
+const validator = Shop.validator()
+validator.validate({ name: 'Center', latitude: 52.4, longitude: 4.9 }, true) // true
+validator.validate({ name: 'Center', latitude: 152.4, longitude: 4.9 }, true) // false
+```
 
-```typescript
-// Shape used by Atscript's built-in primitives (excerpt)
-primitives: {
-  string: {
-    type: 'string',
-    documentation: 'Represents textual data.',
-    extensions: {
-      email: {
-        documentation: 'Represents an email address.',
-        annotations: {
-          'expect.pattern': {
-            pattern: '^[^\\s@]+@[^\\s@][^\\s@.]*\\.[^\\s@]+$',
-            message: 'Invalid email format.',
+Add the plugin to the config, as in [A first plugin](./#a-first-plugin). For a single app you need no plugin: put the same `primitives` into the [config file](/packages/typescript/custom-primitives).
+
+If you only want a name for a rule in one project, you need no primitive either. An alias in a model does it: `type Latitude = number` with `@expect.min -90` above it.
+
+## All options
+
+| Option | Meaning |
+| --- | --- |
+| `type` | the [type of the value](#types) |
+| `documentation` | shown in the editor, Markdown |
+| `annotations` | [annotations](#annotations) that every field of this type gets |
+| `extensions` | [names below this one](#extensions), after a dot |
+| `isContainer` | `true`: only a name for the ones below. `x: geo` is an error |
+| `tags` | [words](#tags) by which code finds the type |
+
+## Rules for the value: `annotations` {#annotations}
+
+The keys are names of annotations without the `@`, built-in ones or your own. How the value is written depends on the arguments of the annotation:
+
+| Annotation in a model | In `annotations` |
+| --- | --- |
+| `@expect.int` | `'expect.int': true` |
+| `@expect.min 0` | `'expect.min': 0` |
+| `@expect.min 0, 'Too small'` | `'expect.min': { minValue: 0, message: 'Too small' }` |
+| `@expect.pattern` twice | `'expect.pattern': [{ pattern: '[0-9]' }, { pattern: '[A-Z]' }]` |
+
+- The keys of an object are the names of the arguments. The [Annotations Reference](/packages/typescript/annotations-reference) has them.
+- `pattern` is a text, not a JavaScript expression: `'^[A-Z]+$'`, with flags in `flags: 'i'`.
+- Two patterns mean that the value has to match **both**. For "this or that", write one pattern: `'^(?:[0-9]{5}|[A-Z]{2})$'`.
+- Leave out an annotation that you do not want. `'expect.int': false` does not switch it off, it sets it.
+
+A field may add its own on top: `@expect.max 60` above a `geo.latitude` replaces the 90.
+
+## Names below a name: `extensions` {#extensions}
+
+An extension takes over everything from the type that it stands under, and may change it:
+
+```ts
+import { createAtscriptPlugin } from '@atscript/core'
+
+export const shopPlugin = () =>
+  createAtscriptPlugin({
+    name: 'shop',
+    config: () => ({
+      primitives: {
+        code: {
+          type: 'string',
+          documentation: 'A short code',
+          annotations: { 'expect.minLength': 1, 'expect.maxLength': 20 },
+          extensions: {
+            country: {
+              documentation: 'Two capital letters',
+              annotations: { 'expect.pattern': { pattern: '^[A-Z]{2}$', message: 'Unknown country' } },
+            },
+            voucher: { annotations: { 'expect.maxLength': 8 } },
           },
         },
       },
-      uuid: {
-        documentation: 'Represents a UUID.',
-        annotations: {
-          'expect.pattern': {
-            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
-            flags: 'i',
-            message: 'Invalid UUID format.',
-          },
-        },
-      },
-    },
-  },
-}
+    }),
+  })
 ```
 
-::: tip Pattern strings, not regex literals
-`expect.pattern` accepts the pattern as a **string** (matching how `.as` source writes it), with an optional `flags` field. JavaScript `RegExp` literals are not the wire form — write `pattern: '^[A-Z]+$'`, not `/^[A-Z]+$/`.
-:::
+| Type | Rules |
+| --- | --- |
+| `code` | 1 to 20 characters |
+| `code.country` | 1 to 20 characters, and the pattern |
+| `code.voucher` | 1 to 8 characters |
 
-## Complex Type Definitions
+`type` and `documentation` count as given unless the extension has its own. `annotations` are put together, and for the same name the one of the extension wins. `tags` are put together too. `isContainer` is not taken over.
 
-The `type` field accepts `TPrimitiveTypeDef`, which can be:
+Extensions can have extensions, as in `number.int.positive`. You can also add one to a built-in type: `primitives: { string: { extensions: { slug: { … } } } }` gives `string.slug`.
 
-### Scalar Types
+## The type of the value: `type` {#types}
 
-A plain string for simple types:
+| `type` | In TypeScript |
+| --- | --- |
+| `'string'`, `'number'`, `'boolean'` | the same |
+| `'decimal'`, `'long'` | [exact numbers](/packages/typescript/exact-numbers), kept as text |
+| `'null'`, `'void'` | `null`, `undefined` |
+| `'any'` | `unknown`: every value is right |
+| `'phantom'` | nothing, see [below](#phantom-primitives) |
+| `{ kind: 'array', of: 'number' }` | `number[]` |
+| `{ kind: 'tuple', items: ['number', 'number'] }` | `[number, number]` |
+| `{ kind: 'union', items: ['string', 'number'] }` | `string \| number` |
+| `{ kind: 'intersection', items: [a, b] }` | `a & b` |
+| `{ kind: 'object', props: { … }, propsPatterns: {} }` | an object with these properties |
 
-```typescript
-type: 'string'   // textual data
-type: 'number'   // numeric data
-type: 'boolean'  // true/false
-type: 'decimal'  // arbitrary-precision string-backed numeric
-type: 'long'     // signed 64-bit integer, string-backed
-type: 'void'     // no value
-type: 'null'     // null value
-type: 'phantom'  // metadata-only (excluded from generated types and validation)
-```
+They can be put into each other. A point in GeoJSON:
 
-### Array Type
+```ts
+import { createAtscriptPlugin } from '@atscript/core'
 
-An array of a given element type:
-
-```typescript
-type: { kind: 'array', of: 'number' }   // number[]
-type: { kind: 'array', of: 'string' }   // string[]
-```
-
-### Union Type
-
-One of several possible types:
-
-```typescript
-type: {
-  kind: 'union',
-  items: ['string', 'number'],          // string | number
-}
-```
-
-### Intersection Type
-
-A combination of types:
-
-```typescript
-type: {
-  kind: 'intersection',
-  items: ['string', 'number'],          // string & number
-}
-```
-
-### Tuple Type
-
-A fixed-length array with typed positions:
-
-```typescript
-type: {
-  kind: 'tuple',
-  items: ['number', 'number'],          // [number, number]
-}
-```
-
-### Object Type
-
-A structured type with named properties:
-
-```typescript
-type: {
-  kind: 'object',
-  props: {
-    x: 'number',
-    y: 'number',
-    label: { kind: 'final', value: 'string', optional: true },
-  },
-  propsPatterns: {},
-}
-```
-
-### Optional Wrapper
-
-Any final scalar can be wrapped as optional:
-
-```typescript
-type: { kind: 'final', value: 'string', optional: true }  // string | undefined
-```
-
-### Composing Complex Types
-
-Complex types nest arbitrarily. For example, a GeoJSON point:
-
-```typescript
-geo: {
-  extensions: {
-    point: {
-      type: {
-        kind: 'object',
-        props: {
-          type: 'string',                  // "Point"
-          coordinates: {
-            kind: 'tuple',
-            items: ['number', 'number'],   // [longitude, latitude]
-          },
-        },
-        propsPatterns: {},
-      },
-      documentation: 'GeoJSON Point with [longitude, latitude] coordinates',
-    },
-  },
-}
-```
-
-## Annotation-Backed Validation
-
-Primitives don't run validation themselves. Instead, they declare annotations in their `annotations` map, and the runtime validator enforces those annotations exactly as if they had been written in `.as` source.
-
-The built-in `@expect.*` and `@meta.*` annotations cover the common cases:
-
-### For String Types
-
-```typescript
-annotations: {
-  'expect.pattern': { pattern: '^[a-z0-9-]+$', message: 'Invalid format' },
-  'expect.minLength': 1,
-  'expect.maxLength': 255,
-  'meta.required': true,             // non-empty, non-whitespace
-}
-```
-
-Multiple patterns can be expressed as an array, but they are **conjunctive** — the value must match **all of them** (same as stacking `@expect.pattern` in `.as` source). Use an array when each rule is a separate requirement with its own error message:
-
-```typescript
-annotations: {
-  'expect.pattern': [
-    { pattern: '[0-9]', message: 'Must contain a digit' },
-    { pattern: '[A-Z]', message: 'Must contain an uppercase letter' },
-  ],
-}
-```
-
-For *alternative* formats ("either this shape or that one"), combine them into a single alternation regex — this is how the built-in `string.date` and `string.ip` primitives are defined:
-
-```typescript
-annotations: {
-  'expect.pattern': {
-    pattern: '^(?:\\d{4}-\\d{2}-\\d{2}|\\d{2}/\\d{2}/\\d{4})$',
-    message: 'Invalid date format',
-  },
-}
-```
-
-### For Number Types
-
-```typescript
-annotations: {
-  'expect.min': 0,
-  'expect.max': 100,
-  'expect.int': true,
-}
-```
-
-### For Boolean Types
-
-```typescript
-annotations: {
-  'meta.required': true,             // must be true (e.g. "accept terms" checkbox)
-}
-```
-
-For full semantics (evaluation order, error formats, partial mode, etc.) see [Validation Specification](/plugin-development/validation-spec).
-
-## Container Primitives and Inheritance
-
-When `isContainer: true`, the primitive itself can't be used directly — only its extensions can. This is useful for creating namespaces:
-
-```typescript
-config() {
-  return {
-    primitives: {
-      color: {
-        isContainer: true,
-        documentation: 'Color value types',
-        extensions: {
-          hex: {
-            type: 'string',
-            documentation: 'Hex color (#RGB or #RRGGBB)',
-            annotations: {
-              'expect.pattern': {
-                pattern: '^#[\\da-f]{3,8}$',
-                flags: 'i',
+export const geoJsonPlugin = () =>
+  createAtscriptPlugin({
+    name: 'geojson',
+    config: () => ({
+      primitives: {
+        geojson: {
+          isContainer: true,
+          extensions: {
+            point: {
+              documentation: 'A point: longitude first, then latitude',
+              type: {
+                kind: 'object',
+                props: {
+                  type: 'string',
+                  coordinates: { kind: 'tuple', items: ['number', 'number'] },
+                  label: { kind: 'final', value: 'string', optional: true },
+                },
+                propsPatterns: {},
               },
             },
           },
-          rgb: {
-            type: { kind: 'tuple', items: ['number', 'number', 'number'] },
-            documentation: 'RGB color as [r, g, b]',
-          },
-          name: {
-            type: 'string',
-            documentation: 'Named CSS color',
-          },
         },
       },
-    },
+    }),
+  })
+```
+
+`{ kind: 'final', value: 'string', optional: true }` makes a property of such an object optional. The primitive itself cannot be optional: it says what a value is, and the field says whether it may be missing, `place?: geojson.point`.
+
+If the parts need labels, annotations or names of their own, write an interface in an `.as` file instead.
+
+## Find a type at runtime: `tags` {#tags}
+
+Two primitives can have the same type below, `number`, and still mean different things. Code tells them apart by their tags. The name of a primitive is a tag of it, and so are the names above it:
+
+```ts
+// src/tags.ts
+import { Shop } from './shop.as.js'
+
+for (const [name, field] of Shop.type.props) {
+  if (field.type.kind === '' && field.type.tags.has('geo')) {
+    console.log(name) // latitude, longitude
   }
 }
 ```
 
-Using `color` directly produces a compiler error:
+The tags of `geo.latitude` are `latitude` and `geo`. Use `tags` for more words, for example `tags: ['angle']` on both, so that one test finds them.
 
-```atscript
-// Error: 'color' is a container — use color.hex, color.rgb, or color.name
-background: color
+`atscript.d.ts` has a list of all tags, so TypeScript reports a misspelled one. Run `npx asc -f dts` after a change.
 
-// OK
-background: color.hex
-```
+## Fields without data: `phantom` {#phantom-primitives}
 
-### Inheritance Rules
+Sometimes a model should list something that is not data, such as a heading or a button in a form. A primitive with the type `'phantom'` does that:
 
-Extensions inherit from their parent:
+```ts
+import { createAtscriptPlugin } from '@atscript/core'
 
-- **`type`** — inherited if not specified (so `string.email` has `type: 'string'`)
-- **`documentation`** — inherited if not specified
-- **`annotations`** — merged with parent's map (child entries are added on top)
-- **`tags`** — inherited from parent
-
-This means you can define a base type once and specialize it:
-
-```typescript
-primitives: {
-  id: {
-    type: 'string',
-    documentation: 'An identifier string',
-    annotations: { 'expect.minLength': 1 },
-    extensions: {
-      uuid: {
-        documentation: 'UUID v4 identifier',
-        annotations: {
-          'expect.pattern': {
-            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
-            flags: 'i',
+export const formPlugin = () =>
+  createAtscriptPlugin({
+    name: 'form',
+    config: () => ({
+      primitives: {
+        form: {
+          type: 'phantom',
+          isContainer: true,
+          documentation: 'Parts of a form that hold no data',
+          extensions: {
+            text: { documentation: 'A paragraph' },
+            button: { documentation: 'A button' },
           },
         },
-        // inherits type: 'string' and expect.minLength: 1
       },
-      slug: {
-        documentation: 'URL-safe slug',
-        annotations: {
-          'expect.pattern': { pattern: '^[a-z0-9-]+$' },
-          'expect.maxLength': 100,
-        },
-        // inherits type: 'string' and expect.minLength: 1
-      },
-    },
-  },
-}
-```
-
-### Nested Extensions
-
-Extensions can have their own extensions, creating multi-level hierarchies:
-
-```typescript
-primitives: {
-  number: {
-    type: 'number',
-    extensions: {
-      int: {
-        annotations: { 'expect.int': true },
-        extensions: {
-          positive: { annotations: { 'expect.min': 0 } },
-          negative: { annotations: { 'expect.max': 0 } },
-        },
-      },
-    },
-  },
-}
-```
-
-This gives you `number.int`, `number.int.positive`, and `number.int.negative` — each inheriting and accumulating annotations from the levels above.
-
-## Semantic Tags
-
-Tags are string identifiers attached to primitive instances. They give runtime code a way to discriminate between primitives that share the same underlying scalar type. For example, `string.email` and `string.uuid` both have `type: 'string'` — but their tags (`['email']` vs `['uuid']`) let runtime code tell them apart without inspecting the primitive name.
-
-```typescript
-primitives: {
-  currency: {
-    type: 'number',
-    tags: ['currency'],
-    documentation: 'A monetary value',
-    extensions: {
-      usd: { tags: ['usd'], documentation: 'US Dollars' },
-      eur: { tags: ['eur'], documentation: 'Euros' },
-    },
-  },
-}
-```
-
-Tags are inherited — `currency.usd` carries both the `'currency'` tag from its parent and its own `'usd'` tag. Your code generator should make these tags available at runtime so that consuming code can query them (e.g., to choose a currency formatter based on the tag).
-
-## Phantom Primitives
-
-Primitives with `type: 'phantom'` represent **non-data properties** — fields that carry metadata and annotations but do not contribute to the data shape of a structure. They exist for runtime discovery (e.g., a form renderer or code generator can find them in the type tree) but they are not part of the actual data model.
-
-### Purpose and Intent
-
-The core idea: a structure can contain fields that describe **UI elements, layout hints, or actions** alongside real data fields. These phantom fields:
-
-- **Should not appear in the data type** — they don't represent actual data that gets stored, transmitted, or validated. A language plugin should exclude them from the generated type/class shape (or mark them as non-data in whatever way the target language supports).
-- **Should be skipped by validation** — since they carry no data, validators should ignore them.
-- **Should be discoverable at runtime** — the whole point is that code walking the type tree can find these fields and their annotations. A form renderer, for example, can use them to insert dividers, headings, or action buttons between real data fields.
-
-### How to Handle Phantom Types in Your Plugin
-
-When building a code generator, you need to decide how your target language handles phantom fields. The key principle: **phantom fields must not affect the data contract**. Some approaches:
-
-- **Exclude from the generated type entirely** — the simplest approach. The field exists only in the runtime type metadata, not in the language-level type.
-- **Include but mark as non-data** — in languages with richer type systems, you might use a special marker type, a decorator, or a comment to indicate the field is phantom.
-- **Separate data type from metadata type** — generate two representations: a clean data type without phantom fields, and a full metadata type that includes them.
-
-The important thing is that serialization, deserialization, and validation of real data should never encounter phantom fields.
-
-### Example
-
-```typescript
-primitives: {
-  ui: {
-    type: 'phantom',
-    isContainer: true,
-    documentation: 'Non-data UI elements for form rendering',
-    extensions: {
-      divider:   { documentation: 'Visual divider between sections' },
-      paragraph: { documentation: 'Informational text block' },
-      action:    { documentation: 'Interactive element (button, link)' },
-    },
-  },
-}
+    }),
+  })
 ```
 
 ```atscript
-export interface RegistrationForm {
-    @meta.label "Full Name"
-    name: string.required
+export interface SignUp {
+    email: string.email
 
-    @meta.label "By signing up you agree to our terms."
-    terms: ui.paragraph
+    @meta.label 'You agree to our terms.'
+    terms: form.text
 
-    @meta.label "Submit"
-    @ui.component "primary-button"
-    submit: ui.action
+    @meta.label 'Create account'
+    submit: form.button
 }
 ```
 
-Here `terms` and `submit` are phantom — they describe UI elements, not data. The actual data shape of `RegistrationForm` has only one field: `name`. But a form renderer walking the full type tree finds all three fields in source order and can render a text block and a button alongside the input field.
+- The TypeScript type `SignUp` has only `email`.
+- The validator does not ask for `terms` and `submit`. If the data has such a key, it is an [unknown property](/packages/typescript/validation#allow-or-remove-extra-fields).
+- `SignUp.type.props` has all three, in this order and with their annotations. So the code that draws the form can put the text and the button in their place.
 
-You can detect phantom types in your code generator by checking if a property's resolved type is a primitive with `type: 'phantom'`. Use `doc.unwindType()` to resolve references, then inspect the primitive config.
+In a code generator you leave these fields out of the data type yourself: `isPhantomNode(doc, type)` finds them. See [Write a Code Generator](./code-generation).
 
-## Next Steps
+[Atscript UI](https://ui.atscript.dev) brings such primitives for its forms and tables.
 
-- [Custom Annotations](/plugin-development/annotation-system) — define your own annotation specs with validation
-- [Building a Code Generator](/plugin-development/code-generation) — generate output files from your custom types
+## Next steps
+
+- [Custom Annotations](./annotation-system)
+- [Test a Plugin](./testing-plugins#test-with-real-data): test the rules with data
+- [Primitives](/packages/typescript/primitives) that are built in

@@ -1,131 +1,117 @@
-# Annotations Guide
+# Annotations
 
-Annotations attach metadata to a type, interface, or property.
-
-In practice, most application code uses annotations for three things:
-
-- labels and app-facing metadata
-- validation rules
-- UI-facing hints that stay close to the model
-
-## Start With One Small Example
+An annotation adds a fact to a field or a type: a label, a rule, an example. It starts with `@` and stands on the line above. The validator reads the rules, and your code and other tools can read everything else.
 
 ```atscript
-export interface User {
-    @meta.label 'Full Name'
-    @expect.minLength 2
-    name: string
+// src/order.as
+@meta.description 'An order from the web shop'
+export interface Order {
+    @meta.label 'Email'
+    customer: string.email
 
-    @meta.label 'Email Address'
-    email: string.email
+    @meta.label 'Quantity'
+    @expect.min 1
+    @expect.max 100, 'Please call us for larger orders'
+    quantity: number.int
 
-    @ui.placeholder 'Optional biography'   // @ui.* requires the UI plugin — see below
-    bio?: string
+    @meta.sensitive
+    cardNumber: string
 }
 ```
 
-That model now carries:
+The validator now refuses a quantity of 0, and your code can show the label:
 
-- the TypeScript data shape
-- runtime validation rules
-- metadata that application code can read later
+```ts
+import { Order } from './order.as'
 
-## `@meta.*`: Labels And App Metadata
-
-Use `@meta.*` annotations for information your app or tooling may want to read at runtime.
-
-Common examples:
-
-- `@meta.label` — a human-friendly field name
-- `@meta.description` — longer help text
-- `@meta.readonly` — read-only fields
-- `@meta.sensitive` — fields that deserve extra care
-- `@meta.example` — example data for docs or tooling
-
-```atscript
-export interface Product {
-    @meta.label 'Product Name'
-    @meta.description 'Shown in the catalog and checkout'
-    name: string
-}
+Order.type.props.get('quantity')?.metadata.get('meta.label') // 'Quantity'
 ```
 
-## `@expect.*`: Validation Rules
+## The most used ones
 
-Use `@expect.*` when the validation rule is specific to this field and is not already covered by a semantic type.
+| Annotation | What it says |
+|---|---|
+| `@meta.label 'Email'` | the name of the field for people |
+| `@meta.description '…'` | a longer explanation |
+| `@meta.required` | a text must not be empty, a checkbox must be ticked |
+| `@meta.default '1'`, `@meta.example '3'` | values for [new and example data](/packages/typescript/create-data) |
+| `@meta.sensitive` | do not show the value in logs |
+| `@expect.minLength 2`, `@expect.maxLength 40` | the length of a text or a list |
+| `@expect.min 1`, `@expect.max 100` | the limits of a number |
+| `@expect.pattern '^[A-Z]{3}$'` | a regular expression that a text must match |
+| `@normalize.trim` | removes spaces around a text when you [clean the input](/packages/typescript/clean-input) |
 
-```atscript
-export interface SignupForm {
-    @expect.minLength 3
-    @expect.maxLength 20
-    username: string
+All others are in the [Annotations Reference](/packages/typescript/annotations-reference), and what each rule accepts is in [Validation Rules](/packages/typescript/validation-rules). Annotations with `@db.` and `@ui.` come with [Atscript DB](https://db.atscript.dev) and [Atscript UI](https://ui.atscript.dev).
 
-    @expect.min 18
-    age: number.int
-}
-```
+Many rules need no annotation, because a [semantic type](/packages/typescript/primitives) has them already: `string.email`, `number.int.positive`.
 
-Common validation annotations:
+## How to write one
 
-- `@expect.minLength`
-- `@expect.maxLength`
-- `@expect.min`
-- `@expect.max`
-- `@expect.int`
-- `@expect.pattern`
+- **One annotation per line.** Several arguments are separated by commas: `@expect.max 100, 'Too many'`.
+- **An argument that may be missing can only be left out at the end.** If you want a message but no flags for a pattern, write an empty text for the flags: `@expect.pattern '^[A-Z]', '', 'Start with a capital letter'`.
+- **Texts stand in single or double quotes and are taken as they are.** A backslash stays a backslash, so you write a pattern as in JavaScript: `'^\d+$'`, not `'^\\d+$'`.
+- **For a quote inside a text, use the other kind outside:** `"Don't panic"`.
 
-If the field already reads naturally as `string.email` or `number.int.positive`, prefer the semantic type instead of repeating the same rule with annotations.
+An annotation fits only where it makes sense. Otherwise the compiler reports an error, for example for `@expect.min 1` above a `string`: `Expected type is (number), got "string"`.
 
-## `@ui.*`: UI-Facing Hints
+## Use annotations again
 
-`@ui.*` annotations (placeholders, component overrides, form layout hints) are not built into `@atscript/typescript`. They are provided by a separate UI plugin in a sibling package — see that plugin's documentation for the full reference and installation steps. The `@meta.*` and `@expect.*` namespaces shown above ship in the core toolkit and work without any additional plugin.
-
-## Reuse Annotations Through Named Types
-
-Annotations on a named type are reused when that type is referenced elsewhere.
+Annotations above a `type` go to every field that uses this type:
 
 ```atscript
-@meta.label 'Username'
+// src/customer.as
+@meta.label 'User name'
 @expect.minLength 3
+@expect.maxLength 20
 export type Username = string
 
-export interface User {
+export interface Customer {
     username: Username
+
+    @meta.label 'Invited by'
+    @expect.maxLength 40
+    invitedBy?: Username
 }
 ```
 
-That is useful for rules and labels you want to repeat consistently across models.
+- `username` has the label and both rules.
+- `invitedBy` has its own label and allows 40 characters. It still needs at least 3, because this rule comes from `Username`.
 
-## The One Merge Rule Most Users Need
+So **the annotation on the field wins** over the same one on the type. `@expect.pattern` is the exception: it is added, and the text must match both patterns.
 
-If a property adds its own annotation, the property-level value wins over the reused one.
+The same goes for a field that takes over [the field of another type](/packages/typescript/type-paths): `invitedBy: Customer.username`.
 
+## What is not passed on {#not-passed-on}
+
+Four annotations describe one field in its own place. They do not go to the fields that use the type:
+
+| Annotation | Why it stays |
+|---|---|
+| `@meta.required` | another field may be empty |
+| `@meta.default` | another field starts with another value |
+| `@meta.readonly` | another field may be changed |
+| `@meta.id` | a field that holds the id of a customer is not itself an id |
+
+::: warning A required type does not make a field required
 ```atscript
-@expect.minLength 3
-export type Username = string
+@meta.required
+export type Title = string
 
-export interface User {
-    @expect.minLength 5
-    username: Username
+export interface Article {
+    title: Title
 }
 ```
 
-In that case, `username` uses `5`, not `3`.
+`title` accepts an empty text, and there is no message about it. Use the semantic type instead, which is passed on: `type Title = string.required`. Or write `@meta.required` above the field.
 
-For deeper details like append-vs-replace behavior, repeatable annotations, and the full catalog, use the [Annotations Reference](/packages/typescript/annotations-reference).
+A field that you take from another type, `title: Article.title`, always needs its own `@meta.required`, even if the original is a `string.required`.
+:::
 
-## Keep Annotations Practical
+[Merge Rules](/packages/typescript/merge-rules#annotations) has the full order for types that are combined or annotated in several files.
 
-- Use semantic types first, annotations second.
-- Put labels and descriptions on the model, not in a separate UI config file.
-- Keep validation rules close to the field they apply to.
-- Use custom annotations only when your app or tooling will actually read them.
-- For DB-specific annotations, use the [Database Layer](https://db.atscript.dev/guide/) docs.
+## Next steps
 
-## Next Steps
-
-- [Annotations Reference](/packages/typescript/annotations-reference) — full syntax, inheritance, and built-in annotation catalog
-- [Validation Guide](/packages/typescript/validation) — how annotations become runtime validation
-- [Ad-hoc Annotations](/packages/typescript/ad-hoc-annotations) — annotate existing types without modifying their definition
-- [Custom Annotations](/packages/typescript/custom-annotations) — define your own annotation types
-- [Metadata](/packages/typescript/metadata-export) — access annotations at runtime
+- [Annotate a Type from Another File](/packages/typescript/ad-hoc-annotations): add labels to a model that you cannot change
+- [Custom Annotations](/packages/typescript/custom-annotations): define your own
+- [Read Metadata](/packages/typescript/metadata-export): use the annotations in your code
+- [Validate Data](/packages/typescript/validation)

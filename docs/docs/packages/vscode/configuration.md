@@ -1,46 +1,63 @@
-# Configuration
+# Configuration and Troubleshooting
 
-The VSCode extension does not have its own settings. Instead, it uses the same `atscript.config.*` file as the rest of the Atscript toolchain.
+The extension has no settings of its own. It reads the `atscript.config` file of your project, the same one that `asc` and the bundler use. All options are in [Configuration](/packages/typescript/configuration).
 
-## Config File
+## Which config is used
 
-The extension looks for a configuration file named `atscript.config` with one of these extensions:
+For each `.as` file the extension looks in its folder, then in the folder above, and so on, for `atscript.config` with the ending `.js`, `.mjs`, `.cjs`, `.ts`, `.mts` or `.cts`. The nearest one counts, so the packages of a monorepo can have different ones. In one folder, a JavaScript file goes before a TypeScript file.
 
-- `.js`, `.mjs`, `.cjs`, `.ts`, `.mts`, `.cts`
+Without a config, only the built-in annotations and types are known, and nothing is written on save.
 
-JS variants are checked before TS variants in each directory. The config file is resolved by walking up the directory tree from the `.as` file's location. This means different subdirectories in a monorepo can have different configurations.
+## When a change is seen {#config-reloading}
 
-### Minimal Example
+| You changed | To see it |
+| --- | --- |
+| the config, or you added or deleted one | nothing to do |
+| a file that a `.ts`, `.mts` or `.cts` config imports by a relative path | save the config again |
+| a file that a `.js`, `.mjs` or `.cjs` config imports by a relative path | run "Atscript: Restart Language Server" |
+| a plugin package | build or install it, then run "Atscript: Restart Language Server" |
 
-```js
-// atscript.config.js
-import { defineConfig } from '@atscript/core'
+You find the command in the Command Palette (`Ctrl+Shift+P`, on macOS `Cmd+Shift+P`).
 
-export default defineConfig({
-  // your configuration here
-})
+## What it changes in VS Code
+
+The extension changes three defaults:
+
+- Generated files are folded in the Explorer: `explorer.fileNesting.enabled` is on, for files of all kinds.
+- `*.as.d.ts` is folded under its `*.as` file, by `explorer.fileNesting.patterns`.
+- Semantic highlighting is on in `.as` files. It makes fields without data grey and italic.
+
+Your own settings win over them. To switch both off:
+
+```json
+{
+  "explorer.fileNesting.enabled": false,
+  "[atscript]": {
+    "editor.semanticHighlighting.enabled": false
+  }
+}
 ```
 
-For full configuration options, see the [Configuration reference](/packages/typescript/configuration).
+## Troubleshooting
 
-## What Configuration Affects
+### Only colors, no errors and no completion
 
-The config file controls what the extension knows about your project:
+- **"`@atscript/core` not found in project"**: install it with `npm install -D @atscript/core`, in the folder that you opened. A global installation, or one in a subfolder, is not found. The extension looks again every 60 seconds.
+- **A message that names two versions**: `@atscript/core` is too old for the extension. Update all `@atscript/*` packages together.
+- **Neither message**: run "Atscript: Restart Language Server" and look into the Output panel, under "Atscript Language Server".
 
-- **Annotations** — which annotations are available for completions and validation
-- **Primitives** — which primitive types are recognized
-- **Plugins** — extensions that add custom annotations and primitives (e.g., `@atscript/db-mongo`)
+If you opened several folders in one window, the first `@atscript/core` that is found serves all of them.
 
-Without a config file, the extension uses the default set of annotations and primitives from `@atscript/core`.
+### "Unknown annotation" for an annotation of a plugin
 
-## Config Reloading
+The config was not loaded, or it is not the one that you expect. When a config has an error, the extension works without it, and writes the reason once to the Output panel, under "Atscript Language Server". It tries again when you save the config. If a package was missing, install it, then save the config.
 
-The extension watches `atscript.config.*` files in any format and re-checks the affected `.as` files — no need to restart VSCode:
+`npx asc --noEmit` in a terminal shows the same problem.
 
-- **Edited** — the files under the config use its new content. A `.ts` / `.mts` / `.cts` config is bundled with the files it imports by a relative path, so an edit of those is seen when the config reloads (saving only such a file does not reload it). A module that a `.js` / `.mjs` / `.cjs` config imports by a relative path is loaded once: after editing it, run **"Atscript: Restart Language Server"**.
-- **Created** — a config closer to a `.as` file than the one it used takes over for the files under its folder.
-- **Deleted** — those files use the next config up the directory tree again, or the built-in defaults.
+### No `.d.ts` file after saving
 
-If a config file fails to load (syntax error, missing dependency, etc.), the extension logs the error once and falls back to defaults until the config file changes or the editor restarts. After installing or building a missing dependency, save the config file (or run **"Atscript: Restart Language Server"**).
+The config needs `plugins: [ts()]`: see [Prepare the project](./#prepare-the-project).
 
-A package the config imports (a plugin from `node_modules` or a workspace package) is loaded once per language server. After rebuilding a plugin package the config already loaded, run **"Atscript: Restart Language Server"**.
+### TypeScript does not know an annotation
+
+`metadata.get('api.path')` is an error, though the model is fine: run `npx asc -f dts`, which writes [`atscript.d.ts`](./features#auto-d-ts-generation).

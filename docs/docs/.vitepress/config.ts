@@ -1,22 +1,8 @@
-import { readFileSync } from 'node:fs'
-
 import { defineConfig } from 'vitepress'
 import llmstxtPlugin from 'vitepress-plugin-llmstxt'
 
 import { codeReaders } from './code-readers'
-
-/** The shared snippets the pages include (`<!--@include: ../../_fragments/x.md-->`). */
-const FRAGMENTS = new URL('../_fragments/', import.meta.url)
-
-/**
- * `content` (a page's markdown source, as the llms files are built from) with its fragment
- * includes replaced by the fragments, as the rendered page shows them.
- */
-const inlineFragments = (content: string) =>
-  content.replace(
-    /<!--@include:\s*(?:\.\.\/)*_fragments\/([\w.-]+\.md)\s*-->/gu,
-    (_, file: string) => readFileSync(new URL(file, FRAGMENTS), 'utf8').trim()
-  )
+import { sidebar } from './sidebar'
 
 const DESCRIPTION =
   'Define your data once, in an .as file: TypeScript and Java types, validation, database tables, REST endpoints, forms and tables come from it.'
@@ -325,19 +311,9 @@ export default defineConfig({
   lang: 'en-US',
   lastUpdated: true,
   cleanUrls: true,
-  // (shared snippets, included by the pages: not pages of their own)
-  srcExclude: ['_fragments/**'],
 
   vite: {
-    plugins: [
-      llmstxtPlugin({
-        hostname: 'atscript.dev',
-        // (it lists the markdown files itself: the fragments excluded as in `srcExclude`, their
-        // content inlined where the pages include them)
-        ignore: ['**/_fragments/**'],
-        transform: ({ page }) => ({ ...page, content: inlineFragments(page.content) }),
-      }),
-    ],
+    plugins: [llmstxtPlugin({ hostname: 'atscript.dev' })],
   },
 
   head: [
@@ -360,144 +336,43 @@ export default defineConfig({
     siteTitle: 'Atscript',
 
     nav: [
-      { text: 'TypeScript', link: '/packages/typescript/' },
+      {
+        text: 'TypeScript',
+        link: '/packages/typescript/what',
+        activeMatch: '/packages/typescript/',
+      },
       { text: 'Java', link: 'https://java.atscript.dev/' },
       { text: 'VS Code', link: '/packages/vscode/' },
       { text: 'Plugins', link: '/plugin-development/' },
       {
         text: 'Ecosystem',
         items: [
-          { text: 'Overview', link: '/roadmap' },
+          {
+            text: 'Overview',
+            link: '/packages/typescript/what#projects-that-read-the-same-models',
+          },
           { text: 'Atscript for Java', link: 'https://java.atscript.dev/' },
           { text: 'Atscript DB', link: 'https://db.atscript.dev/' },
           { text: 'Atscript UI', link: 'https://ui.atscript.dev/' },
           { text: 'Atscript OData', link: 'https://odata.atscript.dev/' },
           { text: 'Moost', link: 'https://moost.org/' },
-          { text: 'Moost Validator', link: '/packages/moost-validator/' },
+          { text: 'Atscript in Moost', link: '/packages/moost-validator/' },
           { text: 'Aooth', link: 'https://aooth.moost.org/' },
+        ],
+      },
+      {
+        text: 'Resources',
+        items: [
+          { text: 'AI Skill', link: '/ai-skill' },
+          {
+            text: 'Changelog',
+            link: 'https://github.com/moostjs/atscript/blob/main/CHANGELOG.md',
+          },
         ],
       },
     ],
 
-    sidebar: {
-      '/packages/typescript/': [
-        {
-          text: 'Get Started',
-          items: [
-            { text: 'Overview', link: '/packages/typescript/' },
-            { text: 'Why Atscript?', link: '/packages/typescript/why-atscript' },
-            { text: 'Quick Start', link: '/packages/typescript/quick-start' },
-            { text: 'Build Setup', link: '/packages/typescript/build-setup' },
-          ],
-        },
-        {
-          text: 'Core Guides',
-          items: [
-            { text: 'Interfaces & Types', link: '/packages/typescript/interfaces-types' },
-            { text: 'Imports & Exports', link: '/packages/typescript/imports-exports' },
-            { text: 'Primitives', link: '/packages/typescript/primitives' },
-            { text: 'Annotations Guide', link: '/packages/typescript/annotations' },
-            { text: 'Validation Guide', link: '/packages/typescript/validation' },
-            { text: 'Compiled Validators', link: '/packages/typescript/compiled-validators' },
-            { text: 'Metadata', link: '/packages/typescript/metadata-export' },
-            { text: 'JSON Schema', link: '/packages/typescript/json-schema' },
-            { text: 'Serialization', link: '/packages/typescript/serialization' },
-            { text: 'Translating Texts (i18n)', link: '/packages/typescript/i18n' },
-          ],
-        },
-        {
-          text: 'Setup & Tooling',
-          items: [
-            { text: 'Installation', link: '/packages/typescript/installation' },
-            { text: 'Configuration', link: '/packages/typescript/configuration' },
-            { text: 'CLI', link: '/packages/typescript/cli' },
-            { text: 'Testing Fixtures', link: '/packages/typescript/testing-fixtures' },
-          ],
-        },
-        {
-          text: 'Reference & Advanced',
-          items: [
-            {
-              text: 'Atscript Validation vs Others',
-              link: '/packages/typescript/validation-comparison',
-            },
-            { text: 'Ad-hoc Annotations', link: '/packages/typescript/ad-hoc-annotations' },
-            { text: 'Annotations Reference', link: '/packages/typescript/annotations-reference' },
-            { text: 'Validation Reference', link: '/packages/typescript/validation-reference' },
-            { text: 'Type Definitions', link: '/packages/typescript/type-definitions' },
-            { text: 'Code Generation', link: '/packages/typescript/code-generation' },
-            { text: 'Custom Primitives', link: '/packages/typescript/custom-primitives' },
-            { text: 'Custom Annotations', link: '/packages/typescript/custom-annotations' },
-          ],
-        },
-      ],
-
-      '/packages/moost-validator/': [
-        {
-          text: 'Start Here',
-          items: [
-            { text: 'Overview', link: '/packages/moost-validator/' },
-            {
-              text: 'Why Atscript In Moost?',
-              link: '/packages/moost-validator/why-atscript-validation',
-            },
-            { text: 'Validation Pipe', link: '/packages/moost-validator/validation-pipe' },
-            { text: 'Coercion Pipe', link: '/packages/moost-validator/coercion-pipe' },
-            { text: 'Error Handling', link: '/packages/moost-validator/error-handling' },
-          ],
-        },
-      ],
-
-      '/packages/vscode/': [
-        {
-          text: 'VSCode Extension',
-          items: [
-            { text: 'Overview', link: '/packages/vscode/' },
-            { text: 'Installation', link: '/packages/vscode/installation' },
-            { text: 'Features', link: '/packages/vscode/features' },
-            { text: 'Configuration', link: '/packages/vscode/configuration' },
-          ],
-        },
-      ],
-
-      '/plugin-development/': [
-        {
-          text: 'Start Here',
-          items: [
-            { text: 'Overview', link: '/plugin-development/' },
-            { text: 'Custom Annotations', link: '/plugin-development/annotation-system' },
-            { text: 'Custom Primitives', link: '/plugin-development/primitives-type-tags' },
-          ],
-        },
-        {
-          text: 'Build Plugins',
-          items: [
-            { text: 'Building a Code Generator', link: '/plugin-development/code-generation' },
-            { text: 'Testing Plugins', link: '/plugin-development/testing-plugins' },
-            {
-              text: 'VSCode & Build Integration',
-              link: '/plugin-development/tooling-integration',
-            },
-          ],
-        },
-        {
-          text: 'Reference & Internals',
-          items: [
-            { text: 'Plugin Architecture', link: '/plugin-development/architecture' },
-            { text: 'Plugin Hooks Reference', link: '/plugin-development/plugin-hooks' },
-            { text: 'Runtime Metadata', link: '/plugin-development/runtime-metadata' },
-            {
-              text: 'Validation Specification',
-              link: '/plugin-development/validation-spec',
-            },
-            {
-              text: 'Served Types Specification',
-              link: '/plugin-development/served-types-spec',
-            },
-          ],
-        },
-      ],
-    },
+    sidebar,
 
     socialLinks: [{ icon: 'github', link: 'https://github.com/moostjs/atscript' }],
 

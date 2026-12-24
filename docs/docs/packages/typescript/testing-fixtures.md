@@ -1,109 +1,91 @@
-# Testing with `.as` fixtures
+# Test with `.as` Files
 
-When your tests depend on Atscript-compiled types — annotated interfaces with `@db.*`, `@meta.id`, custom annotations, or anything runtime metadata — compile those fixtures at test time from real `.as` files rather than hand-writing `defineAnnotatedType` (`$()`) builder chains. The builder API is designed for generated code and has subtle behaviors (metadata propagation, lazy flatten timing) that make hand-written fixtures unreliable.
+If your tests use the models of your app, you need nothing special. With Vitest, add the [Atscript plugin](/packages/typescript/build-setup) to `vite.config.js` or `vitest.config.js`, and import `./order.as` as in your app.
 
-`@atscript/typescript/test-utils` ships a single helper, `prepareFixtures()`, that compiles a set of `.as` files under a directory and writes the generated `.as.js` / `.as.d.ts` artifacts next to their sources.
+This page is about models that exist only for tests, for example with annotations that your app does not use, or because you write an Atscript plugin yourself. `prepareFixtures()` compiles them when the tests start.
 
-## Quick start
+```text
+test/
+  fixtures/
+    order.as
+  order.spec.ts
+```
+
+```atscript
+// test/fixtures/order.as
+export interface Order {
+    @expect.min 1
+    quantity: number.int
+}
+```
 
 ```ts
-import path from 'path'
-import { beforeAll, describe, it } from 'vitest'
-
+// test/order.spec.ts
+import path from 'node:path'
 import { prepareFixtures } from '@atscript/typescript/test-utils'
+import { beforeAll, expect, it } from 'vitest'
 
-const fixturesDir = path.join(__dirname, 'fixtures')
+const fixtures = path.join(import.meta.dirname, 'fixtures')
 
-beforeAll(() => prepareFixtures({ rootDir: fixturesDir, entries: ['user.as'] }))
+beforeAll(() => prepareFixtures({ rootDir: fixtures }))
 
-it('validates compiled user', async () => {
-  const { User } = await import('./fixtures/user.as.js')
-  // ...
+it('refuses an empty order', async () => {
+  const { Order } = await import('./fixtures/order.as.js')
+  expect(Order.validator().validate({ quantity: 0 }, true)).toBe(false)
 })
 ```
 
-`tsPlugin()` is injected for you — pass only the additional plugins your tests need. For example, `dbPlugin()` from [`@atscript/db`](https://db.atscript.dev) (sibling repo — install separately):
+Import the model inside the test, with `await import()`. An `import` at the top of the file would run before `beforeAll()`, when `order.as.js` does not exist yet. The generated files are written next to the `.as` files.
+
+## Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `rootDir` | required | the folder with the models, as an absolute path |
+| `entries` | none | only these files, for example `['order.as']`. If you set it, `include` is not used |
+| `include` | `['**/*.as']` | patterns for the files to compile |
+| `plugins` | `[]` | more plugins, for example `dbPlugin()` from `@atscript/db/plugin`. The TypeScript plugin is always there, so do not add it |
+| `tsPluginOptions` | none | the [options of the TypeScript plugin](/packages/typescript/plugin-options), for example `{ jsonSchema: 'lazy' }` |
+| `formats` | `['js', 'dts']` | what to write |
+
+Your `atscript.config.js` is not read. The tests get exactly the plugins that you name here.
+
+## If a model has an error
+
+`prepareFixtures()` fails with the message of the first error, and the tests do not run. With `formats: ['dts']` it does not report errors, so keep `'js'` in the list.
+
+## Models that import each other
+
+If one fixture imports another one, tell the generated code to use the real file names:
 
 ```ts
-import { dbPlugin } from '@atscript/db/plugin'
+// test/setup.ts
+import path from 'node:path'
+import { prepareFixtures } from '@atscript/typescript/test-utils'
 
 await prepareFixtures({
-  rootDir: fixturesDir,
-  entries: ['order.as'],
-  plugins: [dbPlugin()],
+  rootDir: path.join(import.meta.dirname, 'fixtures'),
+  tsPluginOptions: { moduleExtension: '.as.js' },
 })
 ```
 
-## Signature
+## Keep fixtures and app apart
 
-```ts
-interface PrepareFixturesOptions {
-  rootDir: string // absolute path to the fixtures directory
-  plugins?: TAtscriptPlugin[] // additional plugins (tsPlugin is auto-injected)
-  include?: string[] // glob patterns; default ['**/*.as']
-  entries?: string[] // explicit filenames; takes precedence over include
-  formats?: Array<'js' | 'dts'> // default ['js', 'dts']
-}
+- **Do not commit the generated files.** Put `*.as.js`, `*.as.d.ts` and `atscript.d.ts` into `.gitignore`. `prepareFixtures()` writes a file only if its content has changed.
+- **Leave the fixtures out of the normal build.** If your `rootDir` contains tests, add their folder to [`exclude`](/packages/typescript/configuration#options), or `asc` compiles them too:
 
-function prepareFixtures(options: PrepareFixturesOptions): Promise<void>
-```
-
-Defaults applied when the option is omitted:
-
-| Option    | Default         | Notes                                                             |
-| --------- | --------------- | ----------------------------------------------------------------- |
-| `plugins` | `[]`            | `tsPlugin()` is always injected before any caller-supplied plugin |
-| `include` | `['**/*.as']`   | Used only when `entries` is not provided                          |
-| `entries` | `undefined`     | When set, narrows compilation to exactly those filenames          |
-| `formats` | `['js', 'dts']` | Both formats generated each call; written only when content changed |
-
-Generated `.as.js` / `.as.d.ts` artifacts are intended as test-run outputs — gitignore them (`*.as.js`, `*.as.d.ts`). `prepareFixtures()` recompiles them each run and rewrites only the ones whose content changed, so up-to-date artifacts keep their mtime.
-
-## Production `.as` vs test fixtures
-
-If your project has both production `.as` files (under `src/`) and `.as` test fixtures, separate their lifecycles:
-
-**Production `.as`** — point `atscript.config.ts` at the production globs and add a `postinstall` script so `.as.d.ts` exists on fresh install:
-
-```ts
-// atscript.config.ts
+```js
+// atscript.config.js
 import { defineConfig } from '@atscript/core'
-import tsPlugin from '@atscript/typescript'
+import ts from '@atscript/typescript'
 
 export default defineConfig({
-  include: ['src/**/*.as'],
-  exclude: ['**/test/**', '**/__test__/**', '**/__tests__/**'],
-  plugins: [tsPlugin()],
+  exclude: ['**/node_modules/**', '**/test/**'],
+  plugins: [ts()],
 })
 ```
 
-```json
-// package.json
-{
-  "scripts": {
-    "postinstall": "asc"
-  }
-}
-```
+## Next steps
 
-**Test fixtures** — compile in test-setup hooks with whatever plugin set the tests need (often a different set than production — feature-flag plugins, WIP plugins, or test-only mocks):
-
-```ts
-// src/__tests__/setup.ts
-import path from 'path'
-
-import { prepareFixtures } from '@atscript/typescript/test-utils'
-import { dbPlugin } from '@atscript/db/plugin'
-
-beforeAll(() =>
-  prepareFixtures({
-    rootDir: path.join(__dirname, 'fixtures'),
-    plugins: [dbPlugin()],
-  })
-)
-```
-
-## See also
-
-- [Configuration](./configuration) — `atscript.config.ts` shape and include/exclude globs
-- [CLI](./cli) — the `asc` command used for production `.as` type generation
+- [Set Up Your Bundler](/packages/typescript/build-setup): use the models of your app in Vitest
+- [Test a Plugin](/plugin-development/testing-plugins): tests for a plugin of your own

@@ -1,68 +1,83 @@
-# Atscript for TypeScript
+# Core Concepts
 
-This guide covers Atscript in TypeScript. It is organized as a practical learning path first, with lower-level reference material separated out for later. For Java and Spring Boot, see [java.atscript.dev](https://java.atscript.dev).
+These are the words the rest of the documentation uses. Each has its own page with the details.
 
-::: tip Best Path For New Users
-If you are evaluating Atscript for the first time, read these in order:
+## Model
 
-1. [Why Atscript?](/packages/typescript/why-atscript)
-2. [Quick Start](/packages/typescript/quick-start)
-3. [Build Setup](/packages/typescript/build-setup)
-4. [Validation Guide](/packages/typescript/validation)
-   :::
+A model is a type in an `.as` file: an `interface`, or a `type` for a single value, a list or a choice. It describes data and contains no code. An `.as` file can hold several models and [import others](/packages/typescript/imports-exports).
 
-## What You Can Do Today
+```atscript
+// src/customer.as
+@expect.minLength 3
+@expect.maxLength 20
+export type Username = string
 
-- Define models once in `.as` files
-- Generate TypeScript types and runtime metadata
-- Validate data from the same model
-- Export JSON Schema
-- Feed the same model into a [database and a REST API](https://db.atscript.dev)
-- Render [forms, tables and workflows](https://ui.atscript.dev) from it, in Vue or React
+export interface Customer {
+    @meta.label 'User name'
+    username: Username
 
-## See A Whole Application
+    email: string.email
+}
+```
 
-The Teahouse demo is the back office of a small tea trader, made from a few `.as` files: tables, forms, users, roles, and an order that waits for someone's approval. It is small enough to read in an evening, and starts with `npm install` and `npm run dev`. Pick the one with your frontend:
+See [Interfaces and Types](/packages/typescript/interfaces-types).
 
-- [Teahouse with Vue](https://github.com/moostjs/atscript-vue-demo)
-- [Teahouse with React](https://github.com/moostjs/atscript-react-demo)
+## Primitive and semantic type
 
-## Recommended Learning Path
+A primitive is a basic type, such as `string`, `number` or `boolean`. A semantic type is a primitive with a meaning, written with a dot: `string.email`, `number.int`. For TypeScript it is still a `string` or a `number`. The validator also checks the meaning. See [Primitives](/packages/typescript/primitives).
 
-### 1. Get A First Success
+## Annotation
 
-- [Why Atscript?](/packages/typescript/why-atscript) — the problem Atscript solves for TypeScript applications
-- [Quick Start](/packages/typescript/quick-start) — define one model, generate files, and validate data
-- [Build Setup](/packages/typescript/build-setup) — wire Atscript into Vite, Rollup, esbuild, or another bundler
+An annotation is a line that starts with `@` and adds a fact to the field or type below it. The first part of its name says what it is about:
 
-### 2. Learn The Core Language
+| Annotations | What they are for |
+|---|---|
+| `@meta.*` | labels, descriptions and other facts for people and tools |
+| `@expect.*` | rules for the validator |
+| `@normalize.*` | cleaning a text before the check |
+| `@emit.*` | what the compiler adds to the generated code |
+| `@db.*`, `@ui.*` | database and forms; they come with [Atscript DB](https://db.atscript.dev) and [Atscript UI](https://ui.atscript.dev) |
 
-- [Interfaces & Types](/packages/typescript/interfaces-types) — the `.as` syntax you will use most
-- [Imports & Exports](/packages/typescript/imports-exports) — how `.as`, `.as.d.ts`, and `.as.js` fit together
-- [Primitives](/packages/typescript/primitives) — semantic types like `string.email` and `number.int`
-- [Annotations Guide](/packages/typescript/annotations) — practical metadata and validation annotations
+You can [define your own](/packages/typescript/custom-annotations). See [Annotations](/packages/typescript/annotations).
 
-### 3. Use The Runtime Tools
+## Metadata
 
-- [Validation Guide](/packages/typescript/validation) — validate unknown input with type narrowing
-- [Compiled Validators](/packages/typescript/compiled-validators) — opt-in build-time checks that speed up validation on servers
-- [Metadata](/packages/typescript/metadata-export) — read labels, placeholders, and other annotations at runtime
-- [JSON Schema](/packages/typescript/json-schema) — generate JSON Schema from types
-- [Serialization](/packages/typescript/serialization) — serialize types for backend-to-frontend transfer
+Metadata is what the annotations have become at runtime: names and values that your code can read.
 
-### 4. Configure And Automate
+```ts
+import { Customer } from './customer.as'
 
-- [Installation](/packages/typescript/installation) — packages, prerequisites, and optional tooling
-- [Configuration](/packages/typescript/configuration) — plugin options and config file settings
-- [CLI](/packages/typescript/cli) — generate files from the command line
+Customer.type.props.get('username')?.metadata.get('meta.label') // 'User name'
+```
 
-### 5. Go Deeper When You Need To
+See [Read Metadata](/packages/typescript/metadata-export).
 
-- [Atscript Validation vs Others](/packages/typescript/validation-comparison) — side-by-side comparison with Zod and class-validator
-- [Ad-hoc Annotations](/packages/typescript/ad-hoc-annotations) — annotate existing types without editing their source
-- [Annotations Reference](/packages/typescript/annotations-reference) — inheritance, merge rules, and the full annotation catalog
-- [Validation Reference](/packages/typescript/validation-reference) — validator options, plugin hooks, and lower-level API details
-- [Type Definitions](/packages/typescript/type-definitions) — the annotated runtime type system and traversal
-- [Code Generation](/packages/typescript/code-generation) — what Atscript emits and how imports work
-- [Custom Primitives](/packages/typescript/custom-primitives) — define your own primitive extensions
-- [Custom Annotations](/packages/typescript/custom-annotations) — define your own annotation types
+## Validator
+
+`Customer.validator()` returns an object that checks data against the model and lists what is wrong. It only answers: a text such as `'2'` stays a text, and is refused where a number belongs. See [Validate Data](/packages/typescript/validation).
+
+## Generated files
+
+Neither TypeScript nor Node.js can read `.as` files. So Atscript generates two files from each of them:
+
+- **`customer.as.d.ts`** is for TypeScript. The compiler `asc` writes it, or the VS Code extension when you save the model.
+- **`customer.as.js`** is for the running code. `asc` writes this one too. If you use a bundler, its [Atscript plugin](/packages/typescript/build-setup) makes the same code while it builds, and there is no such file.
+
+That is why `Customer` is a type and an object at once: the type comes from the first file, the object from the second. See [Generated Files](/packages/typescript/code-generation).
+
+## Configuration and plugins
+
+`atscript.config.js` says where the models are and which plugins read them. A plugin adds annotations, primitives, or another kind of output. The TypeScript output is itself a plugin:
+
+```js
+// atscript.config.js
+import { defineConfig } from '@atscript/core'
+import ts from '@atscript/typescript'
+
+export default defineConfig({
+  rootDir: 'src',
+  plugins: [ts()],
+})
+```
+
+See [Configuration](/packages/typescript/configuration), and [Plugin Development](/plugin-development/) for a plugin of your own.

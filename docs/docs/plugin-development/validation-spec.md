@@ -1,489 +1,346 @@
 # Validation Specification
 
-This page is a **language-agnostic specification** for implementing data validation against Atscript type definitions. It defines the exact behavior your validator must follow — what to check, in what order, and what errors to produce.
+This page says exactly how data is checked against an Atscript type. It is for somebody who writes a validator in another language, so that a value valid on the server is valid in every client, with the same errors.
 
-The TypeScript `Validator` class in `packages/typescript/src/runtime/validator.ts` is the reference implementation that follows this specification.
+The reference is the `Validator` of `@atscript/typescript/utils`. The types and their metadata reach your validator in the form of the [served types specification](/plugin-development/served-types-spec). A **node** on this page is one type with its metadata and its `optional` mark, as [defined there](/plugin-development/served-types-spec#nodes). If you use TypeScript, read [Validate Data](/packages/typescript/validation) instead.
 
-## Two Constraint Dimensions
+"MUST" marks what has to be the same everywhere. Error codes stand in capitals; their texts and parameters are in the [table of error codes](/packages/typescript/validation-reference#error-codes).
 
-Atscript separates two completely orthogonal concerns. Understanding this distinction is essential before implementing anything else.
+## JavaScript rules that decide a result {#javascript-rules}
 
-### Presence: The Optional Flag
+The reference runs in JavaScript. Where another language counts or compares differently, follow JavaScript:
 
-The `?` token on a property controls whether the field may be absent (undefined):
+| Topic | Rule |
+| --- | --- |
+| Length of a string | The number of UTF-16 code units. An emoji such as 😀 counts 2 |
+| White space | What `trim()` removes: tab, line feed, vertical tab, form feed, carriage return, space, U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF |
+| Regular expressions | ECMAScript syntax. A match anywhere in the value is enough. Without the flag `m`, `$` matches only at the very end, not before a final line break. `\d` is `0` to `9` only |
+| Numbers in messages and parameters | As JavaScript writes them: `5` for `5.0`, `1e+21` |
+| Names of types in messages and parameters | `string`, `number`, `boolean`, `undefined`, `array` for an array, and `object` for any other object and for `null` |
+| Input copied into parameters | Cut after 100 characters, followed by `…` |
+
+## One value, step by step {#algorithm}
+
+Do this for every value: the root, a property, an array element, a branch of a union.
+
+1. **Missing and optional.** If the node is `optional` and the value is `undefined` or `null`, it passes, and nothing else is checked. One exception: with `@meta.required`, a `null` on a type that [does not accept `null`](#accepts-null) fails with the [required error](#required-error).
+2. **Plugins**, if your validator has them: run them in order. The first one that answers `true` or `false` decides. See [Validator plugins](#validator-plugins).
+3. **Missing and required.** If the value is `undefined` or `null` and the node has `@meta.required`, run step 4 and drop its errors. If it failed, report the [required error](#required-error) instead. This holds for `@meta.required` on a union too: `REQUIRED`, not `UNION`.
+4. **The type.** Check the value by the `kind` of the type, as described under [Types](#types), and then the [constraints](#constraint-annotations).
+
+`undefined` means that the property is not there. In a language without `undefined`, a missing key is `undefined` and a key with a null value is `null`.
+
+A plugin that validates a value itself through its context starts at step 4: it gets the error of the type for a missing value (`TYPE`), not `REQUIRED`.
+
+### Optional and required are two things {#presence}
+
+`?` says whether a field may be missing. `@meta.required` says what counts as a value: a string with at least one character that is not white space, or `true`.
+
+| In the `.as` file | missing | `null` | `""` | `"Ann"` |
+| --- | --- | --- | --- | --- |
+| `name: string` | `TYPE` | `TYPE` | pass | pass |
+| `name: string.required` | `REQUIRED` | `REQUIRED` | `REQUIRED` | pass |
+| `name?: string` | pass | pass | pass | pass |
+| `name?: string.required` | pass | `REQUIRED` | `REQUIRED` | pass |
+
+`string.required` and `boolean.required` are the type plus `@meta.required`. The compiler allows the annotation only on strings and booleans, and on unions that hold them. A validator needs no check of its own for that.
+
+### The required error {#required-error}
+
+Its code is `REQUIRED_CHECKED` when the type of the node is `boolean`, else `REQUIRED`. Its text is the message of the `@meta.required` annotation; without one, the `@expect.message` of the node; without that, the default text.
+
+### Which types accept `null` {#accepts-null}
+
+`null`, `any`, and a union with a branch that is optional or accepts `null` itself.
+
+## Types {#types}
+
+### Primitives {#primitives}
+
+| `designType` | Passes when | Else |
+| --- | --- | --- |
+| `string` | the value is a string | `TYPE` |
+| `number` | the value is a number. `NaN` and the infinities fail with `NOT_FINITE` | `TYPE` |
+| `boolean` | the value is a boolean | `TYPE` |
+| `decimal` | the value is a string in the [decimal format](#decimal-format-check), else `DECIMAL_FORMAT` | `TYPE_DECIMAL` when it is no string |
+| `long` | the value is a string in the [long format](#long-format-check), else `LONG_FORMAT` | `TYPE_LONG` when it is no string |
+| `null` | the value is `null` | `TYPE` |
+| `undefined` | the value is `undefined` | `TYPE` |
+| `any` | the value is anything but `undefined` | `TYPE`, `expected` is `unknown` |
+| `never` | never | `NEVER` |
+| `phantom` | always, see [Phantom types](#phantom-types) | |
+
+- An array is not an object: `designType` and `kind` never match across the two.
+- When the type matches, check the [constraints](#constraint-annotations) of strings, numbers and booleans.
+- A `designType` that you do not know cannot be validated. MUST fail loudly, as the reference does: `Unknown type "<designType>"`.
+
+#### The `decimal` format {#decimal-format-check}
+
+A decimal is text, so that no digit is lost. It MUST match `^[+-]?\d+(\.\d+)?$`:
+
+| Value | Result | Why |
+| --- | --- | --- |
+| `"0"`, `"0.000"`, `"-12.34"`, `"+5"` | pass | |
+| `""` | `DECIMAL_FORMAT` | at least one digit |
+| `".5"`, `"5."` | `DECIMAL_FORMAT` | digits on both sides of the point |
+| `"1.2.3"`, `"1,000"`, `" 1.5 "` | `DECIMAL_FORMAT` | one point, no separators, no white space |
+| `"1e3"` | `DECIMAL_FORMAT` | no exponent |
+| `"NaN"`, `"-Infinity"` | `DECIMAL_FORMAT` | no database column can hold them |
+| `123` (a number) | `TYPE_DECIMAL` | not text |
+
+#### The `long` format {#long-format-check}
+
+A long is a signed 64-bit integer as text, in one canonical form: equal text means an equal value.
+
+- It MUST match `^(?:0|-?[1-9]\d{0,18})$`: no `+`, no `-0`, no leading zeros, fraction, exponent or white space.
+- It MUST be between -9223372036854775808 and 9223372036854775807. Parse it with a 64-bit integer type, or compare a value of 19 digits with the bound as text.
+- A number is refused, a small one too. Many JSON parsers round numbers above 2<sup>53</sup> before the validator sees them.
+
+| Value | Result |
+| --- | --- |
+| `"0"`, `"-1"`, `"9223372036854775807"`, `"-9223372036854775808"` | pass |
+| `"9223372036854775808"`, `"-9223372036854775809"` | `LONG_FORMAT` |
+| `"+5"`, `"007"`, `"-0"`, `"1.5"`, `""` | `LONG_FORMAT` |
+| `5` (a number) | `TYPE_LONG` |
+
+`@expect.min`, `@expect.max` and `@expect.int` never apply to `long`: the compiler refuses them.
+
+### Literals {#literals}
+
+A type with a `value` (`'active'`, `42`, `true`) passes only for exactly that value, of the same type. Else `LITERAL`. A literal has no further constraints.
+
+### Phantom types {#phantom-types}
+
+A [phantom type](/plugin-development/primitives-type-tags#phantom-primitives) is not data. On its own it always passes. Inside an object it MUST be skipped as if it were not declared: a key of its name in the data is an [unknown property](#unknown-properties-policy).
+
+### Objects {#objects}
+
+1. The value MUST be an object, not `null` and not an array. Else `TYPE_OBJECT`, and nothing below is checked.
+2. Check [the number of keys](#object-constraints). A wrong number is reported, and the properties are still checked.
+3. Check each declared property in the order of `props`, with its name added to the path. Skip phantom properties. Skip a property whose value is `undefined` where [partial validation](#partial-validation) allows it.
+4. Check each key of the data that is not declared: first against the [pattern properties](#pattern-properties), then by the [policy for unknown properties](#unknown-properties-policy).
+
+After an error the next property is still checked, up to the [error limit](#error-limit).
+
+### Arrays {#arrays}
+
+1. The value MUST be an array. Else `TYPE_ARRAY`.
+2. Check the [constraints of the array](#array-constraints). When one fails, stop: the elements are not checked.
+3. Check each element against `of`, with its index added to the path. After an error the next element is still checked, up to the error limit.
+
+### Tuples {#tuples}
+
+1. The value MUST be an array with exactly as many elements as the tuple has items. Else `TUPLE_LENGTH`, also when the value is no array at all.
+2. Check each element against the item at its position, with its index added to the path. Stop at the first position that fails.
+
+### Unions {#unions}
+
+Try the branches in order. The first one that passes decides, and the later ones are not tried. Then check the [constraints of the union itself](#union-constraints).
+
+The errors of a branch are kept apart. They do not count for the error limit and are dropped when a later branch passes. When no branch passes, report the first of these that applies:
+
+1. **By the discriminator.** The value is an object (not an array) and the union has a [discriminator](#discriminator):
+   - a branch has the literal that the value holds: report the errors of that branch, each at its own path, without a union error;
+   - no branch has it: report one `UNION_DISCRIMINATOR` at the discriminator property;
+   - the property is missing, and [partial validation](#partial-validation) applies at this depth or `partial` is a function: go on with point 2.
+2. **The one branch besides `null`.** Every branch but one is `null`, and the value has the kind of that branch: an object for an object, an array for an array or a tuple. Report the errors of that branch, each at its own path.
+3. **The union error.** Report one `UNION` with the errors of all branches in `details`, in the order of the branches.
+
+When the branch chosen by point 1 or 2 failed without an error of its own (a plugin said no), go on to point 3.
+
+`expected` of the `UNION` error lists the branches as `[<kind>(<index>)]`, joined with `, `. For a primitive or a literal, `<kind>` is its `designType`: `[string(0)], [object(1)]`.
+
+#### The discriminator {#discriminator}
+
+A union has a discriminator when all of these hold:
+
+- it has at least two object branches, and every other branch is an array, a tuple, a literal or a primitive that cannot hold an object. `any`, a phantom type, and a branch that is itself a union or an intersection rule it out;
+- exactly one property has a literal type in every object branch, with a different literal in each. Two such properties rule it out;
+- that property is optional in none of them.
+
+#### A union that contains itself {#recursive-unions}
+
+A union can be reached again from its own branches. One value at one path can then be checked, and its errors written out, once for each way that leads there, which grows exponentially with the depth.
+
+The result MUST be the same as if every branch had been checked: the same verdict, and the same error in every branch that reaches the union. An implementation MAY decide such a union once per value and path within one validation, and then give the `details` of its error at the first place only. When it starts to do so is its own matter; the reference starts after 16 branches were checked in vain. A client MUST accept a `UNION` error without `details`.
+
+### Intersections {#intersections}
+
+Most intersections never reach a validator. The compiler [merges](/packages/typescript/combine-types) object types into one object, whose properties have the annotations of all sides, and an intersection with a union into a union of such objects. Check those as [objects](#objects) and [unions](#unions). A key is unknown only when the merged object does not declare it.
+
+A node of `kind: "intersection"` is left where two sides check something that cannot be merged (`'x' & S3`, `1 & number.int`, `string.email & string.uuid`), and in types built by hand. It passes when every item passes. Check the items in order and stop at the first that fails.
+
+Each item is checked on its own, like `allOf` in JSON Schema: an object item treats a key that only another item declares as unknown.
+
+## Constraints {#constraint-annotations}
+
+Constraints are checked after the type matched, in the order of the tables. **One value reports one constraint error, the first.**
+
+The "Value" column shows what stands in the [metadata](/plugin-development/served-types-spec#metadata). In a type that was built by hand it may also be the plain number, or `true` for an annotation without a bound.
+
+### Strings {#string-constraints}
+
+| Annotation | Value | Fails when | Code |
+| --- | --- | --- | --- |
+| `@meta.required` | `{ message? }` | nothing is left without the white space at both ends | `REQUIRED` |
+| `@expect.minLength` | `{ length, message? }` | the length is below | `MIN_LENGTH` |
+| `@expect.maxLength` | `{ length, message? }` | the length is above | `MAX_LENGTH` |
+| `@expect.pattern` | `[{ pattern, flags?, message? }]` | the value does not match | `PATTERN` |
+
+- **Several patterns:** all must match. The first that does not gives the error.
+- **Flags `g` and `y`** MUST NOT keep a state between two values. `g` changes nothing. `y` lets the pattern match only at the start of the value, also together with `m`. The same holds for [pattern properties](#pattern-properties). The compiler warns about both flags.
+- **Formats:** `string.email`, `.phone`, `.date`, `.isoDate`, `.uuid`, `.url`, `.ipv4`, `.ipv6` and `.ip` are patterns with a built-in message. When the message of the failed pattern is that built-in text, the code is `EMAIL`, `PHONE`, `DATE`, `ISO_DATE`, `UUID`, `URL`, `IPV4`, `IPV6` or `IP` instead of `PATTERN`, and there are no parameters.
+
+### Numbers {#number-constraints}
+
+| Annotation | Value | Fails when | Code |
+| --- | --- | --- | --- |
+| `@expect.int` | `{ message? }` | the value has a fraction | `INT` |
+| `@expect.min` | `{ minValue, message? }` | value < bound | `MIN` |
+| `@expect.max` | `{ maxValue, message? }` | value > bound | `MAX` |
+| `@expect.exclusiveMin` | `{ exclusiveMinValue, message? }` | value ≤ bound | `EXCLUSIVE_MIN` |
+| `@expect.exclusiveMax` | `{ exclusiveMaxValue, message? }` | value ≥ bound | `EXCLUSIVE_MAX` |
+
+### Booleans {#boolean-constraints}
+
+| Annotation | Fails when | Code |
+| --- | --- | --- |
+| `@meta.required` | the value is not `true` | `REQUIRED_CHECKED` |
+
+### Objects {#object-constraints}
+
+| Annotation | Value | Fails when | Code |
+| --- | --- | --- | --- |
+| `@expect.minKeys` | `{ count, message? }` | the object has fewer keys | `MIN_KEYS` |
+| `@expect.maxKeys` | `{ count, message? }` | the object has more keys | `MAX_KEYS` |
+
+Count the keys that the result keeps. With the [policy](#unknown-properties-policy) `'ignore'` that is every key. With `'strip'` and `'error'` it is the declared properties, without phantom ones, and the keys that match a pattern property.
+
+### Arrays {#array-constraints}
+
+| Annotation | Value | Fails when | Code |
+| --- | --- | --- | --- |
+| `@expect.minLength` | `{ length, message? }` | there are fewer elements | `MIN_ITEMS` |
+| `@expect.maxLength` | `{ length, message? }` | there are more elements | `MAX_ITEMS` |
+| `@expect.array.uniqueItems` | `{ message? }` | two elements are equal | `UNIQUE_ITEMS` |
+
+A repeated element gives one error, at the index of the second of the two. Further repetitions are not reported.
+
+#### When two elements are equal {#unique-items}
+
+- **The element type has `@expect.array.key` properties:** the elements are equal when the values of all key properties are equal. Several key properties form one key together. An element that is not an object, or lacks a key property, is left out of the comparison; its own check reports it.
+- **Else** the elements are compared by value, at any depth. The order of the keys of an object does not matter, the order of an array does.
+
+`@expect.array.key` alone does not make elements unique; it only names their identity. The compiler allows it on a `string`, `number` or `long` property that is not optional.
 
 ```atscript
-interface User {
-    name: string        // required — must exist in the data
-    nickname?: string   // optional — may be absent
+export interface Order {
+    @expect.array.uniqueItems
+    tags: string[]
+
+    @expect.array.uniqueItems
+    lines: {
+        @expect.array.key
+        sku: string
+
+        @expect.array.key
+        region: string
+
+        quantity: number
+    }[]
 }
 ```
 
-At runtime, the `optional` flag is set on the type definition for that field. Your validator's first check for every field should be:
+### Constraints on a union {#union-constraints}
 
-> If `optional` is true AND the value is `undefined` → **pass immediately**, skip all further checks.
+`@expect.min 0` on `number | null` stands on the union, not on a branch. After a branch passed, check the constraints of the union too, by the kind of the value: those of strings, numbers, booleans, arrays or objects. `null` has none. A value that matched a literal branch is exempt.
 
-This check happens **before** type dispatch and before any constraint annotations are evaluated.
+For the keys of an object and for `@expect.array.key`, use the branch that passed.
 
-### Content: @meta.required
+### The text of an error {#custom-messages}
 
-`@meta.required` is a **value constraint**, not a presence constraint. It controls what counts as a valid value when the field _is_ present:
+- A constraint with a message uses it instead of the default text: `@expect.minLength 3, 'Name is too short'`.
+- `@expect.message 'text'` on a node replaces the text when the value is of the wrong type: `TYPE`, `TYPE_OBJECT`, `TYPE_ARRAY`, `TYPE_DECIMAL`, `TYPE_LONG`, `NOT_FINITE`, `DECIMAL_FORMAT`, `LONG_FORMAT`, `LITERAL`, `TUPLE_LENGTH`, `UNION` and `UNION_DISCRIMINATOR`. A constraint keeps its own text. `NEVER` ignores the annotation.
+- In both cases the code and the parameters stay, and `custom` is `true`.
 
-- **For strings**: the value must contain at least one non-whitespace character. Empty strings and whitespace-only strings fail.
-- **For booleans**: the value must be `true`. `false` fails.
+## Errors {#error-reporting}
 
-Presence still comes from the `?` marker, but the error for a missing value comes from `@meta.required`: when a value is `undefined`, or `null` on a type that does not accept `null`, and the node carries `@meta.required`, run the type check as usual; if it fails, report the `@meta.required` error (`REQUIRED`, `REQUIRED_CHECKED` for booleans, with the annotation's message, or the node's `@expect.message` when the annotation has none) instead of the type error. The verdict is the same; only the error differs. This applies to a union-level annotation too (`REQUIRED` instead of `UNION`).
-
-In the TypeScript validator this happens in the walk's per-node step. A plugin that checks a value itself with `ctx.validateAnnotatedType(def, value)` skips that step (as it skips the `optional` check and the plugins): for a missing value it gets the type's own error (`TYPE`), not `REQUIRED`.
-
-`@meta.required` only applies to `string` and `boolean` types.
-
-### The Shorthand: string.required / boolean.required
-
-`string.required` and `boolean.required` are primitive extensions that automatically inject a `@meta.required` annotation. They are not separate types — `name: string.required` is exactly equivalent to:
-
-```atscript
-@meta.required
-name: string
-```
-
-### The Four Combinations
-
-These two dimensions compose independently:
-
-| `.as` syntax             | Absent (`undefined`) | Empty string `""` | Non-empty string |
-| ------------------------ | -------------------- | ----------------- | ---------------- |
-| `name: string`           | Fail                 | Pass              | Pass             |
-| `name: string.required`  | Fail (`REQUIRED`)    | Fail              | Pass             |
-| `name?: string`          | Pass                 | Pass              | Pass             |
-| `name?: string.required` | Pass                 | Fail              | Pass             |
-
-The last row is the subtle case: the field is optional (may be absent), but _if present_, it must be non-empty.
-
-## Type Dispatch
-
-### The Algorithm
-
-Every validation call follows this sequence:
-
-1. **Optional check**: If the field is optional AND the value is `undefined` → return pass
-2. **Plugins**: Run validator plugins in order. If any returns a definitive result (`true` or `false`), use it. If all return "no opinion" → continue
-3. **Type dispatch**: Branch on the type kind:
-
-| Kind                  | Handler                         |
-| --------------------- | ------------------------------- |
-| Primitive (scalar)    | [Primitives](#primitives)       |
-| Literal (const value) | [Literals](#literals)           |
-| Phantom               | [Phantom](#phantom-types)       |
-| Object                | [Objects](#objects)             |
-| Array                 | [Arrays](#arrays)               |
-| Union                 | [Unions](#unions)               |
-| Intersection          | [Intersections](#intersections) |
-| Tuple                 | [Tuples](#tuples)               |
-
-### Primitives
-
-Check that the runtime type of the value matches the declared primitive type:
-
-| Declared type | Check                                                                 |
-| ------------- | --------------------------------------------------------------------- |
-| `string`      | `typeof value === 'string'`                                           |
-| `number`      | `typeof value === 'number' && Number.isFinite(value)`                 |
-| `boolean`     | `typeof value === 'boolean'`                                          |
-| `decimal`     | `typeof value === 'string'` AND value matches `^[+-]?\d+(\.\d+)?$`    |
-| `long`        | `typeof value === 'string'` AND value is a canonical int64 text       |
-| `null`        | `value === null`                                                      |
-| `undefined`   | `value === undefined`                                                 |
-| `any`         | Always pass                                                           |
-| `never`       | Always fail                                                           |
-
-::: warning Array disambiguation
-In languages where arrays are a subtype of objects (like JavaScript), check for arrays first: `Array.isArray(value) ? 'array' : typeof value`. An array should not match `'object'`.
-:::
-
-After the type check passes, run [constraint annotations](#constraint-annotations) for that type (`@expect.*`, `@meta.required`).
-
-If the type check fails, emit an error like: `"Expected string, got number"`.
-
-#### `decimal` format check
-
-`decimal` is a string-backed primitive that preserves arbitrary-precision numerics. The runtime type is `string`, but the validator also enforces a canonical format so every downstream consumer (SQL DECIMAL columns, Mongo, JSON transport) sees the same shape.
-
-The format `^[+-]?\d+(\.\d+)?$` is intentionally strict:
-
-- **Non-empty**: at least one digit is required. `""` is rejected.
-- **Optional sign**: `+`, `-`, or none.
-- **Integer part required**: `.5` is rejected (some DB engines reject it on input).
-- **Optional fractional part**: if `.` is present, at least one digit must follow. `5.` is rejected.
-- **No scientific notation**: `"1e3"` is rejected — scientific form is a `number`-think shape that silently widens precision.
-- **No whitespace, thousands separators, or locale formatting**: those are presentation concerns, not on-wire form.
-- **No `NaN` / `Infinity`**: no DECIMAL column on any supported engine can store these.
-
-| Sample        | Result |
-| ------------- | ------ |
-| `"0"`         | Pass   |
-| `"0.000"`     | Pass   |
-| `"-12.34"`    | Pass   |
-| `"+5"`        | Pass   |
-| `""`          | Fail   |
-| `".5"`        | Fail   |
-| `"5."`        | Fail   |
-| `"1.2.3"`     | Fail   |
-| `" 1.5 "`     | Fail   |
-| `"1,000"`     | Fail   |
-| `"1e3"`       | Fail   |
-| `"NaN"`       | Fail   |
-| `"-Infinity"` | Fail   |
-| `123` (num)   | Fail   |
-
-Emit `"Expected string (decimal), got <kind>"` when the runtime type is wrong, and `"Invalid decimal format: <value>"` when the type is `string` but the format check fails. The two failures are reported separately so callers can tell "wrong type" from "malformed digit string" apart.
-
-#### `long` format check
-
-`long` is a string-backed signed 64-bit integer. Its text is the value's one canonical form, so text equality is value equality in every runtime (a Java `long`, a Python `int`, a JS string):
-
-- **Format** `^(?:0|-?[1-9]\d{0,18})$`: `0`, or up to 19 digits without leading zeros after an optional `-`. No `+`, no `-0`, no fraction, exponent or whitespace.
-- **Range** -9223372036854775808 … 9223372036854775807. A 19-digit value is compared with the bound as text (same length, so text order is value order); a runtime with a 64-bit integer type may parse it instead.
-- **Strict type**: a number is rejected, even a small one. JSON numbers above 2^53 are rounded by many parsers before validation.
-
-| Sample                   | Result |
-| ------------------------ | ------ |
-| `"0"`                    | Pass   |
-| `"-1"`                   | Pass   |
-| `"9223372036854775807"`  | Pass   |
-| `"-9223372036854775808"` | Pass   |
-| `"9223372036854775808"`  | Fail   |
-| `"-9223372036854775809"` | Fail   |
-| `"+5"`                   | Fail   |
-| `"007"`                  | Fail   |
-| `"-0"`                   | Fail   |
-| `"1.5"`                  | Fail   |
-| `""`                     | Fail   |
-| `5` (num)                | Fail   |
-
-Emit `"Expected string (long), got <kind>"` (code `TYPE_LONG`) when the runtime type is wrong, and `"Invalid long: <value> …"` (code `LONG_FORMAT`) when the type is `string` but the format or range check fails. `@expect.min` / `@expect.max` / `@expect.int` never apply to `long` (the compiler rejects them).
-
-### Literals
-
-A literal (const) type has a specific value baked into the type definition (e.g., `"active"`, `42`, `true`). Validate with strict equality:
-
-```
-if value !== expected_value → fail
-```
-
-Error: `"Expected 42, got 100"`
-
-### Phantom Types
-
-Phantom types always pass validation. They represent non-data fields — runtime-discoverable metadata that carries no actual value.
-
-**In standalone validation**: return pass immediately.
-
-**Inside object validation**: skip phantom-typed properties entirely. Do not validate them, and do not count them as declared properties. If the actual data object has a key whose name matches a phantom property, treat it as an [unknown property](#unknown-properties-policy).
-
-See [Custom Primitives — Phantom Primitives](/plugin-development/primitives-type-tags#phantom-primitives) for the design intent.
-
-### Objects
-
-1. **Type check**: value must be a non-null, non-array object
-2. **Key counts**: `@expect.minKeys` / `@expect.maxKeys` (see [Object Constraints](#object-constraints)); a failure is reported and the properties are still validated
-3. **Iterate declared properties**: for each property in the type definition:
-   - Skip phantom-typed properties
-   - If the value is `undefined` and [partial mode](#partial-validation) applies → skip
-   - Otherwise, validate recursively (push the property name onto the error path)
-4. **Handle unknown keys**: for each key present in the data but not declared in the type → apply the [unknown properties policy](#unknown-properties-policy)
-
-Error on type mismatch: `"Expected object"`
-
-### Arrays
-
-1. **Type check**: value must be an array
-2. **Length constraints**: check `@expect.minLength` and `@expect.maxLength` on the **element count** (not character length)
-3. **Element validation**: validate each element against the declared element type. Push `[index]` onto the error path for each element.
-4. **Error accumulation**: continue validating remaining elements after a failure (up to the error limit)
-
-Error on type mismatch: `"Expected array"`
-
-### Unions
-
-A union (`A | B | C`) passes if the value matches **any one** branch:
-
-1. Try each branch in order
-2. First branch that passes → return pass (short-circuit)
-3. If no branch passes → emit an aggregate error with details from all branches
-
-Error: `"Value does not match any of the allowed types: [string(0)], [number(1)]"` with a `details` array containing the errors from each branch attempt.
-
-**Discriminated unions.** When every object branch has a required literal-typed property of the same name with distinct values (the other branches cannot hold an object: scalars, arrays, tuples) and the value is an object, report through the discriminator instead: the errors of the branch whose literal the value holds, at their own paths; or, when no branch has the value's literal, one error at the discriminator property (code `UNION_DISCRIMINATOR`, the allowed values as a param). Two such properties, an optional one, or a branch that may hold any object, make the union a plain one. Under partial validation at the union's depth, a value without the discriminator gets the plain union error.
-
-**Nullable unions.** When every branch but one is `null` and the value is an object (or an array) like that branch (a non-array object for an object branch, an array for an array or tuple branch), report the errors of that one branch, at their own paths, instead of the aggregate error. When that branch failed without errors (a plugin's bare rejection), emit the aggregate error. Any other value gets the aggregate error.
-
-::: tip Branch error isolation
-Each branch attempt should be evaluated in its own error scope. If a branch fails, its errors are captured but not committed to the main error list. Only if _all_ branches fail are the captured errors included as `details` in the aggregate error.
-:::
-
-### Intersections
-
-An intersection of object types is not an intersection node at runtime: the compiler [merges it](/packages/typescript/interfaces-types#how-a-merge-is-built) into one object type (`kind: 'object'`) whose props carry the merged annotations, and a union operand into a union of such objects. Validate it as an [object](#objects) or a [union](#unions); a key is unknown only when the merged object does not declare it.
-
-A node of `kind: 'intersection'` remains only where two sides each check something the merge cannot fold into one type (`'x' & S3`, `1 & number.int`, `string.email & string.uuid`) and in types built by hand with `defineAnnotatedType('intersection')`. It passes if the value matches **all** items:
-
-1. Validate against each item in order
-2. First failure → return fail immediately (short-circuit)
-
-Each item is checked on its own, like JSON Schema `allOf`: an object item reports a key only another item declares as unknown (with `unknownProps: 'error'`; `'strip'` removes it). Merge object types in `.as` (`A & B`) to get one object that knows every key.
-
-### Tuples
-
-A tuple (`[A, B, C]`) is a fixed-length array where each position has a specific type:
-
-1. **Type check**: value must be an array
-2. **Length check**: `value.length` must equal the number of items in the tuple type (exactly)
-3. **Positional validation**: validate each element against the corresponding type at that index. Push `[index]` onto the error path.
-
-Error on wrong length: `"Expected array of length 3"`
-
-## Constraint Annotations
-
-Constraint annotations are metadata attached to type definitions that add validation rules beyond basic type checking. They are evaluated **after** the base type check passes.
-
-### String Constraints
-
-Applied when the value is a valid string:
-
-| Annotation                        | Condition                   | Default error                                                 |
-| --------------------------------- | --------------------------- | ------------------------------------------------------------- |
-| `@meta.required`                  | `value.trim().length === 0` | `"Must not be empty"`                                         |
-| `@expect.minLength N`             | `value.length < N`          | `"Expected minimum length of N characters, got M characters"` |
-| `@expect.maxLength N`             | `value.length > N`          | `"Expected maximum length of N characters, got M characters"` |
-| `@expect.pattern "regex" [flags]` | `!regex.test(value)`        | `"Value is expected to match pattern \"...\""`                |
-
-**Evaluation order**: `@meta.required` first (fail fast on empty), then `@expect.minLength`, then `@expect.maxLength`, then `@expect.pattern`.
-
-**Pattern stacking**: `@expect.pattern` can appear multiple times on the same field (`multiple: true`, `mergeStrategy: 'append'`). All patterns must match — the first failing pattern produces the error.
-
-**Stateful flags**: the regex is compiled without `g` and `y`, so a value gets the same result on every call (with them, `RegExp.test` would resume from the `lastIndex` of the previous call). `g` changes nothing; `y` matches at the start of the value only, like `^` (also under `m`, where `^` matches after a line break too). The same holds for the regex of a pattern property (`[/^k/g]: string`). The compiler warns about both flags.
-
-### Number Constraints
-
-Applied when the value is a valid **finite** number (`NaN` and `±Infinity` are rejected earlier, with `"Expected finite number, got N"`):
-
-| Annotation               | Condition         | Default error                      |
-| ------------------------ | ----------------- | ---------------------------------- |
-| `@expect.int`            | `value % 1 !== 0` | `"Expected integer, got N"`        |
-| `@expect.min N`          | `value < N`       | `"Expected minimum N, got M"`      |
-| `@expect.max N`          | `value > N`       | `"Expected maximum N, got M"`      |
-| `@expect.exclusiveMin N` | `value <= N`      | `"Expected greater than N, got M"` |
-| `@expect.exclusiveMax N` | `value >= N`      | `"Expected less than N, got M"`    |
-
-**Evaluation order**: `@expect.int` first, then `@expect.min`, `@expect.max`, `@expect.exclusiveMin`, `@expect.exclusiveMax`.
-
-### Boolean Constraints
-
-Applied when the value is a valid boolean:
-
-| Annotation       | Condition        | Default error       |
-| ---------------- | ---------------- | ------------------- |
-| `@meta.required` | `value !== true` | `"Must be checked"` |
-
-### Object Constraints
-
-Applied when the value is an object, before its properties:
-
-| Annotation          | Condition       | Default error                             |
-| ------------------- | --------------- | ----------------------------------------- |
-| `@expect.minKeys N` | kept keys `< N` | `"Expected at least N properties, got M"` |
-| `@expect.maxKeys N` | kept keys `> N` | `"Expected at most N properties, got M"`  |
-
-The kept keys are the keys the result keeps: every own key with `unknownProps: 'ignore'`; with `'strip'` and `'error'`, the declared props and the keys pattern props match. A failed count is reported and the properties are still validated.
-
-### Array Constraints
-
-Applied at the array level (before element validation):
-
-| Annotation                  | Condition          | Default error                                       |
-| --------------------------- | ------------------ | --------------------------------------------------- |
-| `@expect.minLength N`       | `value.length < N` | `"Expected minimum length of N items, got M items"` |
-| `@expect.maxLength N`       | `value.length > N` | `"Expected maximum length of N items, got M items"` |
-| `@expect.array.uniqueItems` | duplicate found    | `"Duplicate items are not allowed"`                 |
-
-Note: for strings, the messages say "characters"; for arrays, the messages say "items".
-
-**Evaluation order**: `@expect.minLength` first, then `@expect.maxLength`, then `@expect.array.uniqueItems` (before element validation).
-
-#### Unique Items
-
-`@expect.array.uniqueItems` enforces that no two elements in the array are equal. How equality is determined depends on the element type and `@expect.array.key` annotations:
-
-1. **Primitive arrays** (`string[]`, `number[]`) — duplicates are detected by deep equality (JSON serialization).
-2. **Object arrays with `@expect.array.key` fields** — uniqueness is checked by key fields only. Multiple key fields form a composite key. An element that is not an object, or lacks a key field, takes no part: its own validation reports it.
-3. **Object arrays without key fields** — duplicates are detected by deep equality of the whole object.
-
-`@expect.array.key` is a property-level annotation placed on fields **inside** the array element type. It marks which fields form the element's identity. Constraints:
-
-- The field must be `string`, `number` or `long` type (a `long` is canonical text, so text equality is value equality; `decimal` is refused)
-- The field cannot be optional (`?`)
-- Multiple `@expect.array.key` fields form a **composite key**
-- `@expect.array.key` does **not** enforce uniqueness by itself — it only declares identity fields for lookups and patch operations. Add `@expect.array.uniqueItems` on the array field to enforce uniqueness.
-
-```atscript
-// Primitive array — no duplicates by deep equality
-@expect.array.uniqueItems
-tags: string[]
-
-// Object array — unique by composite key (code + region)
-@expect.array.uniqueItems
-items: {
-    @expect.array.key
-    code: string
-    @expect.array.key
-    region: string
-    quantity: number
-}[]
-```
-
-### Custom Error Messages
-
-All constraint annotations support an optional trailing `message` argument in `.as` files:
-
-```atscript
-@expect.minLength 3, "Name is too short"
-@meta.required "This field cannot be blank"
-```
-
-When a custom message is provided, use it instead of the default error text.
-
-`@expect.message "text"` on a field or a type replaces the message of a type mismatch at that node (wrong type, not the literal, no union branch, an unknown discriminator, a tuple of the wrong length); constraint failures keep their own messages.
-
-How your code generator stores annotation arguments at runtime is entirely up to your plugin — there is no prescribed metadata shape. The spec only requires that the constraint value and the optional custom message are both accessible to the validator at runtime.
-
-## Error Reporting
-
-### Error Structure
-
-Each validation error has:
+### What an error holds {#error-structure}
 
 ```
 {
-  path: string       // dot-separated location (e.g., "address.city")
-  message: string    // human-readable error description
-  code: string       // stable UPPER_SNAKE code (e.g., "MIN_LENGTH")
-  params: object     // the values the message needs (e.g., { min: 3, actual: 1 })
-  custom?: true      // the message is the app's text (an annotation's message argument)
-  details?: Error[]  // nested errors (used for union branch failures)
+  path: string        // "items.0.name"
+  message: string     // the text for people
+  code: string        // "MIN_LENGTH"
+  params: object      // { "min": 3, "actual": 1 }
+  custom?: true       // the text comes from the model or a plugin
+  details?: Error[]   // the errors of the branches of a union
 }
 ```
 
-Use the codes, params and default templates of the reference validator ([Error Codes](/packages/typescript/validation-reference#error-codes)), so translations and clients work across implementations. A default message is the code's template filled with the params.
+Codes, parameters and default texts MUST be those of the [table](/packages/typescript/validation-reference#error-codes): translations and clients rely on them. A default text is the template of its code, filled with the parameters. A list is joined with `, `.
 
-### Path Tracking
+### The path {#path-tracking}
 
-Maintain a path stack during recursive validation. Push property names when entering object fields, push index identifiers when entering array elements, and pop when leaving. Join the stack into a human-readable location string for error messages.
+The path MUST be the names of the properties and the plain indexes of the elements, joined with dots: `address.city`, `items.0.name`. The path of the root is `''`. Clients use it to place an error on a form field.
 
-The exact path format (dot-separated, bracket notation, or a mix) is up to your implementation. The important thing is that the path clearly identifies the location of the error in the data structure.
+- A branch of a union adds nothing. The errors in `details` have paths from the root too.
+- An unknown property has its own name at the end of the path. A `UNION_DISCRIMINATOR` error has the name of the discriminator.
 
-### Error Limit
+### The limit {#error-limit}
 
-Accept a configurable maximum number of errors (default: 10). Once exceeded, stop collecting and return failure early. This prevents excessive error output on deeply invalid data.
+A validator stops when it has collected a number of errors, 10 by default. The result then has exactly that many. The errors of union branches, and of pattern properties that are tried, do not count until they are reported.
 
-### Union Error Aggregation
+## Partial validation {#partial-validation}
 
-When a union fails (no branch matches), produce a single top-level error with all branch errors nested in `details` (a discriminated or nullable union may report one branch's errors instead: see [Unions](#unions)). This lets the consumer see exactly why each branch was rejected.
+For an update that names only some fields. It concerns only properties that are `undefined`; a property that is there is checked as always.
 
-A union nested in its own branches, with many branches each, rejects a value that fails deep down from every branch of every union above it: written out, its details grow exponentially with the depth. The reference validator decides such a union once per value and path within one `validate()` call, so the time stays proportional to the type and the value. The error of a union decided once is reported in every branch that reaches it, with its `details` at the first place only: nothing is left out, and the errors stay small when written out (an error response). Ordinary unions report the details of every branch.
+| `partial` | Properties that may be missing |
+| --- | --- |
+| `false` (default) | optional ones only |
+| `true` | all properties of the root object |
+| `'deep'` | all properties at every depth |
+| a function `(type, path) → boolean` | all properties of the objects for which it returns `true`. It is called once per object |
 
-## Partial Validation
+With `partial: true` and `name: string.required`, `{}` passes, `{ name: "" }` fails with `REQUIRED`, and so does `{ name: null }`.
 
-Partial validation relaxes presence checks for required fields. It is useful for validating partial updates (PATCH operations) where only some fields are provided.
+## Unknown properties {#unknown-properties-policy}
 
-### Modes
+What happens to a key that the type does not declare and no pattern matches:
 
-| Mode              | Behavior                                                      |
-| ----------------- | ------------------------------------------------------------- |
-| `false` (default) | All required props must be present                            |
-| `true`            | Skip undefined checks at the top-level object only            |
-| `'deep'`          | Skip undefined checks at all nesting levels                   |
-| Function          | Called per-object to decide whether to apply partial behavior |
+| `unknownProps` | Result |
+| --- | --- |
+| `'error'` (default) | `UNEXPECTED_PROPERTY` |
+| `'strip'` | the key is removed from the data |
+| `'ignore'` | the key stays and is not checked |
 
-### Interaction with Content Constraints
+`'strip'` MUST remove keys only when the whole value passed:
 
-Partial mode only affects **presence** — whether an `undefined` value for a required field is accepted. When a value _is_ present, all content constraints (`@meta.required`, `@expect.*`) still run normally.
+- While checking, read the data as it was given and note the unknown keys of every object that passes.
+- What a rejected union branch noted is dropped; so is what a failed try of a pattern property or a failed check by a plugin noted.
+- When the whole value passes, remove the noted keys: object by object in the order in which the objects were finished, inside an object in the order of its keys. When it fails, remove nothing. The error limit never changes what is removed.
 
-Example: with `partial: true` and `name: string.required`:
+### Pattern properties {#pattern-properties}
 
-- `{ }` (name absent) → **pass** (partial skips the presence check)
-- `{ name: "" }` (name present but empty) → **fail** (`@meta.required` still rejects empty strings)
-- `{ name: "Alice" }` → **pass**
+`[/^x-/]: string` gives a type to every key that matches. It is asked before the policy for unknown properties. A declared property is never compared with the patterns.
 
-## Unknown Properties Policy
+- When a key matches one or more patterns, check its value against their types in order, until one passes.
+- When none passes, report the errors of the first matching pattern.
 
-When the data object contains keys that are not declared in the type definition:
+## Validator plugins {#validator-plugins}
 
-| Policy              | Behavior                                                               |
-| ------------------- | ---------------------------------------------------------------------- |
-| `'error'` (default) | Emit `"Unexpected property"` error                                     |
-| `'strip'`           | Delete the key from the data object once validation passes (see below) |
-| `'ignore'`          | Silently skip                                                          |
+Plugins are optional: they let an app decide about a value itself. If you offer them:
 
-`'strip'` deletes on success only:
+- A plugin gets a context, the type and the value. It answers `true` (accept), `false` (refuse) or nothing (check as always).
+- It runs at [step 2](#algorithm), for every node. Plugins run in the order in which they were given; the first answer counts.
+- The context offers a function to report an error, the current path, the root type, a function that checks a value against a type, and a value from the caller, such as the current user.
+- A check through that function that fails MUST NOT remove keys, as for a rejected union branch.
+- When a validation fails and nobody reported an error, add one at the root with the code `CUSTOM`. A failure always has an error.
 
-- Validation reads the data as it was passed. Each object that passes records its unknown keys.
-- A rejected union branch (or a failed pattern property attempt, or a plugin sub-validation that fails) drops the keys it recorded. A failed validation at any level strips nothing.
-- When the whole value passes, the recorded keys are deleted, object by object in the order the objects finished, each object's keys in key order. When validation fails, nothing is deleted, and `errorLimit` never changes what is deleted.
+An error that a plugin reports without a code has the code `CUSTOM` and `custom: true`.
 
-### Pattern Properties
+## Next steps
 
-Before applying the unknown property policy, check pattern properties — regex-matched wildcards that accept keys matching a pattern. If a key matches one or more patterns, validate the value against the pattern's type instead of treating it as unknown.
-
-If a key matches multiple patterns, try each pattern's type until one passes. If none pass, report validation errors from the first matching pattern.
-
-## Validator Plugins
-
-A validator may support a plugin mechanism allowing users to intercept and customize validation:
-
-- **Input**: the type definition, the value being validated, and a context object
-- **Output**: `true` (accept), `false` (reject), or "no opinion" (fall through to built-in logic)
-- **Execution**: after the optional check, before type dispatch. Plugins run in registration order; the first definitive result wins.
-- **Rejecting without an error**: when validation fails and no error was reported, add one at the root (code `CUSTOM`), so a failure always has an error
-
-Plugins receive access to a context that includes:
-
-- An error reporting function
-- The current path
-- A recursive validation function (for delegating to sub-validations). With `'strip'`, a sub-validation that fails drops the keys it recorded, as a rejected union branch does, so a plugin trying alternatives strips what the equivalent union would
-- An arbitrary user-supplied context value (e.g., user roles, request metadata)
-
-## Implementation Checklist
-
-A complete validator implementation must handle:
-
-- [ ] Optional flag — undefined bypass before all other checks
-- [ ] Plugin hook execution point
-- [ ] Primitive type checks (string, number, boolean, null, undefined, any, never)
-- [ ] Literal/const value equality
-- [ ] Phantom type passthrough
-- [ ] Object validation with declared property iteration
-- [ ] Phantom property skipping within objects
-- [ ] Unknown property policy (error / strip / ignore)
-- [ ] Pattern property matching for dynamic keys
-- [ ] Array type check and element recursion
-- [ ] Array length constraints (`@expect.minLength`, `@expect.maxLength`)
-- [ ] `@expect.array.uniqueItems` — no duplicate items (by key fields or deep equality)
-- [ ] Union try-all-branches with error aggregation
-- [ ] Intersection all-must-pass with fail-fast
-- [ ] Tuple exact-length positional validation
-- [ ] `@meta.required` for strings (non-empty) and booleans (must be true)
-- [ ] `@expect.minLength` / `@expect.maxLength` for strings
-- [ ] `@expect.min` / `@expect.max` for numbers
-- [ ] `@expect.int` for numbers
-- [ ] `@expect.pattern` for strings (with multiple pattern support)
-- [ ] Custom error messages from annotation arguments
-- [ ] Path tracking for error location reporting
-- [ ] Error limit to cap accumulated errors
-- [ ] Partial validation modes (top-level, deep, function)
-
-## Next Steps
-
-- [Custom Primitives](/plugin-development/primitives-type-tags) — how primitive types and their constraints are defined
-- [Custom Annotations](/plugin-development/annotation-system) — defining your own constraint annotations
-- [Building a Code Generator](/plugin-development/code-generation) — generating the type tree that validators consume
+- [Served types specification](/plugin-development/served-types-spec): how the types look on the wire
+- [Error codes](/packages/typescript/validation-reference#error-codes): the texts and parameters
+- [Validation rules](/packages/typescript/validation-rules): the rules from the point of view of an app

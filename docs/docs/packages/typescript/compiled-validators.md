@@ -1,142 +1,123 @@
 # Compiled Validators
 
-By default `validate()` interprets the runtime type tree on every call. With `compileValidators` turned on, the build also emits a specialised check for each type into its `.as.js` module, and `validate()` runs that check first. It is an opt-in speed-up for servers that validate a lot of valid input.
+Normally the validator reads the model again for every value it checks. With `compileValidators`, the build writes a check for each type into the generated code, and valid data passes much faster. Turn it on for a server that checks a lot of data.
 
-```javascript
+```js
 // atscript.config.js
 import { defineConfig } from '@atscript/core'
 import ts from '@atscript/typescript'
 
 export default defineConfig({
+  rootDir: 'src',
   plugins: [ts({ compileValidators: true })],
 })
 ```
 
-Your code does not change: `Product.validator().validate(input)` uses the compiled check automatically, with both `asc -f js` and [`unplugin-atscript`](/packages/typescript/build-setup).
+Your code stays the same: `Order.validator().validate(data)` finds the compiled check by itself. It works with `asc -f js` and with [the bundler plugin](/packages/typescript/build-setup).
 
-## Per-type opt-in: `@emit.compiledValidator`
-
-To compile only the hot types and leave the rest interpreted, keep the option off and annotate those types:
-
-```atscript
-@emit.compiledValidator
-export interface OrderRequest {
-  lines: OrderLine[]   // same-file type: checked inside OrderRequest's compiled check
-  address: Address     // imported type: compiled only if Address has its own check
-}
-```
-
-- Only the annotated type gets a check. Types of the same file that it uses are compiled into that check, but they do not get checks of their own. Annotate them as well if you also validate them directly.
-- An imported type is compiled inside the check only when its own module compiles it. Otherwise that part is interpreted.
-- The annotation goes on an `interface`, a `type` or an `annotate … as` alias. With `compileValidators: true` every type is compiled anyway, so the annotation changes nothing.
-- On a mutating `annotate` block, it compiles the annotated type when that type is declared in the same file. On an imported type it has no effect, and the compiler reports a warning: annotate the type in its own file instead.
-- A build that forces interpreted output ignores it: `unplugin-atscript` with `compileValidators: false`, or the client bundle with `'ssr'` (see below).
-
-## What changes and what does not
-
-- **Results are identical.** The compiled check is a fast path for valid input only. When it fails, `validate()` runs the normal walk, so error messages, paths, `errorLimit` and `unknownProps: 'strip'` deletions are the same as without it.
-- **Valid input gets faster.** On the reference `Order` benchmark (0.2.1), compiled checks are 6.9–11.5× faster than the interpreted validator on valid input, and about 3× faster on a two-branch union. Invalid input with a full error report costs the same as before. See [Performance](/packages/typescript/validation-comparison#performance).
-- **No `eval` and no `new Function`.** The checks are plain code in the generated module, so they work under a strict Content Security Policy.
-- **Bundles get bigger.** Each compiled type adds code to its `.as.js`.
-- **Regenerate after updating `@atscript/typescript`.** A compiled check belongs to the version of `@atscript/typescript` that generated it. A check written for another version's runtime is ignored, and that type validates interpreted until you regenerate its module. See [Packages That Ship Generated Code](/packages/typescript/build-setup#packages-that-ship-generated-code).
+- **The results are the same**, with the same errors, paths and options.
+- **Only valid data gets faster.** For data with errors, the normal check runs and collects them. How much you gain is in the [Validation Benchmark](/packages/typescript/validation-benchmark).
+- **The generated code gets larger**, by one check for each type.
+- **It works under a strict Content Security Policy.** The checks are plain functions; nothing uses `eval`.
 
 ## When to turn it on
 
-| Build                                            | Recommendation                                                     |
-| ------------------------------------------------ | ------------------------------------------------------------------ |
-| Backend / API server                             | Turn it on: request validation is where the speed-up pays off      |
-| Frontend bundle                                  | Leave it off: the extra code costs more than form validation gains |
-| One Vite config for server and client (SSR apps) | Use the bundler option `compileValidators: 'ssr'` (see below)      |
+| Build | Setting |
+|---|---|
+| API server, queue consumer | on |
+| Browser | off: a form gains nothing, and the bundle grows |
+| One Vite config for server and browser | [`'ssr'`](#per-build-override-in-unplugin-atscript) |
 
-### Per-build override in `unplugin-atscript`
+## Compile only some types {#per-type-opt-in-emit-compiledvalidator}
 
-The bundler plugin can override the config value for the modules it compiles:
+Leave the option off, and mark the types that see the most data:
 
-| `compileValidators` | Effect                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------- |
-| _unset_             | The `atscript.config` value decides (default: only `@emit.compiledValidator` types) |
-| `true`              | Compile every type, whatever the config says                                        |
-| `false`             | Compile nothing, `@emit.compiledValidator` types included                           |
-| `'ssr'`             | `true` for Vite's server (SSR) build or environment, `false` for the client bundle  |
+```atscript
+// src/order-request.as
+import { Address } from './order'
 
-```javascript
-// vite.config.js — one config for an SSR app (for example a Moost server with a Vite client)
-import { defineConfig } from 'vite'
+interface OrderLine {
+    product: string
+    quantity: number.int
+}
+
+@emit.compiledValidator
+export interface OrderRequest {
+    lines: OrderLine[]
+    address: Address
+}
+```
+
+- `OrderLine` is in the same file, so it is compiled as a part of `OrderRequest`. It gets no check of its own: mark it too if you also validate it alone.
+- `Address` comes from another file. It is compiled only if it is marked there. If not, this part takes the normal way.
+- A large type in the same file (more than about a hundred fields) must be marked as well.
+- You can mark an `interface`, a `type`, or a copy made with [`annotate … as`](/packages/typescript/ad-hoc-annotations). In an `annotate` block that changes a type of another file, the annotation has no effect, and the compiler warns you.
+
+## Choose for each build {#per-build-override-in-unplugin-atscript}
+
+The option of the bundler plugin wins over the config file:
+
+```js
+// vite.config.js
 import atscript from 'unplugin-atscript/vite'
+import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [atscript({ compileValidators: 'ssr' })],
 })
 ```
 
-Only Vite reports server builds. On every other bundler `'ssr'` means interpreted; use `true` there for a server build. Other plugin options are listed in [Build Setup](/packages/typescript/build-setup#options).
+| `compileValidators` | Compiled types |
+|---|---|
+| not set | as the config file says; without an entry there, only the marked types |
+| `true` | all |
+| `false` | none, not even the marked ones |
+| `'ssr'` | all in a server build of Vite, none in the browser build |
 
-## When validation stays interpreted
+`'ssr'` needs Vite. Other bundlers do not say which build is for a server, so there it means "none": use `true` in the config of the server.
 
-Nothing breaks in these cases. `validate()` takes the interpreted path as before.
+## When the normal check runs
 
-**The validator is configured with:**
+Nothing breaks in these cases. The data is checked without the speed-up.
 
-- `plugins` (see [Plugins](/packages/typescript/validation-reference#plugins))
-- [`replace`](/packages/typescript/validation-reference#replace)
-- [`skipList`](/packages/typescript/validation-reference#skiplist)
-- a function as [`partial`](/packages/typescript/validation-reference#partial)
-- a subclass of `Validator` instead of `Validator` itself
-
-`partial: true` / `'deep'` and every `unknownProps` mode (`'error'`, `'ignore'`, `'strip'`) work with compiled checks.
-
-**The type was not built by a generated module:**
-
-- deserialized types (for example metadata shipped to a frontend with [`serializeAnnotatedType()`](/packages/typescript/serialization))
-- types built from JSON Schema with `fromJsonSchema()`
-- flattened types ([`flattenAnnotatedType()`](/packages/typescript/type-definitions#flattenannotatedtype))
-- types built by hand with `defineAnnotatedType()`
-
-**Parts of a type that are always checked by the walk.** The rest of the type is still compiled:
-
-- pattern properties
-- arrays with `@expect.array.uniqueItems`
-
-A type compiles whatever its size. Same-file types it reaches are compiled into its check; a large one (more than about a hundred type nodes) is called through its own check instead, so with `@emit.compiledValidator` annotate that type too, or that part is interpreted.
-
-**Your app loads two copies of `@atscript/typescript`.** The compiled checks register with one copy, and validators from the other copy do not see them. Validation is still correct but not accelerated. To keep a single copy, see [Bundling for Production](/packages/typescript/build-setup#bundling-for-production).
+| Case | |
+|---|---|
+| Options of the validator | `plugins`, `replace`, `skipList`, or a function as `partial`. All other options work with compiled checks |
+| Your own subclass of `Validator` | always |
+| Types without generated code | made by [`deserializeAnnotatedType()`](/packages/typescript/serialization), [`fromJsonSchema()`](/packages/typescript/json-schema-import), [`flattenAnnotatedType()`](/packages/typescript/walk-types) or `defineAnnotatedType()` |
+| Parts of a type | objects with [dynamic keys](/packages/typescript/interfaces-types), and lists with `@expect.array.uniqueItems`. The rest of the type stays fast |
+| Code generated by another version of `@atscript/typescript` | until you generate it again. This matters for [packages that contain generated code](/packages/typescript/library-builds) |
+| Two copies of `@atscript/typescript` in one app | the copy that does not know the checks. See [Set up your bundler](/packages/typescript/build-setup) for how to keep one |
 
 ## Changing types at runtime
 
-A compiled check reads the type tree on first use and keeps the values it needs. It notices these changes on its own:
+Most apps never change a type while they run. If yours does, a compiled check notices some changes and not others:
 
-- `annotate()` from `@atscript/typescript/utils`
-- `set` / `delete` / `clear` on a node's `metadata` map or an object type's `props` map
-- `defineAnnotatedType()` handle methods
+| Change | Noticed |
+|---|---|
+| `annotate(…)` from `@atscript/typescript/utils` | yes |
+| `set`, `delete`, `clear` on the `metadata` of a [node](/packages/typescript/type-definitions#the-annotated-type) or the `props` of an object | yes |
+| methods of `defineAnnotatedType()` | yes |
+| a direct assignment: `node.optional = false`, `node.type = …`, `type.items.push(…)` | **no** |
+| a change inside the value of an annotation | **no** |
 
-After any other change, call `invalidateCompiledValidators()`. Otherwise the check keeps validating against the old shape or values. Examples of such changes:
+After a change that is not noticed, call `invalidateCompiledValidators()`. Otherwise the old rule stays in force:
 
-- direct property writes: `node.optional = true`, `node.type = …`, `node.metadata = new Map()`, `type.items.push(…)`
-- editing an annotation value in place: changing a field of a constraint object, or pushing onto an `@expect.pattern` array (on a node that reads through other nodes, the array is a fresh copy and a push changes nothing: add a value with `annotate(map, key, value, true)`)
-
-```typescript
+```ts
 import { invalidateCompiledValidators } from '@atscript/typescript/utils'
+import { Order } from './order.as'
 
-skuProp.optional = true // direct write: not tracked
+const note = Order.type.props.get('note')!
+note.optional = false // now every order needs a note
 invalidateCompiledValidators()
 ```
 
-`invalidateCompiledValidators` is exported from both `@atscript/typescript/utils` and `@atscript/typescript`. The same rule holds without compiled checks: a node that reads metadata through other nodes (a reference, a merged field, a path override) caches what it reads and refreshes it after the tracked changes above. After a direct write such as `node.metadata = otherMap`, call `invalidateCompiledValidators()` whichever engine validates the type.
+Without compiled checks, a type that refers to another one can keep an old value in the same way. So call the function after a direct assignment in any case.
 
-A write changes only the node it is made on, and what reads through it; see [Runtime Metadata](/plugin-development/runtime-metadata) for which nodes are shared.
+Change types while the app starts, not in each request: after a change, all compiled checks read their types again. Which types share a node is explained in [Runtime Metadata](/plugin-development/runtime-metadata).
 
-## DOs and DON'Ts
+## Next steps
 
-- **DO enable it for server builds** that validate request bodies, queue messages or other high-volume input.
-- **DON'T enable it for browser bundles.** If one Vite config builds both, use `'ssr'`.
-- **DO annotate the hot types with `@emit.compiledValidator`** when only a few types see heavy traffic and you don't want every type compiled.
-- **DO change types during startup, not per request.** Any change to a type that a compiled check uses makes every compiled check re-read its type once on next use. That is cheap once but adds up if it happens on every request.
-- **DO call `invalidateCompiledValidators()` after direct writes** to a type tree. Prefer `annotate()` and the `Map` methods, which are tracked.
-- **DON'T expect error-path speed-ups.** Invalid input runs the same walk as before.
-
-## Next Steps
-
-- [Validation Guide](/packages/typescript/validation): everyday validation flow
-- [Validation Reference](/packages/typescript/validation-reference): every validator option
-- [Configuration](/packages/typescript/configuration#compilevalidators): the plugin option
-- [Build Setup](/packages/typescript/build-setup#options): bundler options
+- [Validation Benchmark](/packages/typescript/validation-benchmark): the numbers
+- [Validator Reference](/packages/typescript/validation-reference): all options
+- [TypeScript Plugin Options](/packages/typescript/plugin-options): the other options of `ts()`

@@ -1,73 +1,117 @@
 # Primitives
 
-<!--@include: ../../_fragments/primitives.md-->
+Primitives are the basic types of a model. Many of them have variants with a meaning, written with a dot. Such a semantic type checks more than the plain one, without an annotation:
 
-## Type Tags in TypeScript
-
-When compiled, semantic types preserve their extensions as tags:
-
-```typescript
-// Generated TypeScript
-export declare class User {
-  email: string /* email */
-  age: number /* int */
-  // ...
+```atscript
+// src/customer.as
+export interface Customer {
+    id: string.uuid
+    name: string.required
+    email: string.email
+    birthday?: string.date
+    age: number.int.positive
+    acceptedTerms: boolean.required
 }
-
-// Runtime metadata access
-const emailProp = User.type.props.get('email')
-const emailTags = emailProp?.type.tags // ['email', 'string']
-
-const ageProp = User.type.props.get('age')
-const ageTags = ageProp?.type.tags // ['int', 'number']
 ```
 
-These tags can be used by:
+In TypeScript these fields are still `string`, `number` and `boolean`.
 
-- Validators to apply appropriate rules
-- UI generators to choose correct input types
-- API documentation generators
-- Database schema generators
+## The basic types
 
-## `decimal` and `long` in TypeScript
+| Type | Value |
+|---|---|
+| `string` | a text, also an empty one |
+| `number` | a number of JavaScript, but not `NaN` or `Infinity` |
+| `boolean` | `true` or `false` |
+| `decimal` | an exact decimal number, held as text: `'19.99'` ([Exact Numbers](/packages/typescript/exact-numbers)) |
+| `long` | an exact whole number of 64 bits, held as text: `'9007199254740993'` ([Exact Numbers](/packages/typescript/exact-numbers)) |
+| `null` | `null`, mostly in a union: `string \| null` |
+| `unknown` | anything ([below](#unknown)) |
 
-The generated `.d.ts` writes a `decimal` field as `decimal` and a `long` field as `long`. Both names are global types declared by `@atscript/typescript/utils`, which every generated `.d.ts` imports: `string` with a type-only marker (`string & { readonly __exactNumeric?: true }`), so a decimal or long value is its text:
+A few more, for rare cases, are in the [Primitives Reference](/packages/typescript/primitives-reference).
 
-```typescript
-// Generated TypeScript
-export declare class Product {
-  price: decimal // a string, marked as an exact number
-  views: long // a string, marked as an exact number
+## Text
+
+| Type | Accepts |
+|---|---|
+| `string.required` | a text that is not empty and not only spaces |
+| `string.email` | an email address |
+| `string.url` | an address that starts with `http://` or `https://` |
+| `string.uuid` | a UUID |
+| `string.phone` | 10 to 15 characters, only digits, spaces and hyphens, with or without `+` in front |
+| `string.char` | exactly one character |
+| `string.ip`, `string.ipv4`, `string.ipv6` | an IP address |
+| `string.trimmed` | any text; the spaces around it are removed when you [clean the input](/packages/typescript/clean-input) |
+
+::: warning These types check the form, not the truth
+`string.email` accepts an address that nobody has. `string.date` accepts `99/99/9999`. If it matters, check it in your code.
+:::
+
+## Numbers
+
+| Type | Accepts |
+|---|---|
+| `number.int` | whole numbers |
+| `number.positive` | `0` and more |
+| `number.negative` | `0` and less |
+| `number.int.uint8`, `number.int.int32` … | whole numbers of a certain size |
+
+`0` is allowed in both `number.positive` and `number.negative`. To refuse it, add an annotation:
+
+```atscript
+export interface Payment {
+    @expect.exclusiveMin 0
+    amount: number
 }
-
-const ok: Product = { price: '19.99', views: '9007199254740993' }
-const bad: Product = { price: 19.99, views: 1 } // Type 'number' is not assignable to type 'decimal'
 ```
 
-The marker is never set: a plain string is assignable to a decimal or long field and its value reads as a `string`, but typed queries tell an exact number from a plain `string` (typed aggregates take `sum` / `avg` over a `decimal` or `long` field, not over a `string` one). Editor hovers and error messages show `decimal` and `long`.
+You can put the parts together: `number.int.positive` is a whole number from `0` up. The sizes go from `int8` to `int64` and from `uint8` to `uint64`; `number.int.uint16.port` is a network port. `int64` and `uint64` end at 2^53, because a JavaScript number is not exact beyond it. For larger numbers use [`long`](/packages/typescript/exact-numbers). All limits are in the [Primitives Reference](/packages/typescript/primitives-reference).
 
-To check a long's text yourself (a route param, an id from another system), use `isLongText` from `@atscript/typescript/utils`: the validator's own rule.
+`number.single` and `number.double` check nothing. They only tell other tools, such as a database, which kind of number you mean.
 
-```typescript
-import { isLongText } from '@atscript/typescript/utils'
+## Yes and no
 
-isLongText('9223372036854775807') // true
-isLongText('9223372036854775808') // false: beyond 2^63 - 1
-isLongText('007') // false: leading zeros
+`boolean.required` must be `true`: use it for a checkbox that has to be ticked. A plain `boolean` accepts both values.
+
+`boolean.true` and `boolean.false` check nothing. For a field that must be `true`, use `boolean.required`.
+
+## Dates and times
+
+JSON has no dates, so a model holds them as text or as a number:
+
+| Type | Value |
+|---|---|
+| `string.isoDate` | date, time and time zone: `2026-03-01T09:30:00Z` or `…+01:00` |
+| `string.date` | a date without time: `2026-03-01`, `03/01/2026`, `01-03-2026` or `1 March 2026` |
+| `number.timestamp` | a whole number. Whether it counts seconds or milliseconds is up to you |
+
+`number.timestamp.created` and `number.timestamp.updated` are timestamps too. [Atscript DB](https://db.atscript.dev/api/defaults) fills them in when a row is created or changed. It does so only for a field that is typed with them directly or through a named `type`, not through [the field of another type](/packages/typescript/type-paths).
+
+## `unknown`
+
+Use `unknown` for data that you do not want to describe, such as the raw answer of another service:
+
+```atscript
+export interface Webhook {
+    provider: string
+    payload: unknown
+}
 ```
 
-## DOs and DON'Ts
+Every value passes, also `null`, and nothing inside it is checked. Only a missing value is refused, unless you write `payload?: unknown`.
 
-- **DO treat semantic types as format checks, not semantic truth.** They validate with regex patterns: `string.date` accepts `99/99/9999` (it matches the `MM/DD/YYYY` shape), and `string.email` uses a pragmatic pattern, not full RFC 5322. Add application-level checks when calendar validity or deliverability actually matters.
-- **DON'T use `@expect.minLength 1` when you mean `string.required`.** `string.required` rejects whitespace-only strings like `"  "`; `minLength 1` accepts them.
-- **DO pass decimal and long values as strings** everywhere TypeScript checks them: writes, and DB filters (`{ price: { $gt: '10' } }`, `{ views: { $gt: '1000' } }`).
-- **DON'T convert a long through `Number()`** to compare or display it: above 2^53 the number is rounded (`Number('9007199254740993')` is `9007199254740992`). Compare as text of equal length, or use `BigInt(value)`.
-- **DON'T declare `decimal` or `long` yourself.** A global `type decimal = string` of your own is redundant, and it fails with `Duplicate identifier 'decimal'` — in a `.d.ts` file (`env.d.ts`) with `skipLibCheck: false`, and in a `.ts` module (`declare global { type decimal = string }`) even with `skipLibCheck: true`. A global `long` of your own collides the same way.
-- **DON'T load two versions of `@atscript/typescript` in one program.** Each declares the globals `decimal` and `long`, a `Duplicate identifier` with `skipLibCheck: false`: keep one version (one copy in `node_modules`).
-- **DON'T stack `@expect.pattern` on a semantic type to broaden it.** Patterns are conjunctive — every pattern must match — so an extra pattern on `string.email` only narrows it further. For alternative formats, define a [custom primitive](/packages/typescript/custom-primitives) with a single alternation regex (`^(?:formA|formB)$`).
+## `phantom`
 
-## Next Steps
+A field of type `phantom` holds no data. It is not in the TypeScript type, and it is neither checked nor part of a JSON Schema. Tools that walk through a model can see it: [Atscript UI](https://ui.atscript.dev) uses such fields for buttons in a form. You will hardly need it otherwise.
 
-- [Annotations](/packages/typescript/annotations) — add metadata to your types
-- [Custom Primitives](/packages/typescript/custom-primitives) — define your own primitive extensions
-- [Type Definitions](/packages/typescript/type-definitions) — how tags and metadata are accessed at runtime
+## Common mistakes
+
+- **`@expect.minLength 1` for a required text** lets `'   '` pass. Use `string.required`.
+- **A second pattern to allow more.** A text must match every pattern, so `@expect.pattern` on a `string.email` can only refuse more. For another format, use a plain `string` with one pattern of your own, or define a [custom primitive](/packages/typescript/custom-primitives).
+
+## Next steps
+
+- [Exact Numbers](/packages/typescript/exact-numbers): prices and large ids
+- [Annotations](/packages/typescript/annotations): more rules, and labels
+- [Custom Primitives](/packages/typescript/custom-primitives): a type such as `string.iban`
+- [Primitives Reference](/packages/typescript/primitives-reference): every primitive with its exact check

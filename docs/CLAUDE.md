@@ -1,132 +1,47 @@
-# Atscript Documentation Site
+# Atscript documentation site
 
-VitePress-based documentation site published at https://atscript.dev
+VitePress site published at https://atscript.dev. The pages of the database, UI and OData packages live on their own sites (`db.`, `ui.`, `odata.atscript.dev`) in their own repositories; link there, do not repeat them.
 
 ## Commands
 
-- `pnpm dev` — Start dev server (from `docs/` directory)
-- `pnpm build` — Build static site
-- `pnpm serve` — Preview built site
+Run them in `docs/`:
+
+- `pnpm dev`: dev server
+- `pnpm build`: static site (fails on a dead link)
+- `pnpm serve`: preview of the built site
 
 ## Structure
 
 ```
 docs/docs/
 ├── .vitepress/
-│   ├── config.ts          — Main config: nav, sidebar, Atscript grammar, search, theme
-│   └── theme/             — Custom theme (index.ts, style.css, home/)
-├── _fragments/            — Shared markdown snippets (included via <!--@include: -->)
-├── index.md               — Homepage
+│   ├── config.ts      nav, search, Atscript grammar for code blocks
+│   ├── sidebar.ts     the menu: every page is listed here once
+│   └── theme/         theme and home page
+├── index.md           home page
+├── ai-skill.md        the skill for AI agents
 ├── packages/
-│   ├── typescript/        — TypeScript Guide (18 pages — self-contained, COMPLETE)
-│   ├── moost-validator/   — Moost Validator docs (4 pages)
-│   └── vscode/            — VSCode extension docs (4 pages)
-├── plugin-development/    — Plugin Development Guide (9 pages, written — labeled "Early" in nav)
-└── public/                — Static assets (logo, images)
+│   ├── typescript/       the language and the TypeScript side
+│   ├── moost-validator/  Atscript in Moost
+│   └── vscode/           the VS Code extension
+├── plugin-development/   for authors of plugins
+└── public/_redirects     old addresses
 ```
 
-## Navigation Structure
+| Source                      | Pages                                                  |
+| --------------------------- | ------------------------------------------------------ |
+| `packages/core/src/`        | `packages/typescript/` (language), `plugin-development/` |
+| `packages/typescript/src/`  | `packages/typescript/`                                 |
+| `packages/unplugin/src/`    | `packages/typescript/build-setup.md`, `plugin-options.md` |
+| `packages/moost-validator/` | `packages/moost-validator/`                            |
+| `packages/vscode/`          | `packages/vscode/`                                     |
 
-```
-TypeScript ▾              Database ▾ (external)   VSCode        Plugins ▾
-├── Guide                 → db.atscript.dev       (top-level)   └── Creating a Plugin
-└── Moost Validator
-```
+## Rules
 
-Database docs are hosted separately at https://db.atscript.dev. The nav dropdown links externally.
-
-## Current Coverage
-
-| Section                   | Status   | Pages                                       |
-| ------------------------- | -------- | ------------------------------------------- |
-| packages/typescript/      | COMPLETE | 18 pages with full content (uses fragments) |
-| packages/moost-validator/ | PARTIAL  | 4 pages                                     |
-| packages/vscode/          | PARTIAL  | 4 pages                                     |
-| plugin-development/       | WRITTEN  | 9 pages (labeled "Early" in nav)            |
-| \_fragments/              | COMPLETE | 6 shared fragments                          |
-
-## VitePress Config Key Details
-
-- **Config file**: `docs/docs/.vitepress/config.ts`
-- **Custom Atscript syntax highlighting grammar** embedded in config
-- **Plugin**: `vitepress-plugin-llmstxt` for LLM-friendly text generation
-- **Nav**: TypeScript dropdown, Database dropdown (external links to db.atscript.dev), VSCode, Plugin Development
-- **Sidebar**: Defined for local sections (TypeScript, Moost Validator, VSCode, Plugin Development)
-- **Edit links**: Point to `https://github.com/moostjs/atscript/edit/main/docs/docs/:path`
-
-## Multi-Language Documentation Architecture
-
-Atscript is **language-agnostic** — `@atscript/typescript` is the first language extension, but Python, Java, and other language extensions are planned. The documentation must reflect this:
-
-### Content Layers
-
-1. **Language-specific "worlds"** (packages/typescript/, future: packages/python/, packages/java/):
-   - Each language extension gets a **self-contained section** covering the full journey:
-     - Why Atscript, .as syntax basics (via shared fragments)
-     - Installation & setup for that language
-     - Code generation specifics
-     - Runtime utilities (validator, serializer, etc.)
-     - CLI usage
-     - Integration examples with that language's frameworks
-   - A TypeScript user should be able to read packages/typescript/ and have everything they need **without leaving that section**
-   - A future Python user should read packages/python/ similarly
-
-2. **Plugin-specific** (packages/db-mongo/, packages/moost-db/, etc.):
-   - These are framework/database integrations nested under their language dropdown
-   - Currently all TypeScript-ecosystem, but the pattern should allow for language-agnostic plugins too
-
-3. **Plugin Development** (plugin-development/):
-   - For plugin/language extension creators
-   - Covers core architecture, AST, plugin hooks, code generation, LSP development
-
-### Self-Contained Language Sections via Shared Fragments
-
-Each language-specific section must be **self-contained** — a reader should NOT need to jump to the shared guide to understand common Atscript concepts. To achieve this without duplicating content, use **shared markdown fragments**:
-
-- **Fragment location**: `docs/docs/_fragments/` — shared `.md` snippets covering common Atscript topics (syntax basics, annotation concepts, primitives, etc.)
-- **VitePress include syntax**: `<!--@include: ../../_fragments/fragment-name.md-->` — embeds fragment content inline at build time
-- **Usage pattern**: Both the shared guide pages and each language-specific section include the same fragments, so content stays in sync automatically. Language-specific pages can wrap the include with additional context or examples specific to that language.
-
-Example:
-
-```
-docs/docs/_fragments/
-├── annotations-intro.md     — What annotations are, basic syntax
-├── primitives-overview.md   — Primitive types and semantic types
-├── type-syntax-basics.md    — Interface/type declaration syntax
-└── ...
-```
-
-A language-specific page (`packages/typescript/annotations.md`) includes `<!--@include: ../../_fragments/annotations.md-->`, then adds TypeScript-specific content below. Future language sections (e.g., `packages/python/annotations.md`) include the same fragment with Python-specific additions.
-
-### Key Principles
-
-- **Language sections are self-contained.** Each language guide covers everything a developer needs — from "why Atscript" to advanced runtime features — using shared fragments for common concepts.
-- **Fragments are the single source of truth** for shared concepts. Edit the fragment, and all pages that include it update automatically.
-- **No standalone guide section.** The old guide/ section was merged into the TypeScript guide. Future languages follow the same pattern.
-
-## Writing Guidelines
-
-- **Progressive complexity**: Beginner-friendly for getting started, increasingly technical for advanced/plugin topics
-- **Target audience varies by section**:
-  - packages/typescript/ — TypeScript developers using Atscript (full journey from intro to advanced)
-  - packages/moost-\*/ — Moost framework users
-  - packages/vscode/ — VSCode extension users
-  - plugin-development/ — plugin/language extension developers
-- Use code examples liberally, especially `.as` file examples
-- Use the `atscript` language tag for `.as` code blocks (custom grammar is registered)
-- Keep pages focused — one concept per page
-- **Avoid content duplication across pages**: Each topic should have ONE authoritative page. Other pages that touch on the topic should provide a brief mention and link to the dedicated page for details. For example, if JSON Schema has its own page, the Configuration page should reference it rather than repeating the full explanation. When updating docs, check for and eliminate existing duplication.
-- When showing language-specific output, clearly label it (e.g., "TypeScript output", "Generated .d.ts")
-
-## Mapping: Source Code → Documentation
-
-| Package Source                  | Documentation Location                         |
-| ------------------------------- | ---------------------------------------------- |
-| `packages/core/src/`            | `docs/docs/plugin-development/`                |
-| `packages/typescript/src/`      | `docs/docs/packages/typescript/`               |
-| `packages/moost-validator/src/` | `docs/docs/packages/moost-validator/`          |
-| `packages/unplugin/src/`        | `docs/docs/packages/typescript/build-setup.md` |
-| `packages/vscode/`              | `docs/docs/packages/vscode/`                   |
-
-DB packages (`db`, `db-sqlite`, `db-mongo`, `db-mysql`, `db-postgres`, `db-sql-tools`, `moost-db`) are documented at https://db.atscript.dev (separate repo).
+- Write for the reader of the section: app developers in `packages/`, plugin authors in `plugin-development/`. Short sentences, plain words, terms explained or linked where they first appear.
+- A page is one kind: a guide, a reference or an explanation. Each fact stands on one page; others link to it.
+- Describe the current behaviour only: no versions, history or plans, and no internals.
+- Every example must compile and run as shown. Say which file a block is.
+- A new page needs a line in `sidebar.ts`. A page that moves or goes away needs a line in `public/_redirects`; anchors that other pages use stay (`## Heading {#anchor}`).
+- Code blocks of `.as` files use the language tag `atscript`.
+- Do not run a formatter on the pages: it changes tables and code blocks.

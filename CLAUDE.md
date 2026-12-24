@@ -145,9 +145,8 @@ If `atscript.d.ts` is stale (missing new annotations), regenerate it with `npx a
 - **Published**: https://atscript.dev
 - **Style**: Progressive complexity — beginner-friendly in language guides, increasingly technical for plugin development
 - **Navigation**: TypeScript | Database (external → db.atscript.dev) | UI (external → ui.atscript.dev) | Ecosystem | VSCode | Moost Validator | Plugin Dev (Early)
-- **Structure**: packages/typescript/ (18 pages, complete), packages/moost-validator/ (4 pages), packages/vscode/ (4 pages), plugin-development/ (9 pages, labeled "Early"), _fragments/ (7 shared snippets)
+- **Structure and rules**: see `docs/CLAUDE.md`. The menu is `docs/docs/.vitepress/sidebar.ts`; a moved page needs a line in `docs/docs/public/_redirects`.
 - **Three doc surfaces kept in sync** via the `/docs-authoring` skill: the docs site (`docs/`), the agent skill (`skills/atscript/`), and the `moost` kb wiki. DB/UI docs live in their own repos — link out, don't duplicate.
-- **Multi-language architecture**: Each language extension gets a self-contained docs section using shared `_fragments/` for common content. The TypeScript guide is the reference implementation. Future languages (Python, Java) follow the same pattern.
 
 ## Problem Solving
 

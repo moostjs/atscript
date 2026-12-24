@@ -1,15 +1,10 @@
 # Installation
 
-::: info
-This installation guide is specific to TypeScript/JavaScript. For Java and Spring Boot, see [Setup](https://java.atscript.dev/guide/setup) in the Java docs.
-:::
+For a first try, take the [Quick Start](/packages/typescript/quick-start). This page is for adding Atscript to a project that you already have. For Java and Spring Boot, see [Setup](https://java.atscript.dev/guide/setup) in the Java documentation.
 
-## Prerequisites
+## Packages
 
-- Node.js 20.19+ or 22.12+
-- npm, pnpm, yarn, or bun package manager
-
-## Install Atscript
+You need Node.js 20.19 or newer (with Node.js 22: 22.12 or newer).
 
 ::: code-group
 
@@ -35,79 +30,68 @@ bun add -D @atscript/core
 
 :::
 
-### What Gets Installed
+| Package | What it does |
+|---|---|
+| `@atscript/typescript` | the output for TypeScript, the compiler `asc`, and the code that your app uses at runtime |
+| `@atscript/core` | reads `.as` files; needed only while you develop and build |
+| [`unplugin-atscript`](/packages/typescript/build-setup) | lets Vite, webpack, Rollup, esbuild and other bundlers import `.as` files |
+| [`@atscript/moost-validator`](/packages/moost-validator/) | checks the requests of a [Moost](https://moost.org) app |
 
-- **`@atscript/core`** — parser, AST, and plugin system (dev dependency — build-time only)
-- **`@atscript/typescript`** — TypeScript/JavaScript code generation, the `asc` CLI, and runtime utilities (Validator, JSON Schema, serialization, type traversal)
+Then create an [`atscript.config.js`](/packages/typescript/configuration). If you use a bundler, [set it up](/packages/typescript/build-setup) too.
 
-### Optional Packages
+## TypeScript settings
 
-- **`unplugin-atscript`** — Build tool integration (Vite, Webpack, Rollup, esbuild, Rolldown, Rspack, Farm). See [Build Setup](/packages/typescript/build-setup).
-- **`@atscript/moost-validator`** — Moost framework validation integration. See [Moost Validator](/packages/moost-validator/).
-- **Database integrations** — `@atscript/db`, `@atscript/db-sqlite`, `@atscript/db-mongo`, `@atscript/db-mysql`, `@atscript/moost-db`, etc. live in a [separate repo](https://db.atscript.dev) and are installed alongside `@atscript/typescript` when needed.
-
-## Verify Installation
-
-After installation, verify that the `asc` compiler is available:
-
-::: code-group
-
-```bash [npx]
-npx asc --help
+```json
+// tsconfig.json
+{
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "strict": true
+  },
+  "include": ["src"]
+}
 ```
 
-```bash [pnpm]
-pnpm exec asc --help
+- **`moduleResolution: "bundler"`** lets TypeScript find the types of `./order.as`.
+- **With `nodenext`**, for code that Node.js runs without a bundler, import `./order.as.js` instead, and set [`moduleExtension: '.as.js'`](/packages/typescript/plugin-options#moduleextension).
+- **`include`** must cover the generated `.d.ts` files, also `atscript.d.ts`.
+
+## Editor {#vscode-extension-recommended}
+
+Install the [Atscript extension](/packages/vscode/) for VS Code. It shows errors and completes names while you type, and writes the `.d.ts` file each time you save a model.
+
+An assistant that writes code for you can learn Atscript from our skill: `npx skills add moostjs/atscript`.
+
+## Types in CI
+
+The `.d.ts` files come from the VS Code extension or from `asc -f dts`. A bundler does not write them. So run `asc` before `tsc`, for example with a script in `package.json`:
+
+```json
+{
+  "scripts": {
+    "typecheck": "asc -f dts && tsc --noEmit"
+  }
+}
 ```
 
-```bash [yarn]
-yarn asc --help
+If a model has an error, `asc` ends with exit code 1, and the types are not checked.
+
+## What to commit
+
+Commit the `.as` files and `atscript.config.js`. Everything else can be generated again, so you can leave it out of git:
+
+```text
+# .gitignore
+*.as.d.ts
+*.as.js
+atscript.d.ts
 ```
 
-```bash [bunx]
-bunx asc --help
-```
+After a fresh clone, your editor shows errors at the imports of `.as` files until `npx asc -f dts` has run once.
 
-:::
+## Next steps
 
-You should see the available command options:
-
-```
-Options:
-  -c, --config <path>    Path to config file
-  -f, --format <format>  Output format (dts or js)
-  --noEmit               Only run diagnostics, no file output
-  --skipDiag             Skip diagnostics, always emit
-  --help                 Show help
-```
-
-## VSCode Extension (Recommended)
-
-For the best development experience, install the [Atscript VSCode extension](https://marketplace.visualstudio.com/items?itemName=moost.atscript-as):
-
-1. Open VSCode
-2. Go to Extensions (Cmd/Ctrl + Shift + X)
-3. Search for "Atscript"
-4. Install the extension by Moost
-
-The extension provides:
-
-- Syntax highlighting for `.as` files
-- IntelliSense support
-- Error checking
-- Auto-generation of `.d.ts` files on save
-
-## AI Agent Skill
-
-Atscript ships a unified skill for AI coding agents (Claude Code, Cursor, Windsurf, Codex, etc.) covering every `@atscript/*` package with progressive-disclosure reference docs.
-
-```bash
-npx skills add moostjs/atscript
-```
-
-Restart your agent after installing. Learn more about AI agent skills at [skills.sh](https://skills.sh).
-
-## Next Steps
-
-- [Quick Start](/packages/typescript/quick-start) — Create your first .as file
-- [Configuration](/packages/typescript/configuration) — Set up the config file
+- [Set Up Your Bundler](/packages/typescript/build-setup)
+- [Configuration](/packages/typescript/configuration): folders, file patterns, plugins
+- [CLI](/packages/typescript/cli): all options of `asc`

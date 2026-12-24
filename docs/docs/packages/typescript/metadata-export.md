@@ -1,96 +1,121 @@
-# Metadata
+# Read Metadata
 
-All annotations from `.as` files are preserved as runtime metadata on generated types. This is what makes Atscript more than just a type system — annotations like labels, descriptions, and validation rules are accessible in your TypeScript code.
+Every annotation in an `.as` file is still there while your program runs. So your code can build a form, a table heading or an export from the model, and the label stands in one place only.
 
-## Accessing Metadata
+```atscript
+// src/order.as
+export interface Address {
+    @meta.label 'City'
+    city: string
+}
 
-Every generated type has a `metadata` field — a typed `Map` keyed by annotation names:
+@meta.description 'An order from the web shop'
+export interface Order {
+    @meta.label 'Email'
+    customer: string.email
 
-```typescript
-import { Product } from './product.as'
+    @meta.label 'Quantity'
+    @expect.min 1
+    @expect.max 100, 'Please call us for larger orders'
+    quantity: number.int
 
-// Top-level annotations (on the interface itself)
-Product.metadata.get('meta.description') // 'A product in the catalog'
+    @meta.label 'Ship to'
+    shipTo?: Address
 
-// Property-level annotations
-const nameProp = Product.type.props.get('name')
-nameProp?.metadata.get('meta.label') // 'Product Name'
-nameProp?.metadata.get('expect.minLength') // { length: 3, message?: string }
-```
+    @meta.sensitive
+    cardNumber: string
 
-The metadata map is typed via the global `AtscriptMetadata` interface, so you get IntelliSense for annotation keys and their value types.
-
-A map returns the annotations in effect at that node: its own, plus those it reads from the type it refers to (a property typed `Address` has `Address`'s annotations under its own). Treat the maps as read-only; to change a type, write an [`annotate` block](/packages/typescript/ad-hoc-annotations). Writing at runtime is covered in [Runtime Metadata](/plugin-development/runtime-metadata).
-
-## Iterating Properties
-
-Walk all properties and their metadata using the `props` map:
-
-```typescript
-import { Product } from './product.as'
-
-for (const [key, prop] of Product.type.props.entries()) {
-  const label = prop.metadata.get('meta.label') || key
-  const required = !prop.optional
-  console.log(`${label} (${key}): ${required ? 'required' : 'optional'}`)
+    tags: string[]
 }
 ```
 
-## Tags
+```ts
+// src/read-labels.ts
+import { Order } from './order.as'
 
-Semantic types like `string.email` or `number.positive` produce tags that are available at runtime:
+Order.metadata.get('meta.description') // 'An order from the web shop'
 
-```typescript
-import { User } from './user.as'
-
-const emailProp = User.type.props.get('email')
-emailProp?.type.tags // Set { 'email', 'string' }
+const customer = Order.type.props.get('customer')
+customer?.metadata.get('meta.label') // 'Email'
 ```
 
-Tags let you make runtime decisions based on semantic types — for example, rendering an email input vs a plain text input.
+`Order.metadata` has the annotations of the interface itself. `Order.type.props` is a `Map` with all its fields, and each field has its own `metadata`, again a `Map`. The key is the name of the annotation without `@`.
 
-## Nested Types
+If a field refers to a type with annotations, you get those too, for example `@meta.label` of a named type. What the field says itself wins. [Annotations](/packages/typescript/annotations#not-passed-on) lists the few that are not passed on.
 
-Every nested node — array element, union member, nested-object property — is itself a `TAtscriptAnnotatedType` with its own `.metadata.get(...)`. Reach into the right field on the parent (`type.of` for arrays, `type.items` for unions/intersections/tuples, `type.props.get(...)` for objects) and call `metadata.get` on what you find:
+## What `get()` returns
 
-```typescript
-import { User } from './models.as'
+| Annotation | Value |
+|---|---|
+| without arguments: `@meta.sensitive` | `true` |
+| with one argument: `@meta.label 'Email'` | the argument: `'Email'` |
+| with several possible arguments: `@expect.max 100, 'Please call us …'` | an object: `{ maxValue: 100, message: 'Please call us …' }`. An argument that is not written is missing |
+| one that may be repeated: `@expect.pattern`, `@meta.documentation` | a list, also if it is written once |
+| not written | `undefined` |
 
-const addressProp = User.type.props.get('address')
-if (addressProp?.type.kind === 'object') {
-  const cityProp = addressProp.type.props.get('city')
-  cityProp?.metadata.get('meta.label')
+Rules with an optional message, such as `@meta.required`, give an object too, `{}` if there is no message. So ask `metadata.has('meta.required')`, not for `true`.
+
+TypeScript knows the names and values of all annotations in your project. It reads them from [`atscript.d.ts`](/packages/typescript/configuration#the-atscript-d-ts-file), which `asc -f dts` writes.
+
+## List the fields of a model
+
+```ts
+// src/fields.ts
+import { Order } from './order.as'
+
+export const fields = [...Order.type.props].map(([name, field]) => ({
+  name,
+  label: field.metadata.get('meta.label') ?? name,
+  required: !field.optional,
+  secret: field.metadata.has('meta.sensitive'),
+  max: field.metadata.get('expect.max')?.maxValue,
+}))
+
+fields[1] // { name: 'quantity', label: 'Quantity', required: true, secret: false, max: 100 }
+```
+
+## Ask what type a field has
+
+A type such as `string.email` leaves its name in the `tags` of the field, so you can choose the right input:
+
+```ts
+// src/input-type.ts
+import type { TAtscriptAnnotatedType } from '@atscript/typescript/utils'
+import { Order } from './order.as'
+
+export function inputType(field: TAtscriptAnnotatedType) {
+  if (field.type.tags.has('email')) return 'email'
+  if (field.type.tags.has('number')) return 'number'
+  return 'text'
+}
+
+inputType(Order.type.props.get('customer')!) // 'email'
+```
+
+`customer` is a `string.email`, so its tags are `'string'` and `'email'`. For a field with several types, such as `string | null`, look at the tags of each type in `field.type.items`.
+
+## Read nested types
+
+Go down through the type of the field. The property depends on its [kind](/packages/typescript/type-definitions#kinds):
+
+```ts
+// src/city-label.ts
+import { Order } from './order.as'
+
+const shipTo = Order.type.props.get('shipTo')
+if (shipTo?.type.kind === 'object') {
+  shipTo.type.props.get('city')?.metadata.get('meta.label') // 'City'
 }
 ```
 
-Use [`forAnnotatedType()`](/packages/typescript/type-definitions#forAnnotatedType) to traverse nested types generically — see [Type Traversal](/packages/typescript/type-definitions#type-traversal) for recursive walking patterns and practical examples.
+To visit all fields at any depth, use [`flattenAnnotatedType()`](/packages/typescript/walk-types#flattenannotatedtype).
 
-## Practical Example: Build A Field List
+## Do not change metadata
 
-```typescript
-import { Product } from './product.as'
+Several fields can share the same annotations, so a change with `metadata.set()` may show up in places that you did not expect. Write an [`annotate` block](/packages/typescript/ad-hoc-annotations) in an `.as` file instead. If you must change a type at runtime, read [Runtime Metadata](/plugin-development/runtime-metadata) first.
 
-function buildFieldList() {
-  if (Product.type.kind !== 'object') return []
+## Next steps
 
-  return Array.from(Product.type.props.entries()).map(([key, prop]) => ({
-    name: key,
-    label: prop.metadata.get('meta.label') || key,
-    required: !prop.optional,
-    placeholder: prop.metadata.get('ui.placeholder'),
-    sensitive: prop.metadata.get('meta.sensitive') || false,
-    readonly: prop.metadata.get('meta.readonly') || false,
-  }))
-}
-
-const fields = buildFieldList()
-// [{ name: 'name', label: 'Product Name', required: true, ... }, ...]
-```
-
-For more advanced traversal patterns — recursive walking, flattening nested types, collecting metadata across the type tree — see [Type Traversal](/packages/typescript/type-definitions#type-traversal).
-
-## Next Steps
-
-- [Validation](/packages/typescript/validation) — annotations drive validation rules automatically
-- [Type Definitions](/packages/typescript/type-definitions) — the annotated type system in depth
-- [Serialization](/packages/typescript/serialization) — serialize types with metadata for transport
+- [Walk a Type](/packages/typescript/walk-types): all fields of any model, at any depth
+- [Send Types to a Client](/packages/typescript/serialization): use the metadata in the browser without the `.as` files
+- [Translate Texts](/packages/typescript/i18n): labels in the language of the user

@@ -2,7 +2,6 @@ import type { Theme } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import { nextTick } from 'vue'
 
-import RoadmapVisual from './RoadmapVisual.vue'
 import ValidatorBenchChart from './ValidatorBenchChart.vue'
 import './style.css'
 
@@ -25,7 +24,6 @@ function colorizeAtscriptAnnotations() {
 export default {
   extends: DefaultTheme,
   enhanceApp({ app }) {
-    app.component('RoadmapVisual', RoadmapVisual)
     app.component('ValidatorBenchChart', ValidatorBenchChart)
     app.mixin({
       mounted() {

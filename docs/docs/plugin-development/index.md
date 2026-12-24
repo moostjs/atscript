@@ -1,71 +1,16 @@
 # Plugin Development
 
-Atscript plugins extend the language in three practical ways:
+A plugin teaches Atscript something new: an annotation, a type, or another file to generate from your models. It is an object with a name and a few functions, called hooks. Atscript calls them while it reads and builds the `.as` files.
 
-- add custom annotations
-- add custom primitives
-- generate output files from `.as` models
+You need one when your app has a rule or a fact that the built-in annotations cannot say, or when your models should become something other than TypeScript. For one annotation or type that you use in a single app, the config file is enough: see [Custom Annotations](/packages/typescript/custom-annotations) and [Custom Primitives](/packages/typescript/custom-primitives).
 
-You do not need to learn the entire parser or runtime internals up front. For most plugins, the useful path is:
+## A first plugin
 
-1. add one annotation or primitive with `config()`
-2. optionally add a `render()` hook if you generate files
-3. test the result with a small fixture
-4. wire it into CLI, build tools, or editor workflows
+This plugin adds the annotation `@api.deprecated`:
 
-::: warning Early Documentation
-Plugin development is part of Atscript's long-term architecture, but this section is still early and incomplete. If you are new to Atscript, start with the [TypeScript guide](/packages/typescript/) first.
-:::
-
-## Best Path For New Plugin Authors
-
-::: tip Recommended Order
-If you are building your first plugin, read these in order:
-
-1. [Custom Annotations](/plugin-development/annotation-system)
-2. [Custom Primitives](/plugin-development/primitives-type-tags)
-3. [Building a Code Generator](/plugin-development/code-generation)
-4. [Testing Plugins](/plugin-development/testing-plugins)
-5. [VSCode & Build Integration](/plugin-development/tooling-integration)
-:::
-
-Keep [Plugin Architecture](/plugin-development/architecture) and [Plugin Hooks Reference](/plugin-development/plugin-hooks) for later, when you need the deeper model.
-
-## What Plugins Can Do
-
-| Capability                          | Hook            | Example                                     |
-| ----------------------------------- | --------------- | ------------------------------------------- |
-| Add semantic types (primitives)     | `config()`      | `geo.latitude`, `color.hex`                 |
-| Define annotation specs             | `config()`      | `@api.endpoint`, `@store.collection`        |
-| Generate `.as` files before a build | `buildStart()`  | `.as` models from an OpenAPI document       |
-| Remap or virtualize module paths    | `resolve()`     | Path aliases, virtual modules               |
-| Provide virtual file content        | `load()`        | Synthetic `.as` modules                     |
-| Post-process parsed documents       | `onDocument()`  | Inject virtual props                        |
-| Report checks across declarations   | `diagnostics()` | Warn on a field missing an annotation       |
-| Generate output files               | `render()`      | `.d.ts`, `.js`, `.py`, `.json` — any format |
-| Aggregate across all documents      | `buildEnd()`    | Global type declarations, indexes           |
-
-## Choose The Smallest Plugin Shape
-
-Most plugin work starts in one of these shapes:
-
-- `Language extension`: only `config()`
-  - add custom annotations or primitives
-  - no output files yet
-- `Generator plugin`: `config()` plus `render()`
-  - read parsed models
-  - generate `.d.ts`, `.json`, `.py`, or other files
-- `Project-wide generator`: `config()` plus `render()` plus `buildEnd()`
-  - generate registries, manifests, or shared declarations across files
-
-Start with the smallest one that solves your problem.
-
-## Your First Plugin
-
-Here's a minimal plugin that adds a `@api.deprecated` annotation:
-
-```typescript
-import { createAtscriptPlugin, AnnotationSpec } from '@atscript/core'
+```ts
+// plugins/api.ts
+import { AnnotationSpec, createAtscriptPlugin } from '@atscript/core'
 
 export const apiPlugin = () =>
   createAtscriptPlugin({
@@ -75,13 +20,9 @@ export const apiPlugin = () =>
         annotations: {
           api: {
             deprecated: new AnnotationSpec({
-              description: 'Mark this field as deprecated in the API',
-              nodeType: ['prop', 'interface'],
-              argument: {
-                name: 'message',
-                type: 'string',
-                optional: true,
-              },
+              description: 'The field will go away. Say what to use instead.',
+              nodeType: ['prop'],
+              argument: { name: 'message', type: 'string' },
             }),
           },
         },
@@ -90,89 +31,67 @@ export const apiPlugin = () =>
   })
 ```
 
-`createAtscriptPlugin` is a type-safe identity function — it returns the object you pass in, but gives you full TypeScript IntelliSense on the hook signatures.
+`createAtscriptPlugin()` gives back the object as it is. It is there so that TypeScript checks the hooks. Add the plugin to the config:
 
-This is already enough to make Atscript understand a new annotation. If your goal is syntax support or metadata only, you can stop at this stage.
-
-## Registering Your Plugin
-
-Add the plugin to your `atscript.config.ts`:
-
-```typescript
+```ts
+// atscript.config.ts
 import { defineConfig } from '@atscript/core'
-import { tsPlugin } from '@atscript/typescript'
-
-import { apiPlugin } from './plugins/api-plugin'
+import ts from '@atscript/typescript'
+import { apiPlugin } from './plugins/api'
 
 export default defineConfig({
   rootDir: 'src',
-  plugins: [tsPlugin(), apiPlugin()],
+  plugins: [ts(), apiPlugin()],
 })
 ```
 
-Plugins execute in array order. Each plugin's `config()` output is merged with the accumulated config using deep defaults (`defu`), so multiple plugins can contribute primitives and annotations without conflicts.
+Now every model can use it. The editor completes the name and shows the description, and a wrong use is an error:
 
-## The Plugin Interface
+```atscript
+// src/order.as
+export interface Order {
+    id: string.uuid
 
-```typescript
-interface TAtscriptPlugin {
-  name: string
-
-  config?(
-    config: TAtscriptConfig
-  ): Promise<TAtscriptConfig | undefined> | TAtscriptConfig | undefined
-  buildStart?(config: TAtscriptConfig & { rootDir: string }): Promise<void> | void
-  resolve?(id: string): Promise<string | undefined> | string | undefined
-  load?(id: string): Promise<string | undefined> | string | undefined
-  onDocument?(doc: AtscriptDoc): Promise<void> | void
-  diagnostics?(doc: AtscriptDoc): TMessages | undefined
-  render?(
-    doc: AtscriptDoc,
-    format: TAtscriptRenderFormat
-  ): Promise<TPluginOutput[] | undefined> | TPluginOutput[] | undefined
-  buildEnd?(
-    output: TOutput[],
-    format: TAtscriptRenderFormat,
-    repo: AtscriptRepo
-  ): Promise<void> | void
+    @api.deprecated 'Use discounts instead'
+    coupon?: string
 }
 ```
 
-All hooks except `name` are optional. In practice:
+After `npx asc -f dts,js` your code reads the value like that of any other annotation, with its type:
 
-- start with `config()` for annotations and primitives
-- add `render()` when you need generated output
-- add `buildEnd()` only when you need cross-file aggregation
-- add `buildStart()` only when your plugin writes `.as` files generated from another source
-- add `diagnostics()` for checks an annotation's `validate` cannot make, such as a field that lacks an annotation
+```ts
+// src/deprecated.ts
+import { Order } from './order.as.js'
 
-You usually do not need `resolve()`, `load()`, or `onDocument()` for a first plugin.
+for (const [name, field] of Order.type.props) {
+  const message = field.metadata.get('api.deprecated')
+  if (message) {
+    console.log(`${name}: ${message}`) // coupon: Use discounts instead
+  }
+}
+```
 
-## Recommended Reading Paths
+## What you can add
 
-### Path A: Extend The Model Language
+| You want to | Read |
+| --- | --- |
+| add an annotation | [Custom Annotations](./annotation-system), and [its arguments](./annotation-arguments) |
+| decide what happens when a type with your annotation is reused | [What an Annotation Passes On](./annotation-inheritance) |
+| refuse a wrong use of it | [Check Where an Annotation Is Used](./annotation-checks) |
+| complete its arguments in the editor | [Completion and Navigation in Arguments](./editor-support) |
+| add a type such as `geo.latitude` | [Custom Primitives](./primitives-type-tags) |
+| generate files from the models | [Write a Code Generator](./code-generation) |
+| generate `.as` files from another source, such as an OpenAPI document | [Generate `.as` Files](./generate-models) |
 
-1. **[Custom Annotations](/plugin-development/annotation-system)** — add new annotation names with typed arguments and validation.
-2. **[Custom Primitives](/plugin-development/primitives-type-tags)** — add semantic types like `geo.latitude` or `openapi.date`.
-3. **[Testing Plugins](/plugin-development/testing-plugins)** — verify that the plugin really works on `.as` fixtures.
+Then [test the plugin](./testing-plugins), and [use and publish it](./tooling-integration).
 
-### Path B: Generate Files
+To look something up:
 
-1. **[Custom Annotations](/plugin-development/annotation-system)** or **[Custom Primitives](/plugin-development/primitives-type-tags)** — define what your generator reads.
-2. **[Building a Code Generator](/plugin-development/code-generation)** — write a `render()` hook that walks one document and emits output.
-3. **[Testing Plugins](/plugin-development/testing-plugins)** — lock behavior with snapshots.
-4. **[VSCode & Build Integration](/plugin-development/tooling-integration)** — decide which outputs run in the CLI, bundler, and editor.
+- [Plugin Hooks](./plugin-hooks): every hook, when it runs and who calls it
+- [The Parsed Document](./document-api): what a hook can ask about a model
+- [Runtime Metadata](./runtime-metadata): how the metadata of the generated types works when you write to it
 
-### Path C: Deepen Your Mental Model
+To support Atscript in another language:
 
-1. **[Plugin Architecture](/plugin-development/architecture)** — understand the document model and the processing pipeline.
-2. **[Plugin Hooks Reference](/plugin-development/plugin-hooks)** — exact signatures and hook behavior.
-3. **[Runtime Metadata](/plugin-development/runtime-metadata)** — how generated types' metadata maps read through the types they refer to, and what a runtime write reaches.
-4. **[Validation Specification](/plugin-development/validation-spec)** — implement validation in non-TypeScript targets.
-5. **[Served Types Specification](/plugin-development/served-types-spec)** — produce or read served types and a database host's `/meta` in another runtime.
-
-## Prerequisites
-
-- Familiarity with [Atscript syntax](/packages/typescript/interfaces-types) (interfaces, types, annotations)
-- A working TypeScript development environment
-- `@atscript/core` as a dependency (the only required package for plugin development)
+- [Validation Specification](./validation-spec): how data is checked
+- [Served Types Specification](./served-types-spec): how a type looks as JSON

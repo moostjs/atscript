@@ -20,7 +20,7 @@ First-class editor support for Atscript (`.as`) files in Visual Studio Code. Pow
 2. Go to **Extensions** (`Ctrl+Shift+X`)
 3. Search for `"Atscript"` and install
 
-> **Note:** `@atscript/core` must be installed either globally (`npm i -g @atscript/core`) or at the root of the project you open in VS Code. If it cannot be found, language features (diagnostics, completions, go-to-definition, etc.) will not work.
+> **Note:** install `@atscript/core` in the folder you open in VS Code (`npm install -D @atscript/core`). A global installation is not found. Without it, only syntax highlighting works: no diagnostics, completions or go-to-definition.
 
 ## Features
 
@@ -29,9 +29,10 @@ First-class editor support for Atscript (`.as`) files in Visual Studio Code. Pow
 - **Hover tooltips** — inline docs for annotations with argument types
 - **Diagnostics** — real-time error and warning reporting
 - **Go to definition** — navigate to declarations across files
-- **Find references** — locate all usages of a type or interface
+- **Find references** — locate all usages of a type or field
+- **Rename** — change the name of a type or field in all `.as` files
 - **Signature help** — annotation argument signatures
-- **Auto-generate `.d.ts`** — builds type declarations on save
+- **Auto-generate `.d.ts`** — writes the type declarations on save, when `atscript.config.*` lists the TypeScript plugin
 - **Config watching** — reloads when an `atscript.config.*` file (any format) is edited, created or deleted
 
 ## Documentation

@@ -1,127 +1,80 @@
 # Error Handling
 
-`validationErrorTransform()` is the HTTP-focused companion to `validatorPipe()`.
+`validatorPipe()` throws a `ValidatorError` when the data is wrong. `validationErrorTransform()` turns it into a status 400 with a list of all errors, so that a client can show each one at its field.
 
-It catches `ValidatorError` and turns it into `HttpError(400)`, so your handlers do not need to shape validation responses manually.
-
-## The Most Common HTTP Setup
-
-```typescript
-import { Moost } from 'moost'
-import { MoostHttp } from '@moostjs/event-http'
-import { validatorPipe, validationErrorTransform } from '@atscript/moost-validator'
-
-const app = new Moost()
-app.adapter(new MoostHttp())
-
+```ts
 app.applyGlobalPipes(validatorPipe())
 app.applyGlobalInterceptors(validationErrorTransform())
 ```
 
-This is the best default for HTTP apps.
+For one controller or handler, use the decorator `@UseValidationErrorTransform()`.
 
-## What The Built-In Transform Does
-
-When it catches `ValidatorError`, it creates `HttpError(400)` with the body:
-
-- `message` — the first error as `path: message` (just `message` for an error at the root), the same text as `ValidatorError.message`
-- `statusCode: 400`
-- `errors` — the full `error.errors` array: each entry with `path`, `message`, `code`, `params`, and `custom: true` for app text (`details` for a union error), see [Error Codes](/packages/typescript/validation-reference#error-codes)
+## The answer
 
 ```json
 {
+  "message": "customer: Expected minimum length of 2 characters, got 1 characters",
   "statusCode": 400,
-  "error": "Bad Request",
-  "message": "name: Expected minimum length of 3 characters, got 1 characters",
   "errors": [
     {
-      "path": "name",
-      "message": "Expected minimum length of 3 characters, got 1 characters",
+      "path": "customer",
+      "message": "Expected minimum length of 2 characters, got 1 characters",
       "code": "MIN_LENGTH",
-      "params": { "min": 3, "actual": 1 }
+      "params": { "min": 2, "actual": 1 }
     }
-  ]
+  ],
+  "error": "Bad Request"
 }
 ```
 
-This is the same envelope `@atscript/moost-db` answers with, so a client parses one format. With a translator registered in `moost` (`setTranslator()`), the messages are translated into the request's locale; `code` and `params` stay as they are. See [Translating Texts](/packages/typescript/i18n).
+- `message` is the first error, with its path.
+- `errors` has all errors, at most 10 unless you set `errorLimit`. The fields are explained in [Errors and Messages](/packages/typescript/validation-errors#what-an-error-contains).
+- The [database controllers](https://db.atscript.dev) of `@atscript/moost-db` answer in the same form.
 
-If your API needs a different error envelope, write your own interceptor (see [Write A Custom Error Shape](#write-a-custom-error-shape)).
+With translations registered in Moost, all messages are in the language of the request; `code` and `params` stay the same. See [Translations](https://moost.org/moost/i18n).
 
-## Apply The Transform Per Controller Or Handler
+The transform also catches a `ValidatorError` from your own code, for example from `Order.validator().validate(data)` in a service.
 
-### Per Controller
+## Your own form of the answer
 
-```typescript
-import { Controller } from 'moost'
-import { UseValidationErrorTransform } from '@atscript/moost-validator'
+Use an interceptor of your own instead of `validationErrorTransform()`:
 
-@UseValidationErrorTransform()
-@Controller('users')
-export class UsersController {}
-```
-
-### Per Handler
-
-```typescript
-import { Controller } from 'moost'
-import { Body, Post } from '@moostjs/event-http'
-import { UseValidationErrorTransform } from '@atscript/moost-validator'
-import { CreateUserDto } from './create-user.dto.as'
-
-@Controller('users')
-export class UsersController {
-  @Post('')
-  @UseValidationErrorTransform()
-  async create(@Body() dto: CreateUserDto) {}
-}
-```
-
-## Write A Custom Error Shape
-
-If you want a different HTTP response format, create your own interceptor:
-
-```typescript
+```ts
+// src/validation-errors.ts
 import { ValidatorError } from '@atscript/typescript/utils'
 import { HttpError } from '@moostjs/event-http'
 import { defineInterceptor, TInterceptorPriority } from 'moost'
 
-const customValidationErrors = () =>
+export const validationErrors = () =>
   defineInterceptor(
     {
       error(error, reply) {
         if (error instanceof ValidatorError) {
           reply(
-            new HttpError(400, {
-              statusCode: 400,
-              message: 'Validation failed',
-              code: 'VALIDATION_FAILED',
-              errors: error.errors.map(item => ({
-                field: item.path,
-                reason: item.message,
-              })),
-            })
+            new HttpError(422, {
+              statusCode: 422,
+              message: 'Please check your input',
+              fields: error.errors.map(({ path, code }) => ({ path, code })),
+            }),
           )
         }
       },
     },
-    TInterceptorPriority.CATCH_ERROR
+    TInterceptorPriority.CATCH_ERROR,
   )
 ```
 
-This is the right approach when you want a stable public API envelope instead of the package's default `HttpError` payload.
+```ts
+app.applyGlobalInterceptors(validationErrors())
+```
 
-## Non-HTTP Apps
+A request with a wrong `customer` now gets status 422 and `"fields": [{ "path": "customer", "code": "MIN_LENGTH" }]`.
 
-The built-in transform is intentionally HTTP-specific because it returns `HttpError`.
+## Commands, workflows and WebSockets
 
-If your Moost app uses another adapter:
+`validationErrorTransform()` makes an HTTP answer, so leave it out elsewhere. What happens to the `ValidatorError` in a command or a workflow is described [on moost.org](https://moost.org/validation/#commands-and-workflows). For another format, write an interceptor as above, and pass your own value to `reply()`.
 
-- keep `validatorPipe()`
-- replace `validationErrorTransform()` with an interceptor that maps `ValidatorError` into your own event or reply shape
+## Next steps
 
-## Next Steps
-
-- [Validation Pipe](/packages/moost-validator/validation-pipe) — the validator integration itself
-- [Validation Guide](/packages/typescript/validation) — validator options and lower-level behavior
-- [Why Atscript In Moost?](/packages/moost-validator/why-atscript-validation) — when this package is the right fit
+- [Errors and Messages](/packages/typescript/validation-errors): your own texts in the model
+- [Interceptors](https://moost.org/moost/interceptors) on moost.org

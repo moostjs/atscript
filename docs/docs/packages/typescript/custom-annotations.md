@@ -1,32 +1,12 @@
 # Custom Annotations
 
-You can define your own annotation types in `atscript.config.ts`. Custom annotations get full IntelliSense support, type checking, and are available in runtime metadata — just like the built-in `@meta.*`, `@expect.*`, and `@ui.*` annotations. For the full `AnnotationSpec` API — argument shapes, merge strategies, parse-time validation, AST-modifying hooks — see [Custom Annotations — Plugin Development](/plugin-development/annotation-system).
+If the built-in annotations cannot say what you need, define your own. You do it once in `atscript.config.js`. Then the compiler checks every use, the editor completes it, and your code can read the value.
 
-## Allowing Unknown Annotations
+Here, a table in an admin page needs to know which columns to hide and how wide they are:
 
-By default, Atscript reports an error for annotations not defined in config. You can relax this:
-
-```javascript
-import { defineConfig } from '@atscript/core'
-import ts from '@atscript/typescript'
-
-export default defineConfig({
-  rootDir: 'src',
-  plugins: [ts()],
-  unknownAnnotation: 'allow', // 'error' (default) | 'warn' | 'allow'
-})
-```
-
-This is useful for quick prototyping, but for production projects, define your annotations explicitly for better tooling support.
-
-Without a spec, nothing says what an argument means, so the runtime metadata keeps it as written: strings, numbers, `true` / `false` / `null` / `undefined` as such, and any other name (`@ui.ref User`, `@ui.ref User.email`) or backtick argument as the string of its source (`'User'`, `'User.email'`). An argument left empty (`@ui.hint , 'x'`) is `undefined`. Give the annotation a spec with a `ref` argument to get a reference to the type itself.
-
-## Quick Example
-
-Add annotations under the `annotations` key using `AnnotationSpec`:
-
-```javascript
-import { defineConfig, AnnotationSpec } from '@atscript/core'
+```js
+// atscript.config.js
+import { AnnotationSpec, defineConfig } from '@atscript/core'
 import ts from '@atscript/typescript'
 
 export default defineConfig({
@@ -35,69 +15,85 @@ export default defineConfig({
   annotations: {
     grid: {
       hidden: new AnnotationSpec({
-        description: 'Hide column in data grid',
+        description: 'Do not show this column',
         nodeType: ['prop'],
       }),
-      column: new AnnotationSpec({
-        description: 'Table column width',
-        argument: {
-          name: 'width',
-          type: 'number',
-        },
+      width: new AnnotationSpec({
+        description: 'Width of the column in pixels',
+        nodeType: ['prop'],
+        argument: { name: 'pixels', type: 'number' },
       }),
       tag: new AnnotationSpec({
-        description: 'Display tag',
+        description: 'A word to find the column by',
+        nodeType: ['prop'],
         multiple: true,
-        mergeStrategy: 'append',
-        argument: {
-          name: 'value',
-          type: 'string',
-        },
+        argument: { name: 'word', type: 'string' },
       }),
     },
   },
 })
 ```
 
-Then use them in `.as` files:
+The place in the object is the name: `annotations.grid.width` is `@grid.width`.
 
 ```atscript
+// src/user.as
 export interface User {
     @grid.hidden
-    internalId: string
+    id: string
 
-    @grid.column 200
-    @grid.tag 'primary'
-    @grid.tag 'searchable'
+    @grid.width 200
+    @grid.tag 'person'
+    @grid.tag 'contact'
     name: string
 }
 ```
 
-Custom annotations appear in runtime metadata alongside built-in ones:
-
-```typescript
+```ts
+// src/columns.ts
 import { User } from './user.as'
 
-const nameProp = User.type.props.get('name')
-nameProp?.metadata.get('grid.column') // 200
-nameProp?.metadata.get('grid.tag') // ['primary', 'searchable']
+const name = User.type.props.get('name')
+
+name?.metadata.get('grid.width') // 200
+name?.metadata.get('grid.tag') // ['person', 'contact']
+User.type.props.get('id')?.metadata.get('grid.hidden') // true
 ```
 
-## AnnotationSpec Options
+Run `npx asc -f dts` after each change of the configuration. It tells TypeScript the new names and the types of their values.
 
-| Option          | Type                    | Description                                                                                                                       |
-| --------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `description`   | `string`                | Shown in IntelliSense hover                                                                                                       |
-| `nodeType`      | `string[]`              | Where annotation can be applied: `'interface'`, `'type'`, `'prop'`                                                                |
-| `argument`      | `object \| object[]`    | Argument definition(s): `{ name, type, optional?, description?, values?, userText? }`. `type` must be one of `'string' \| 'number' \| 'boolean' \| 'value' \| 'ref' \| 'query' \| 'expr' \| 'order'` ([literal values](/plugin-development/annotation-system#literal-values-value), [backtick argument types](/plugin-development/annotation-system#expression-and-order-arguments)); `userText: true` (or `'expression'` for function source) marks [user-facing text](/plugin-development/annotation-system#user-facing-text-usertext) |
-| `multiple`      | `boolean`               | Whether the annotation can appear more than once on the same node                                                                 |
-| `mergeStrategy` | `'replace' \| 'append'` | How values combine during [annotation inheritance](/packages/typescript/annotations-reference#annotation-inheritance). Default: `'replace'` |
-| `defType`       | `string[]`              | Restrict to the underlying definition type. Valid values: `'string'`, `'number'`, `'boolean'`, `'decimal'`, `'long'`, `'phantom'`, `'null'`, `'void'`, `'never'`, `'object'`, `'array'`, `'union'`, `'intersection'`                                |
-| `validate`      | `function`              | Custom validation function for complex checks                                                                                     |
-| `modify`        | `function`              | Hook to modify the AST after annotation is parsed                                                                                 |
+## The options you need most
 
-## Next Steps
+| Option | Meaning |
+|---|---|
+| `description` | the text that the editor shows |
+| `nodeType` | where it may stand: `'prop'` (a field), `'type'`, `'interface'`. Without it, everywhere |
+| `argument` | `{ name, type }`, with `optional: true` if it may be missing. A list of them for several arguments; `get()` then returns an object |
+| `defType` | for which types of fields, such as `['string', 'number']` |
+| `multiple` | `true`: it may stand several times, and `get()` returns a list |
+| `mergeStrategy` | what happens if a field and its type both have it: with `'replace'`, the default, the field wins; with `'append'` the list has the values of both. `'append'` needs `multiple: true` |
+| `passedWhenReferred` | `false`: it is [not passed on](/packages/typescript/annotations#not-passed-on) to fields that use the type |
 
-- [Annotations](/packages/typescript/annotations) — built-in annotation types and inheritance rules
-- [Custom Primitives](/packages/typescript/custom-primitives) — define custom primitive extensions
-- [Configuration](/packages/typescript/configuration) — full config file reference
+All options, such as a check of your own, are in [Plugin Development](/plugin-development/annotation-system#all-options), and the types of arguments in [Annotation Arguments](/plugin-development/annotation-arguments). There you also find how to use the same annotations in several projects.
+
+## Annotations without a definition {#unknown}
+
+An annotation that nobody defined is an error. To try something out, you can allow it:
+
+```js
+export default defineConfig({
+  rootDir: 'src',
+  plugins: [ts()],
+  unknownAnnotation: 'allow', // or 'warn'. The default is 'error'
+})
+```
+
+::: warning Only the first argument is kept
+`@grid.size 200, 40` then gives `[200]`: a list, and without the 40. A name such as `User.email` becomes the text `'User.email'`. Nobody warns you. A misspelled annotation is not reported either. Define the annotation before you rely on it.
+:::
+
+## Next steps
+
+- [Read Metadata](/packages/typescript/metadata-export): use the values in your code
+- [Custom Primitives](/packages/typescript/custom-primitives): a type with rules of its own
+- [Annotate a Type from Another File](/packages/typescript/ad-hoc-annotations)

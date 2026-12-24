@@ -1,12 +1,9 @@
 # Custom Primitives
 
-You can extend the built-in primitive types with your own semantic extensions via `atscript.config.ts`. Custom primitives work exactly like built-in ones — they appear in IntelliSense, carry validation constraints, and generate appropriate type tags. For the full primitive system (complex shapes, container primitives, semantic tags, phantom design), see [Custom Primitives — Plugin Development](/plugin-development/primitives-type-tags).
+A rule that many models need can get a name of its own, such as `string.slug` or `number.percentage`. You define it in `atscript.config.js`. It then works like the built-in `string.email`: the editor completes it, the validator checks it, and TypeScript sees a `string` or a `number`.
 
-## Quick Example
-
-Add custom extensions under the `primitives` key in your config:
-
-```javascript
+```js
+// atscript.config.js
 import { defineConfig } from '@atscript/core'
 import ts from '@atscript/typescript'
 
@@ -16,24 +13,11 @@ export default defineConfig({
   primitives: {
     string: {
       extensions: {
-        url: {
-          type: 'string',
-          documentation: 'URL format',
-          annotations: {
-            'expect.pattern': {
-              pattern: '^https?://.+$',
-              message: 'Invalid URL',
-            },
-          },
-        },
         slug: {
-          type: 'string',
-          documentation: 'URL-safe slug',
+          documentation: 'A part of an address: small letters, digits and hyphens',
           annotations: {
-            'expect.pattern': {
-              pattern: '^[a-z0-9-]+$',
-              message: 'Invalid slug',
-            },
+            'expect.pattern': { pattern: '^[a-z0-9-]+$', message: 'Only a-z, 0-9 and -' },
+            'expect.maxLength': 80,
           },
         },
       },
@@ -41,12 +25,8 @@ export default defineConfig({
     number: {
       extensions: {
         percentage: {
-          type: 'number',
-          documentation: 'Percentage value (0–100)',
-          annotations: {
-            'expect.min': 0,
-            'expect.max': 100,
-          },
+          documentation: 'From 0 to 100',
+          annotations: { 'expect.min': 0, 'expect.max': 100 },
         },
       },
     },
@@ -54,81 +34,68 @@ export default defineConfig({
 })
 ```
 
-Then use them in `.as` files with dot notation:
-
 ```atscript
+// src/page.as
 export interface Page {
-    url: string.url
     slug: string.slug
-    completeness: number.percentage
+    progress: number.percentage
 }
 ```
 
-The validator will automatically enforce the constraints — no `@expect.*` annotations needed.
+```ts
+// src/check-page.ts
+import { Page } from './page.as'
 
-## What You Can Define
+const validator = Page.validator()
 
-Each primitive extension supports:
-
-| Field           | Description                                                                                                   |
-| --------------- | ------------------------------------------------------------------------------------------------------------- |
-| `type`          | The base type (`'string'`, `'number'`, `'boolean'`, `'phantom'`, `'any'` (any value, like `unknown`), etc.) — **inherited** from parent if omitted |
-| `documentation` | Description shown in IntelliSense — inherited from parent if omitted                                          |
-| `extensions`    | Nested sub-extensions (e.g., `number.int.positive`)                                                           |
-| `isContainer`   | If `true`, the primitive cannot be used directly — one of its extensions must be chosen                       |
-| `tags`          | Array of semantic tags (e.g., `['created']`) — inherited from parent, used by DB adapters and runtime tools   |
-| `annotations`   | Implicit annotations applied to any field using this primitive (e.g., `{ 'expect.int': true, 'expect.min': 0 }`) — merged with parent's annotations |
-
-::: warning isContainer
-When `isContainer: true`, the primitive itself cannot be used as a type — only its extensions are valid:
-
-```atscript
-field: ui             // ✗ Error — ui is a container, must use an extension
-field: ui.action      // ✓ Correct — uses the extension
+validator.validate({ slug: 'about-us', progress: 40 }, true) // true
+validator.validate({ slug: 'About us', progress: 40 }, true) // false
+validator.errors // [{ path: 'slug', message: 'Only a-z, 0-9 and -', … }]
 ```
 
+Run `npx asc -f dts` after each change of the configuration, so that TypeScript knows the new names.
+
+::: tip Do you need a primitive?
+For one project, a named type is often enough: `type Slug = string` with `@expect.pattern` above it. A primitive needs no import, and it leaves its name in the `tags` of the field, so your code can find all slugs.
 :::
 
-::: tip Inheritance
-Extensions automatically inherit `type`, `documentation`, `annotations`, and `tags` from their parent primitive. You only need to specify fields you want to override or add. This is how built-in extensions like `string.email` work — they inherit `type: 'string'` from `string` and only add their own `expect.pattern` annotation.
-:::
+## What you can define
 
-## Phantom Namespaces
+| Option | Meaning |
+|---|---|
+| `type` | the type of the value: `'string'`, `'number'`, `'boolean'`, `'decimal'`, `'long'`, `'any'` (accepts every value) or `'phantom'` (holds no data) |
+| `documentation` | the text that the editor shows |
+| `annotations` | the rules and other annotations that every field gets |
+| `extensions` | more names below this one, after a dot |
+| `isContainer` | `true`: only a group for the names below it. It cannot be a type itself |
+| `tags` | more words by which your code finds the type |
 
-You can define entirely new primitive namespaces with `type: 'phantom'` to create families of non-data UI elements. These are omitted from TypeScript types and skipped by validation, but discoverable at runtime — perfect for form renderers.
+An extension takes over the type, text, rules and tags of the name above it, as `slug` does from `string`. So it lists only what is different. A rule with the same name replaces the one from above.
 
-```javascript
+`expect.min` takes a number. Annotations with several arguments, such as `expect.pattern`, take an object with the names of the arguments, which are in the [Annotations Reference](/packages/typescript/annotations-reference).
+
+## A group of your own
+
+You can also start with a new name. `isContainer` makes sure that nobody writes `x: geo`:
+
+```js
 primitives: {
-  ui: {
-    type: 'phantom',
+  geo: {
     isContainer: true,
-    documentation: 'Non-data UI elements for form rendering',
     extensions: {
-      action:    { documentation: 'An action element (button, link)' },
-      divider:   { documentation: 'A visual divider between form sections' },
-      paragraph: { documentation: 'A block of informational text' },
+      latitude: { type: 'number', annotations: { 'expect.min': -90, 'expect.max': 90 } },
+      longitude: { type: 'number', annotations: { 'expect.min': -180, 'expect.max': 180 } },
     },
   },
 }
 ```
 
-```atscript
-export interface CheckoutForm {
-    @meta.label 'Email'
-    email: string.email
+In a model you write `latitude: geo.latitude`.
 
-    @meta.label 'Shipping Address'
-    shippingHeader: ui.divider
+Objects, lists and fields without data are possible too: see [Custom Primitives](/plugin-development/primitives-type-tags) in Plugin Development. There you also find how to use the same primitives in several projects.
 
-    @meta.label 'Street'
-    street: string
-}
-```
+## Next steps
 
-Annotations are always namespaced — use `@meta.label` (built-in), not bare `@label`. Custom annotations follow the same rule (`@grid.column`, `@form.section`, etc.).
-
-## Next Steps
-
-- [Primitives](/packages/typescript/primitives) — built-in primitive types and semantic extensions
-- [Custom Annotations](/packages/typescript/custom-annotations) — define custom annotation types
-- [Configuration](/packages/typescript/configuration) — full config file reference
+- [Primitives](/packages/typescript/primitives): the ones that are built in
+- [Custom Annotations](/packages/typescript/custom-annotations)
+- [Validation Rules](/packages/typescript/validation-rules)

@@ -1,69 +1,24 @@
 # Quick Start
 
-A practical first run for app developers evaluating Atscript.
+You describe an order in an `.as` file, check data against it, and see what happens when something is wrong. It takes about five minutes.
 
-::: tip What You Will Build
-In this guide, you will:
+You need Node.js 22.18 or newer, because the example runs a TypeScript file directly. For Java and Spring Boot, see the [Java Quick Start](https://java.atscript.dev/guide/quick-start).
 
-1. define one `.as` model
-2. generate the TypeScript and runtime files Atscript needs
-3. validate invalid input against that model
-4. wire Atscript into a real build once the basics make sense
-   :::
-
-::: info Using Java?
-This guide is for TypeScript. For Java and Spring Boot, start with the [Java Quick Start](https://java.atscript.dev/guide/quick-start).
-:::
-
-## Phase 1: Prove The Workflow
-
-### 1. Install Packages
-
-You need Node.js 20.19+ or 22.12+. In an empty folder, create an ES module project first:
+## 1. Create a project
 
 ```bash
+mkdir my-shop
+cd my-shop
 npm init -y
 npm pkg set type=module
-```
-
-Then install Atscript:
-
-```bash
 npm install @atscript/typescript
-npm install -D @atscript/core
+npm install -D @atscript/core typescript
 ```
 
-`@atscript/typescript` ships the runtime utilities you will use from application code. `@atscript/core` provides the compiler and plugin foundation at build time.
+Create two files in this folder. The first one tells Atscript where your models are, the second one is for TypeScript:
 
-### 2. Create A `.as` File
-
-Create `src/user.as`:
-
-```atscript
-export interface User {
-    @meta.label 'User Name'
-    @expect.minLength 2
-    name: string
-
-    @meta.label 'Email Address'
-    email: string.email
-
-    @expect.min 0
-    age: number.int
-}
-```
-
-This file already contains:
-
-- the data shape
-- validation rules
-- metadata that runtime tools can read later
-
-### 3. Add A Minimal Config
-
-Create `atscript.config.js` in your project root:
-
-```javascript
+```js
+// atscript.config.js
 import { defineConfig } from '@atscript/core'
 import ts from '@atscript/typescript'
 
@@ -73,140 +28,127 @@ export default defineConfig({
 })
 ```
 
-For this quick start, the default TypeScript plugin is enough.
+```json
+// tsconfig.json
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true
+  },
+  "include": ["src"]
+}
+```
 
-### 4. Generate The Files Atscript Uses
+## 2. Write a model
 
-Run:
+```atscript
+// src/order.as
+export interface Order {
+    @meta.label 'Email'
+    customer: string.email
+
+    @meta.label 'Product'
+    @expect.minLength 2
+    product: string
+
+    @meta.label 'Quantity'
+    @expect.min 1
+    quantity: number.int
+
+    note?: string
+}
+```
+
+- `string.email` and `number.int` are types with a rule: an email address, a whole number.
+- `@expect.min 1` is a rule too: the quantity must be 1 or more.
+- `@meta.label` is not checked. It is a text for people, which your code can read.
+- `note?` may be missing.
+
+## 3. Generate the code
+
+`asc` is the Atscript compiler:
 
 ```bash
 npx asc -f dts,js
 ```
 
-This gives you:
+It writes three files into `src`:
 
-- `src/user.as.d.ts` for TypeScript and editor support
-- `src/user.as.js` for runtime use
-- `src/atscript.d.ts` for typed annotation keys in your project
+| File | For |
+|---|---|
+| `order.as.js` | your running code: the validator and the labels |
+| `order.as.d.ts` | TypeScript: the type `Order` |
+| `atscript.d.ts` | TypeScript: the names of all annotations |
 
-### 5. Try The Runtime In One Small Script
+Do not edit them. Run the command again after each change of a model.
 
-Create `src/demo.mjs`:
+## 4. Use the model
 
-```javascript
-import { User } from './user.as.js'
+```ts
+// src/check.ts
+import { Order } from './order.as.js'
 
-const validator = User.validator()
+const validator = Order.validator()
 
-const input = {
-  name: 'A',
-  email: 'not-an-email',
-  age: -5,
-}
-
-if (validator.validate(input, true)) {
-  console.log('Valid user:', input)
-} else {
-  console.log('Validation errors:')
-  for (const err of validator.errors) {
-    console.log(`- ${err.path}: ${err.message}`)
+function check(data: unknown) {
+  if (validator.validate(data, true)) {
+    console.log(`${data.customer} orders ${data.quantity} x ${data.product}`)
+  } else {
+    for (const error of validator.errors) console.log(`${error.path}: ${error.message}`)
   }
 }
-```
 
-Run it:
+const order: Order = { customer: 'ada@example.com', product: 'Green tea', quantity: 2 }
+check(order)
+check({ customer: 'ada', product: 'T', quantity: 0 })
+
+const customer = Order.type.props.get('customer')
+console.log(customer?.metadata.get('meta.label'))
+```
 
 ```bash
-node src/demo.mjs
+node src/check.ts
 ```
-
-Expected output:
 
 ```text
-Validation errors:
-- name: Expected minimum length of 2 characters, got 1 characters
-- email: Invalid email format.
-- age: Expected minimum 0, got -5
+ada@example.com orders 2 x Green tea
+customer: Invalid email format.
+product: Expected minimum length of 2 characters, got 1 characters
+quantity: Expected minimum 1, got 0
+Email
 ```
 
-At this point you have already proven the core Atscript workflow:
+`Order` is used twice here: as a type (`const order: Order`), and as an object that has the validator and the labels. After a successful check, TypeScript knows that `data` is an `Order`.
 
-- define the model once
-- generate runtime and type files
-- validate data from that model
+The import names the generated file, `./order.as.js`, because Node.js runs this code directly.
 
-### 6. Use The Model In TypeScript
+## 5. Make a mistake
 
-Once `src/user.as.d.ts` exists, your TypeScript code can import from `./user.as`:
+In the code: change `quantity: 2` to `quantity: '2'` and run `npx tsc`.
 
-```typescript
-import { User } from './user.as'
-
-const user: User = {
-  name: 'Ada',
-  email: 'ada@example.com',
-  age: 28,
-}
-
-const validator = User.validator()
-const emailProp = User.type.props.get('email')
-
-console.log(emailProp?.metadata.get('meta.label'))
-validator.validate(user)
+```text
+src/check.ts:14:75 - error TS2322: Type 'string' is not assignable to type 'number'.
 ```
 
-For a project that a bundler builds, this `tsconfig.json` is enough:
+In the model: change `string.email` to `string.emal` and run `npx asc -f dts,js`.
 
-```json
-{
-  "compilerOptions": {
-    "target": "es2022",
-    "module": "esnext",
-    "moduleResolution": "bundler"
-  },
-  "include": ["src/**/*"]
-}
+```text
+[atscript][Error] Unknown member "emal"
+in file:///…/my-shop/src/order.as:4:22
 ```
 
-`include` covers the generated `.d.ts` files in `src`.
+As long as a model has an error, `asc` writes nothing: the files of the last good run stay as they are.
 
-Use `./user.as.js` when you want to run the generated JavaScript directly without a bundler. Use `./user.as` in TypeScript source once the declaration file exists and your app build knows how to compile the `.as` runtime file.
+## Next steps
 
-## Phase 2: Integrate Atscript Into Your Build
+- [Set Up Your Bundler](/packages/typescript/build-setup): with Vite or another bundler you import `./order.as`, and generate no `.js` files.
+- [Installation](/packages/typescript/installation): the VS Code extension, and what to do in CI.
+- [Core Concepts](/packages/typescript/): the words that this documentation uses.
+- [Interfaces and Types](/packages/typescript/interfaces-types): everything you can write into a model.
 
-Once the CLI flow makes sense, add Atscript to your normal app build so you do not need to run `asc -f js` by hand.
-
-Install the bundler plugin:
-
-```bash
-npm install -D unplugin-atscript
-```
-
-Vite example:
-
-```javascript
-// vite.config.js
-import { defineConfig } from 'vite'
-import atscript from 'unplugin-atscript/vite'
-
-export default defineConfig({
-  plugins: [atscript()],
-})
-```
-
-Now your app code can import `.as` files directly and let the build handle compilation.
-
-See [Build Setup](/packages/typescript/build-setup) for Rollup, esbuild, Webpack, Rspack, and more.
-
-## Optional But Helpful
-
-- Install the [Atscript VSCode extension](https://marketplace.visualstudio.com/items?itemName=moost.atscript-as) for syntax highlighting, diagnostics, and automatic `.as.d.ts` generation on save
-- Read [Imports & Exports](/packages/typescript/imports-exports) if you want a clearer picture of how `.as`, `.as.d.ts`, and `.as.js` fit together
-
-## Next Steps
-
-- [The Teahouse demo](/packages/typescript/#see-a-whole-application) — a whole application to run and read, with Vue or React
-- [Build Setup](/packages/typescript/build-setup) — integrate Atscript into your real app build
-- [Validation Guide](/packages/typescript/validation) — common validation tasks in application code
-- [Interfaces & Types](/packages/typescript/interfaces-types) — the core `.as` syntax
-- [Annotations Guide](/packages/typescript/annotations) — practical metadata and validation annotations
+::: tip Without a bundler
+Does one of your models import another one? Then Node.js needs one more [setting](/packages/typescript/plugin-options#moduleextension): `ts({ moduleExtension: '.as.js' })`.
+:::

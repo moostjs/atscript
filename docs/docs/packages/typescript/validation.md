@@ -1,184 +1,174 @@
-# Validation Guide
+# Validate Data
 
-Every generated Atscript type has a `.validator()` method for runtime validation.
+Every type of an `.as` file can check data at runtime. You need it wherever data comes from outside your code: a request, a form, a file, a message from a queue.
 
-In normal application code, you usually use it for:
+```atscript
+// src/order.as
+export interface Address {
+    city: string
 
-- validating request or form input
-- narrowing `unknown` data to a real TypeScript type
-- stripping or rejecting unexpected properties
-- handling partial updates safely
+    @expect.pattern '^[0-9]{5}$'
+    zip: string
+}
 
-```typescript
-import { Product } from './product.as'
+export interface Order {
+    @expect.minLength 2
+    customer: string
 
-const validator = Product.validator()
-```
+    email: string.email
 
-## 1. Validate One Value
+    @expect.min 1
+    quantity: number.int
 
-### Safe Mode
+    address: Address
 
-Safe mode returns `false` on failure and acts as a type guard:
-
-```typescript
-if (validator.validate(data, true)) {
-  // TypeScript now knows data is Product
-  console.log(data.name, data.price)
-} else {
-  console.log(validator.errors)
+    note?: string
 }
 ```
 
-This is the most practical mode for request handlers and form submissions.
+```ts
+// src/save-order.ts
+import { Order } from './order.as'
 
-### Throwing Mode
+const validator = Order.validator()
 
-Throwing mode raises `ValidatorError` on failure:
+export function saveOrder(data: unknown) {
+  if (!validator.validate(data, true)) {
+    return { errors: validator.errors }
+  }
+  return { saved: data.customer } // TypeScript knows that data is an Order
+}
+```
 
-```typescript
-try {
+With `{ customer: 'A', email: 'ann@example.com', quantity: 0, address: { city: 'Berlin', zip: '10115' } }` the function returns two errors:
+
+```json
+[
+  {
+    "path": "customer",
+    "message": "Expected minimum length of 2 characters, got 1 characters",
+    "code": "MIN_LENGTH",
+    "params": { "min": 2, "actual": 1 }
+  },
+  {
+    "path": "quantity",
+    "message": "Expected minimum 1, got 0",
+    "code": "MIN",
+    "params": { "min": 1, "actual": 0 }
+  }
+]
+```
+
+The rules come from the model: the types, types with a built-in rule such as `string.email`, and `@expect.*` annotations. All of them are in [Validation Rules](/packages/typescript/validation-rules). The fields of an error are explained in [Errors and Messages](/packages/typescript/validation-errors).
+
+## Return `false` or throw
+
+| Call | When the data is wrong |
+|---|---|
+| `validator.validate(data, true)` | returns `false`; the errors are in `validator.errors` |
+| `validator.validate(data)` | throws a `ValidatorError`; the errors are in `error.errors` |
+
+Both return `true` when the data is right. Throw when one place in your app turns errors into an answer:
+
+```ts
+// src/parse-order.ts
+import { ValidatorError } from '@atscript/typescript/utils'
+import { Order } from './order.as'
+
+const validator = Order.validator()
+
+export function parseOrder(data: unknown): Order {
   validator.validate(data)
-  // data passed validation
-} catch (error) {
-  console.error(error.message)
-  console.error(error.errors)
+  return data as Order
 }
-```
 
-## 2. Narrow `unknown` Data
-
-The validator doubles as a type guard, so it works well at the edge of your app:
-
-```typescript
-import { Product } from './product.as'
-
-function handleRequest(body: unknown) {
-  if (Product.validator().validate(body, true)) {
-    // body is Product here
-    saveProduct(body)
+try {
+  parseOrder({ customer: 'A' })
+} catch (error) {
+  if (error instanceof ValidatorError) {
+    console.log(error.message) // customer: Expected minimum length of 2 characters, got 1 characters
+    console.log(error.errors.length) // 4
   }
 }
 ```
 
-No manual generic parameters are needed. Atscript already knows the data shape from the model.
+TypeScript narrows `data` only where the result is used, as in `if (validator.validate(data, true))`. After a call on a line of its own you need `as Order`.
 
-## 3. Control Unexpected Properties
+## What passes without options
 
-Use `unknownProps` when inputs may contain extra fields:
+| Data | Result |
+|---|---|
+| a field that the model does not have | error `UNEXPECTED_PROPERTY` |
+| a required field is missing | error |
+| an optional field is missing, `undefined` or `null` | passes |
+| `'2'` where a number belongs | error: the validator never converts a value |
+| `NaN` or `Infinity` where a number belongs | error |
 
-```typescript
-const validator = Product.validator({
-  unknownProps: 'strip',
-})
+Two of these surprise many people:
+
+- **Extra fields are refused.** The next section shows how to allow or remove them.
+- **`null` passes for an optional field**, although the TypeScript type says `note?: string`. So test with `if (order.note)` or `order.note == null`, not with `order.note === undefined`. The only exception is an optional field with [`@meta.required`](/packages/typescript/validation-rules#required-values): it refuses `null`.
+
+To turn `'2'` into `2`, or to trim a string before the check, see [Convert and Clean Input](/packages/typescript/clean-input).
+
+## Allow or remove extra fields
+
+```ts
+const validator = Order.validator({ unknownProps: 'strip' })
 ```
 
-Options:
+`'strip'` deletes the extra fields, `'ignore'` leaves them in the data without an error, and `'error'` is the default.
 
-- `'error'` — fail validation if an extra field is present
-- `'ignore'` — leave extra fields alone
-- `'strip'` — remove extra fields from the value, once the whole value has passed (a failed validation leaves it unchanged)
+::: warning `'strip'` changes your object
+It deletes the fields from the object you pass, at every level. It does so only when all of the data is valid: after a failed check the object is as before. Pass a copy (`structuredClone(data)`) if you still need the original.
+:::
 
-`'strip'` is often useful for request payloads.
+## Check a partial update
 
-## 4. Validate Partial Updates
+A request that changes one field has no other fields. With `partial`, a missing field is not an error:
 
-Use `partial` when validating patch-like payloads:
+```ts
+const validator = Order.validator({ partial: true })
 
-```typescript
-const patchValidator = Product.validator({
-  partial: true,
-})
+validator.validate({ quantity: 3 }, true) // true
+validator.validate({ quantity: 0 }, true) // false: the rules still apply
+validator.validate({ address: { city: 'Rome' } }, true) // false: address.zip is missing
 ```
 
-Options:
+`true` is only for the fields of the object itself. With `partial: 'deep'`, fields of nested objects may be missing too, so the last example passes. A [function](/packages/typescript/validation-reference#partial) can decide for each object.
 
-- `false` — all required properties must be present
-- `true` — allow missing properties at the top level
-- `'deep'` — allow missing properties at every level
+TypeScript still narrows the data to a full `Order`. Give it the right type yourself: `validator.validate<Partial<Order>>(data, true)`.
 
-`'deep'` is useful for nested patch payloads.
+## Check a list or a single value
 
-## 5. Put Rules On The Model
-
-Validation rules come from your `.as` file:
+A `type` has a validator as well:
 
 ```atscript
-export interface User {
-  @expect.minLength 3
-  username: string
+// src/values.as
+import { Order } from './order'
 
-  email: string.email
-
-  @expect.min 18
-  age: number.int
-}
+export type Orders = Order[]
+export type Email = string.email
 ```
 
-That means one model definition can give you:
+```ts
+import { Email, Orders } from './values.as'
 
-- static typing
-- runtime validation
-- metadata for other tools
-
-## 6. Write Better Error Messages
-
-Most validation annotations accept a custom message as the last argument:
-
-```atscript
-export interface SignupForm {
-  @meta.required "Please enter your name"
-  @expect.minLength 3, "Username must be at least 3 characters"
-  username: string
-}
+Email.validator().validate('ann@example.com', true) // true
+Orders.validator().validate([], true) // true
 ```
 
-When validation fails, the custom message is used instead of the default one. The `@meta.required` message also covers a missing `username`. For a value of the wrong type (not one of the allowed values of `'active' | 'blocked'`, a string where a number belongs), use `@expect.message`:
+For an item of a list, the path of the error starts with its position: `1.quantity`.
 
-```atscript
-export interface Account {
-  @expect.message "Choose a valid status"
-  status: 'active' | 'blocked'
-}
-```
+## Good to know
 
-Every error also carries a stable `code` and its `params` (`MIN_LENGTH`, `{ min: 3, actual: 1 }`), so you can translate messages or react to a specific failure without parsing text. See [Error Codes](/packages/typescript/validation-reference#error-codes).
+- **Create the validator once**, outside the function that uses it. You can use it again and again: each call starts with an empty list of errors.
+- **The list ends after 10 errors.** For a long form, raise the limit: `Order.validator({ errorLimit: 100 })`.
+- **A server that checks a lot of data** gets faster with [compiled validators](/packages/typescript/compiled-validators). The results stay the same.
+- **In a Moost app** you do not call the validator yourself: [`@atscript/moost-validator`](/packages/moost-validator/) checks the arguments of your handlers.
 
-## 7. Know The Common Built-Ins
+## Next steps
 
-The most common validation rules come from:
-
-- semantic types like `string.email`, `string.required`, `number.int.positive`
-- `@expect.minLength`
-- `@expect.maxLength`
-- `@expect.min`
-- `@expect.max`
-- `@expect.pattern`
-
-For array uniqueness and other less common rules, see the [Validation Reference](/packages/typescript/validation-reference).
-
-## DOs and DON'Ts
-
-- **DO expect extra fields to fail validation by default.** `unknownProps` defaults to `'error'` — if a payload may carry extra fields, choose `'strip'` or `'ignore'` deliberately.
-- **DON'T forget that `'strip'` mutates your input.** When validation passes, it deletes the extra fields from the object you passed in — clone the payload first if you still need the original.
-- **DO create the validator once and reuse it in hot paths.** `.validator()` builds a fresh instance on every call. Reuse is safe: each `validate()` call resets `validator.errors` before running.
-- **DO raise `errorLimit` when a form needs every message.** Validation stops collecting after 10 errors by default, so long forms may show an incomplete error list.
-- **DO consider [compiled validators](/packages/typescript/compiled-validators) for server builds.** They are opt-in and make validating valid input faster without changing results.
-
-## When To Read The Reference
-
-Use the reference page when you need:
-
-- every validator option in one place
-- the exact `validate()` signature
-- `ValidatorError`, error codes and translating errors (`localizeErrors`)
-- array uniqueness rules
-- plugin hooks and external context
-- manual `Validator` construction from runtime types
-
-## Next Steps
-
-- [Validation Reference](/packages/typescript/validation-reference) — options, plugins, and lower-level API details
-- [Compiled Validators](/packages/typescript/compiled-validators) — opt-in build-time checks for faster validation
-- [Annotations Guide](/packages/typescript/annotations) — keep validation rules on the model
-- [Type Definitions](/packages/typescript/type-definitions) — understand the runtime type system behind the validator
+- [Errors and Messages](/packages/typescript/validation-errors): write your own texts, show them in a form
+- [Validation Rules](/packages/typescript/validation-rules): every rule you can put into a model
+- [Validator Reference](/packages/typescript/validation-reference): all options and error codes
