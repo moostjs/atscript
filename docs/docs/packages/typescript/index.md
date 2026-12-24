@@ -20,6 +20,13 @@ If you are evaluating Atscript for the first time, read these in order:
 - Feed the same model into a [database and a REST API](https://db.atscript.dev)
 - Render [forms, tables and workflows](https://ui.atscript.dev) from it, in Vue or React
 
+## See A Whole Application
+
+The Teahouse demo is the back office of a small tea trader, made from a few `.as` files: tables, forms, users, roles, and an order that waits for someone's approval. It is small enough to read in an evening, and starts with `npm install` and `npm run dev`. Pick the one with your frontend:
+
+- [Teahouse with Vue](https://github.com/moostjs/atscript-vue-demo)
+- [Teahouse with React](https://github.com/moostjs/atscript-react-demo)
+
 ## Recommended Learning Path
 
 ### 1. Get A First Success

@@ -205,6 +205,7 @@ See [Build Setup](/packages/typescript/build-setup) for Rollup, esbuild, Webpack
 
 ## Next Steps
 
+- [The Teahouse demo](/packages/typescript/#see-a-whole-application) — a whole application to run and read, with Vue or React
 - [Build Setup](/packages/typescript/build-setup) — integrate Atscript into your real app build
 - [Validation Guide](/packages/typescript/validation) — common validation tasks in application code
 - [Interfaces & Types](/packages/typescript/interfaces-types) — the core `.as` syntax
