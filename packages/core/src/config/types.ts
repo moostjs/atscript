@@ -23,7 +23,7 @@ export interface TAtscriptConfigInput {
   exclude?: string[]
   /**
    * Generated `.as` files (written by a tool or a plugin, never edited by hand): globs, like
-   * `include`, relative to `rootDir` (absolute paths allowed) — `['src/generated/**']`.
+   * `include`, relative to `rootDir` (absolute paths allowed): `['generated/**']` with `rootDir: 'src'`.
    *
    * Each entry names files (a directory needs `/**`); `**` skips dot files, as in `include`; an
    * entry is never a negation.
