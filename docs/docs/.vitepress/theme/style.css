@@ -86,7 +86,7 @@ html:not(.dark) .shiki .support.type.primitive.extended.atscript {
   font-style: italic;
 }
 
-/* Hide default VitePress hero when using custom layout */
-.VPHome .VPHero {
-  display: none;
+/* Attach the last section of the home page to the footer */
+.VPHome {
+  margin-bottom: 0 !important;
 }

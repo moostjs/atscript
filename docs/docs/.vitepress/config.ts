@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 import llmstxtPlugin from 'vitepress-plugin-llmstxt'
 
+import { codeReaders } from './code-readers'
+
 /** The shared snippets the pages include (`<!--@include: ../../_fragments/x.md-->`). */
 const FRAGMENTS = new URL('../_fragments/', import.meta.url)
 
@@ -346,6 +348,7 @@ export default defineConfig({
   markdown: {
     theme: { light: 'github-light', dark: 'github-dark' },
     lineNumbers: true,
+    codeTransformers: [codeReaders],
     languages: ['typescript', 'javascript', 'json', 'bash', 'python', 'go', atscriptGrammar as any],
   },
 

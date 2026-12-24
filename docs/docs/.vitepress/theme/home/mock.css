@@ -1,0 +1,100 @@
+/* Forms and tables of Atscript UI in their default theme, drawn for the home page. */
+.ui {
+  --ui-bg: #fff;
+  --ui-fg: #1a1b1c;
+  --ui-head: #f7f8fa;
+  --ui-line: rgba(120, 136, 158, 0.3);
+  --ui-muted: color-mix(in srgb, var(--ui-fg) 72%, var(--ui-bg));
+  --ui-primary: #2563eb;
+
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: var(--ui-bg);
+  color: var(--ui-fg);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+.dark .ui {
+  --ui-bg: #1a1b1c;
+  --ui-fg: #fff;
+  --ui-head: #202226;
+}
+.ui-title {
+  display: block;
+  font-size: 1.4em;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+.ui-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px 22px;
+}
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  font-weight: 600;
+}
+.ui-field i {
+  margin-left: 0.15em;
+  color: #a52121;
+  font-style: normal;
+}
+.dark .ui-field i {
+  color: #f19a9a;
+}
+.ui-field > span:last-child {
+  height: 2.6em;
+  padding: 0 0.7em;
+  overflow: hidden;
+  border: 1px solid var(--ui-line);
+  border-radius: 4px;
+  font-weight: 400;
+  line-height: 2.45em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-btn {
+  align-self: end;
+  padding: 0 1.1em;
+  border-radius: 4px;
+  background: var(--ui-primary);
+  color: #fff;
+  font-weight: 700;
+  line-height: 2.6em;
+}
+.ui-table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+.ui-table :is(th, td) {
+  height: 2.85em;
+  padding: 0 0.9em;
+  border: 0;
+  border-bottom: 1px solid var(--ui-line);
+  background: none;
+  font-weight: 400;
+  text-align: left;
+}
+.ui-table tr {
+  border: 0;
+  background: none;
+}
+.ui-table th {
+  background: var(--ui-head);
+  color: var(--ui-muted);
+  font-weight: 600;
+}
+.ui-table .num {
+  text-align: right;
+}
+.ui-table td.num {
+  font-family: var(--vp-font-family-mono);
+}
