@@ -45,7 +45,7 @@ export class Commands {
     skipDiag?: boolean
   ) {
     const config = await getConfig(configFile, this.logger)
-    const formats = parseFormats(format)
+    const formats = parseFormats(format ?? config.format)
     config.format = formats[0]
     this.logger.log(`Format: ${__DYE_CYAN__}${formats.join(', ')}${__DYE_COLOR_OFF__}`)
     const builder = await build(config)
@@ -68,7 +68,11 @@ export class Commands {
       // copy of the plugin the config loads)
       for (const each of formats) {
         const output = { ...config, format: each } as TAtscriptConfigOutput
-        const out = await withLoadCheck(() => builder.write(output))
+        const out = await (skipDiag
+          ? builder.write(output, undefined, (_, error) => {
+              this.logger.log(`${__DYE_YELLOW__}not written: ${error.message}${__DYE_COLOR_OFF__}`)
+            })
+          : withLoadCheck(() => builder.write(output)))
         for (const { target } of out) {
           this.logger.log(`✅ created ${__DYE_GREEN__}${target}${__DYE_COLOR_OFF__}`)
         }

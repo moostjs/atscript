@@ -260,8 +260,9 @@ export function buildJsonSchema(
     rootEntered = true
     // Extract named object types into $defs (unless root level)
     if (def.id && typeDef.kind === 'object' && !atRoot) {
-      // (a use without a known declaration — no `ref` — is the declaration as far as known)
-      const own = annotations ? (ownDef(def, type) ?? def) : undefined
+      // (a use without a known declaration — no `ref`, e.g. of a deserialized type — keeps its
+      // title / description to itself: they may be the field's, and other fields share the entry)
+      const own = annotations ? ownOf(def) : undefined
       if (!defs.has(typeDef)) {
         reserve(typeDef, def.id, true)
         const outer = building

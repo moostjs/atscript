@@ -94,11 +94,27 @@ export class BuildRepo {
     return docMessages
   }
 
-  async generate(config: TAtscriptConfigOutput, docs = this.docs) {
+  /**
+   * The outputs of `docs`. A document that does not render (it has errors) fails the call, unless
+   * `onError` takes it: then the others are still rendered.
+   */
+  async generate(
+    config: TAtscriptConfigOutput,
+    docs = this.docs,
+    onError?: (doc: AtscriptDoc, error: Error) => void
+  ) {
     const outFiles: TOutput[] = []
     // Collect build outputs from each document
     for (const document of docs) {
-      const out = await document.render(config.format)
+      let out: Awaited<ReturnType<AtscriptDoc['render']>>
+      try {
+        out = await document.render(config.format)
+      } catch (error) {
+        if (!onError) {
+          throw error
+        }
+        onError(document, error as Error)
+      }
       if (out?.length) {
         outFiles.push(...(out as TOutput[]))
       }
@@ -132,10 +148,14 @@ export class BuildRepo {
    * watching the output — a dev server, a type checker, another build — must
    * never observe a half-written file, and an un-awaited write can be
    * truncated when the process exits. Outputs whose content did not change
-   * are not rewritten, so those watchers see no event for them.
+   * are not rewritten, so those watchers see no event for them. `onError`: see {@link generate}.
    */
-  async write(config: TAtscriptConfigOutput, docs = this.docs) {
-    const outFiles = await this.generate(config, docs)
+  async write(
+    config: TAtscriptConfigOutput,
+    docs = this.docs,
+    onError?: (doc: AtscriptDoc, error: Error) => void
+  ) {
+    const outFiles = await this.generate(config, docs, onError)
     const targeted = outFiles.filter(o => o.target)
     const dirs = new Set(targeted.map(o => path.dirname(o.target)))
     await Promise.all(Array.from(dirs, dir => mkdir(dir, { recursive: true })))

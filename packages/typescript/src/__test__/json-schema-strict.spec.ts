@@ -11,6 +11,7 @@ import {
   OPENAI_STRICT,
   simplePattern,
 } from '../runtime/json-schema-strict'
+import { deserializeAnnotatedType, serializeAnnotatedType } from '../runtime/serialize'
 import { Validator } from '../runtime/validator'
 import { deepFreeze, prepareFixtures } from '../test-utils'
 
@@ -260,6 +261,18 @@ describe('buildJsonSchema strict profiles', () => {
       expect(schema.properties.pet.oneOf).toBeUndefined()
       expect(schema.properties.pet.discriminator).toBeUndefined()
     }
+  })
+
+  it('the notes of a field stay on the field after a round trip through the serializer', () => {
+    const copy = deserializeAnnotatedType(serializeAnnotatedType(m.Ticket))
+    const schema = buildJsonSchema(copy)
+    expect(schema.properties.shipTo).toMatchObject({
+      allOf: [{ $ref: expect.stringMatching(/^#\/\$defs\//) }],
+      title: 'Ship to',
+      description: 'Delivery address',
+    })
+    // (the entry is shared: other fields refer to it, too)
+    expect(JSON.stringify(schema.$defs)).not.toContain('Delivery address')
   })
 
   it('a reference with notes inside its own entry keeps them (beside an `anyOf`)', () => {

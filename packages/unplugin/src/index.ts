@@ -22,9 +22,16 @@ import { createUnplugin } from 'unplugin'
 
 import { moduleFile } from './module-file'
 
+/** The module of a document with errors, for `strict: false`: every exported name is `undefined`. */
+function brokenModule(doc: AtscriptDoc): string {
+  const names = doc.nodes.flatMap(n => (n.id && doc.isExported(n) ? [n.id] : []))
+  return [...new Set(names)].map(name => `export const ${name} = undefined\n`).join('')
+}
+
 export interface atscriptPluginOptions {
   /**
-   * When strict: true, atscript will throw an error if any document is not valid.
+   * `true`: a document with errors fails the build. `false`: the errors are logged and the build
+   * goes on; every name such a document exports is `undefined`.
    * @default true
    */
   strict?: boolean
@@ -466,7 +473,16 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
     // (a one-shot build checks its generated modules' loads; dev / HMR / watch do not — a render
     // option: the same whichever copy of the TypeScript plugin the config loads)
     const options = { loadCheck: opts?.loadCheck ?? building }
-    let out = await doc.render(format as never, options)
+    let out: Awaited<ReturnType<AtscriptDoc['render']>>
+    try {
+      out = await doc.render(format as never, options)
+    } catch (renderError) {
+      if (strict || !doc.getDiagMessages().some(m => m.severity === 1)) {
+        throw renderError
+      }
+      // (a module with errors has no code: its names are there, so that what imports it builds)
+      return { code: brokenModule(doc) }
+    }
     if (!out?.[0]?.content && (format === JS_COMPILED_FORMAT || format === JS_INTERPRETED_FORMAT)) {
       // A config plugin that does not know the override formats.
       out = await doc.render('js', options)
