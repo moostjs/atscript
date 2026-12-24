@@ -1,3 +1,14 @@
+## [0.2.57](https://github.com/moostjs/atscript/compare/v0.2.56...v0.2.57) (2026-12-24)
+
+
+### Bug Fixes
+
+* config format in asc, strict false and skipDiag build the rest, field notes after a round trip ([24f2d78](https://github.com/moostjs/atscript/commit/24f2d789256655e8c31249807c770f7b58f5aee7))
+* config order as documented, served types with refs before their node, plugin contract gaps ([daf5fdf](https://github.com/moostjs/atscript/commit/daf5fdf5ed08305a1c50ad9f40f1eaa8a63aa1b0))
+* **core:** circular extends is an error, a grandparent of the same name keeps its props; flatten types ([f4988cf](https://github.com/moostjs/atscript/commit/f4988cf0d7ef09f20dd21714e225bad571fd4912))
+* notes of served types stay on their entry, skipDiag exits 1 for files not written ([ef605eb](https://github.com/moostjs/atscript/commit/ef605eb260fb98b102795c1d664077f12d6a0e59))
+* **typescript:** a type that extends another compiles without skipLibCheck; unique items as JSON Schema has them ([faf8da5](https://github.com/moostjs/atscript/commit/faf8da5518eeff8e65649f5b359d6eb3d9d26595))
+* **typescript:** unique items ignore key order, asc says when a format writes nothing ([a4373be](https://github.com/moostjs/atscript/commit/a4373be666549ddb6e2b12cec303fd624c83e69f))
 ## [0.2.56](https://github.com/moostjs/atscript/compare/v0.2.55...v0.2.56) (2026-12-24)
 ## [0.2.55](https://github.com/moostjs/atscript/compare/v0.2.54...v0.2.55) (2026-12-24)
 
