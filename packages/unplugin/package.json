@@ -1,6 +1,6 @@
 {
   "name": "unplugin-atscript",
-  "version": "0.2.55",
+  "version": "0.2.56",
   "description": "Atscript: Configuration and build plugins.",
   "keywords": [
     "annotations",
