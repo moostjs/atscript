@@ -82,4 +82,39 @@ describe('dts bundling of .as re-exports', () => {
       .join('\n')
     expect(jsCode).toContain('User')
   })
+
+  it('follows the `./x.as.js` imports a `moduleExtension` gives', async () => {
+    // (inside the package: the config imports `@atscript/typescript`)
+    const project = mkdtempSync(path.join(__dirname, '../test/.tmp-dts-'))
+    try {
+      for (const [name, content] of Object.entries({
+        'atscript.config.mjs':
+          "import { tsPlugin } from '@atscript/typescript'\n" +
+          "export default { plugins: [tsPlugin({ moduleExtension: '.as.js' })] }\n",
+        'user.as': 'export interface User {\n  id: string\n}\n',
+        'order.as': "import { User } from './user'\nexport interface Order {\n  buyer: User\n}\n",
+        'index.ts': "export { Order } from './order.as'\n",
+      })) {
+        writeFileSync(path.join(project, name), content)
+      }
+      const bundle = await rolldown({
+        input: [path.join(project, 'index.ts')],
+        plugins: [atscript({ root: project }), dts({ oxc: true, emitDtsOnly: true })],
+      })
+      const { output } = await bundle.generate({ format: 'es' })
+      const code = output.map(c => (c as { code?: string }).code ?? '').join('\n')
+      expect(code).toContain('declare class Order')
+      expect(code).toContain('declare class User')
+      expect(code).not.toContain('.as.js')
+    } finally {
+      rmSync(project, { recursive: true, force: true })
+    }
+  })
+
+  it('leaves a `./x.as.js` without a source to the bundler', async () => {
+    const plugin = unpluginFactory(undefined, {} as never)
+    const resolveId = plugin.resolveId as (id: string, importer?: string) => unknown
+    const importer = path.join(dir, 'index.d.ts')
+    expect(await resolveId.call(plugin, './missing.as.js', importer)).toBeUndefined()
+  })
 })

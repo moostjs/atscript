@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 
 import { tsPlugin } from '../plugin'
 import type { TAtscriptAnnotatedType, TAtscriptTypeObject } from '../runtime/annotated-type'
-import { buildJsonSchema } from '../runtime/json-schema'
+import { buildJsonSchema, mergeJsonSchemas } from '../runtime/json-schema'
 import { tmpBuilder } from './tmp-build'
 
 const load = tmpBuilder('atscript-output-')
@@ -97,6 +97,23 @@ export type Pay = { kind: 'card' } | { kind: 'invoice' }`,
     propertyName: 'kind',
     mapping: { card: '#/oneOf/0', invoice: '#/oneOf/1' },
   })
+})
+
+it('a recursive union has one definition, as the root and in a field', async () => {
+  const { load: imp } = await load({
+    'm.as': `
+export type Expr = { op: 'and', items: Expr[] } | { op: 'eq', field: string }
+export interface Rule { when: Expr }`,
+  })
+  const { Expr, Rule } = await imp('m.as')
+  for (const types of [
+    [Expr, Rule],
+    [Rule, Expr],
+  ]) {
+    const { $defs } = mergeJsonSchemas(types)
+    expect(Object.keys($defs)).toEqual(['Expr'])
+    expect($defs.Expr.discriminator).toEqual({ propertyName: 'op' })
+  }
 })
 
 it('the declarations: `@emit.jsonSchema` per declaration, the words of `tags`', async () => {

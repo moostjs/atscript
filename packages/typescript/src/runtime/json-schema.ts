@@ -389,8 +389,9 @@ export function buildJsonSchema(
           const itemType = items[idx].type
           if (defs.has(itemType)) {
             refs.push([mapping, val, itemType])
-          } else if (def === type) {
-            // (an unnamed member has an address in the root union only: elsewhere it is left out)
+          } else if (def === type && !defs.has(def.type)) {
+            // (an unnamed member has an address in the root union only: elsewhere it is left out,
+            // also in a recursive root, whose `$defs` entry is that of every schema using it)
             mapping[val] = `#/oneOf/${idx}`
           } else {
             continue

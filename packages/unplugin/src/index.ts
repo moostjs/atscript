@@ -1,3 +1,4 @@
+import { existsSync } from 'fs'
 import { createRequire } from 'module'
 import path from 'path'
 import { pathToFileURL } from 'url'
@@ -760,6 +761,14 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
     },
 
     resolveId(id, importer) {
+      if (importer && RE_DTS.test(importer) && id.startsWith('.') && id.endsWith('.as.js')) {
+        // (a declaration names `./x.as.js` with a `moduleExtension`: served from `x.as`, as
+        // `./x.as` is; without that file it is another package's output, the bundler's to find)
+        const source = id.slice(0, -'.js'.length)
+        if (existsSync(path.join(path.dirname(importer), source))) {
+          id = source
+        }
+      }
       if (importer && id.endsWith('.as')) {
         // (a generated `.as` file exists once the build started)
         return whenStarted().then(
