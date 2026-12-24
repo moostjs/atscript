@@ -11,8 +11,8 @@ In this guide, you will:
 4. wire Atscript into a real build once the basics make sense
    :::
 
-::: info Current Scope
-Atscript is language-agnostic by design, but TypeScript is the first supported target today. If you are evaluating Atscript right now, this is the best place to start.
+::: info Using Java?
+This guide is for TypeScript. For Java and Spring Boot, start with the [Java Quick Start](https://java.atscript.dev/guide/quick-start).
 :::
 
 ## Phase 1: Prove The Workflow

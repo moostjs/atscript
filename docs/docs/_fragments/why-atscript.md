@@ -58,6 +58,7 @@ From this single definition, Atscript can already drive several parts of your st
 - JSON Schema and runtime metadata export
 - Database annotations and integrations via [Database Layer](https://db.atscript.dev/guide/)
 - REST/CRUD integrations in the TypeScript ecosystem
+- The same for Java and Spring Boot, with [Atscript for Java](https://java.atscript.dev)
 
 ## Where the Model Is Going
 
@@ -66,7 +67,7 @@ Atscript is growing toward a wider model-driven workflow where the same `.as` de
 - UI form tools
 - Table and list tools
 - API contracts and integrations
-- TypeScript code
+- TypeScript and Java code
 - Database schema and operations
 
 The direction is one model across the full data flow, while keeping the current docs precise about what is already available and what is planned next.
@@ -96,7 +97,7 @@ Atscript uses annotations to attach any kind of metadata:
 
 ### 4. Language-Agnostic by Design
 
-The core model and plugin system are built so Atscript can be adopted by different language targets over time. Today, TypeScript is the first supported plugin and the most complete workflow.
+The core model and plugin system are built so Atscript can be adopted by different language targets. Two are supported today: TypeScript, and Java with Spring Boot ([java.atscript.dev](https://java.atscript.dev)).
 
 - Clean, TypeScript-like syntax keeps the model easy to read
 - The plugin system allows other languages to adopt the same model pattern

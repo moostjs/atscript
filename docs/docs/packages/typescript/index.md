@@ -1,6 +1,6 @@
 # Atscript for TypeScript
 
-The TypeScript guide is the main place to evaluate Atscript today. TypeScript is the first supported target, and this section is organized as a practical learning path first, with lower-level reference material separated out for later.
+This guide covers Atscript in TypeScript. It is organized as a practical learning path first, with lower-level reference material separated out for later. For Java and Spring Boot, see [java.atscript.dev](https://java.atscript.dev).
 
 ::: tip Best Path For New Users
 If you are evaluating Atscript for the first time, read these in order:

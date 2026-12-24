@@ -308,7 +308,7 @@ export default defineConfig({
 
   title: 'Atscript',
   description:
-    'Define your models once — get TypeScript types, runtime validation, and DB metadata from a single .as model',
+    'Define your models once — get TypeScript or Java types, runtime validation, and DB metadata from a single .as model',
   lang: 'en-US',
   lastUpdated: true,
   cleanUrls: true,
@@ -338,7 +338,7 @@ export default defineConfig({
       {
         property: 'og:description',
         content:
-          'Define your models once — get TypeScript types, runtime validation, and DB metadata from a single .as model',
+          'Define your models once — get TypeScript or Java types, runtime validation, and DB metadata from a single .as model',
       },
     ],
   ],
@@ -355,6 +355,7 @@ export default defineConfig({
 
     nav: [
       { text: 'TypeScript', link: '/packages/typescript/' },
+      { text: 'Java', link: 'https://java.atscript.dev/' },
       { text: 'VSCode', link: '/packages/vscode/' },
       { text: 'Moost Validator', link: '/packages/moost-validator/' },
       {
@@ -365,6 +366,7 @@ export default defineConfig({
         text: 'Ecosystem',
         items: [
           { text: 'Overview', link: '/roadmap' },
+          { text: 'Atscript for Java', link: 'https://java.atscript.dev/' },
           { text: 'Atscript DB', link: 'https://db.atscript.dev/' },
           { text: 'Atscript UI', link: 'https://ui.atscript.dev/' },
           { text: 'Atscript OData', link: 'https://odata.atscript.dev/' },

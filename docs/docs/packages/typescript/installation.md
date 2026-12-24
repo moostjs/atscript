@@ -1,7 +1,7 @@
 # Installation
 
 ::: info
-This installation guide is specific to TypeScript/JavaScript. Support for other languages is planned through community-contributed plugins.
+This installation guide is specific to TypeScript/JavaScript. For Java and Spring Boot, see [Setup](https://java.atscript.dev/guide/setup) in the Java docs.
 :::
 
 ## Prerequisites

@@ -511,15 +511,21 @@ watch(() => route.path, setupScrollAnimations)
             <div class="aspect-status aspect-status-source">Architecture</div>
             <h2 class="section-heading">Language-agnostic by design</h2>
             <p class="aspect-desc">
-              Atscript is not built as a TypeScript-only schema DSL. The core model and plugin
-              system are meant to support other language targets over time, while TypeScript remains
-              the first and most complete implementation today.
+              Atscript is not a TypeScript-only schema DSL. The same <code>.as</code> model works in
+              TypeScript and in Java with Spring Boot, and a server in either language answers the
+              same Atscript UI in the same way.
             </p>
             <div class="architecture-diagram">
               <span class="architecture-node">.as model</span>
               <span class="architecture-arrow">-></span>
-              <span class="architecture-node architecture-node-active"
-                >TypeScript plugin today</span
+              <a
+                href="/packages/typescript/quick-start"
+                class="architecture-node architecture-node-active"
+                >TypeScript</a
+              >
+              <span class="architecture-arrow">+</span>
+              <a href="https://java.atscript.dev/" class="architecture-node architecture-node-active"
+                >Java</a
               >
               <span class="architecture-arrow">-></span>
               <span class="architecture-node">other targets later</span>
@@ -530,7 +536,7 @@ watch(() => route.path, setupScrollAnimations)
                 Plugins define code generation and runtime behavior for each target ecosystem.
               </li>
               <li>
-                That lets Atscript grow beyond TypeScript without changing the core modeling idea.
+                That lets more languages follow without changing the core modeling idea.
               </li>
             </ul>
           </div>

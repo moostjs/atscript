@@ -4,6 +4,7 @@ import asUiLogo from '../../public/atscript-ui-logo.svg?raw'
 import asDbLogo from '../../public/atscript-db-logo.svg?raw'
 import asOdataLogo from '../../public/atscript-odata-logo.svg?raw'
 import code from './icons/code.svg?raw'
+import java from './icons/java.svg?raw'
 import mongodb from './icons/mongodb.svg?raw'
 import mysql from './icons/mysql.svg?raw'
 import postgres from './icons/postgres.svg?raw'
@@ -19,6 +20,11 @@ export const roadmapIcons = {
     svg: typescript,
     color: '#3178C6',
     background: 'rgba(49, 120, 198, 0.1)',
+  },
+  java: {
+    svg: java,
+    color: '#C2570C',
+    background: 'rgba(194, 87, 12, 0.1)',
   },
   validation: {
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" d="M12 2.75L19 5.9v5.02c0 4.53-2.86 8.42-7 10.33c-4.14-1.91-7-5.8-7-10.33V5.9z"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" d="m8.35 12.2l2.3 2.3l5-5"/></svg>',

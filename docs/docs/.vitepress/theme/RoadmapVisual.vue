@@ -15,6 +15,14 @@ const todayItems = [
     href: '/packages/typescript/',
   },
   {
+    icon: 'java',
+    title: 'Atscript for Java',
+    desc: 'Records, validation, tables, REST endpoints, workflows, and sign-in for Spring Boot — from the same .as model, for the same Atscript UI.',
+    chips: ['Spring Boot', 'Gradle', 'Maven', 'OpenAPI'],
+    href: 'https://java.atscript.dev/',
+    accent: true,
+  },
+  {
     icon: 'visualstudiocode',
     title: 'VSCode tooling',
     desc: 'Syntax highlighting, diagnostics, go-to-definition, and live error checking for .as files.',
@@ -55,7 +63,7 @@ const plannedItems = [
   {
     icon: 'language',
     title: 'More language targets',
-    desc: 'Python, Java, Go, and others — the plugin architecture is designed to support them.',
+    desc: 'Python, Go, and others, after TypeScript and Java — the plugin architecture is designed to support them.',
   },
 ]
 
