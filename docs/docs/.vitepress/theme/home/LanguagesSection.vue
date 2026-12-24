@@ -17,7 +17,10 @@ const FIELDS = [
 <template>
   <section class="slant">
     <div class="inner">
-      <SectionHead title="Speaks TypeScript and Java." line="The build writes the types of both.">
+      <SectionHead
+        title="Types for TypeScript and Java."
+        line="Write the model once. The build turns it into TypeScript types and Java records, so a Java server and a TypeScript client share one definition."
+      >
         <a href="/packages/typescript/">Atscript for TypeScript</a>
         <a href="https://java.atscript.dev/">Atscript for Java</a>
       </SectionHead>

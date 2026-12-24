@@ -15,7 +15,7 @@ const BOOKS = [
     <div class="inner split">
       <SectionHead
         title="Forms and tables included."
-        line="Atscript UI draws them from the model, in Vue and in React."
+        line="Atscript UI shows a form or a data table for your model, in Vue and in React. You don’t write the fields and columns by hand."
       >
         <a href="https://ui.atscript.dev/">See Atscript UI</a>
       </SectionHead>

@@ -29,8 +29,8 @@ const bars = ENGINES.map(([engine, name]) => ({
   <section>
     <div class="inner">
       <SectionHead
-        title="Bad data stops here."
-        line="Errors name their field. What passes is typed."
+        title="Reject bad data with clear errors."
+        line="Every model comes with a validator. It says which field is wrong and why, and TypeScript knows the type of the data that passes."
         more="/packages/typescript/validation-comparison"
         about="validation and how the speed was measured"
       />
@@ -47,10 +47,13 @@ const bars = ENGINES.map(([engine, name]) => ({
             <p><b>email</b> Invalid email format.</p>
             <p><b>name</b> Expected minimum length of 2 characters, got 1 characters</p>
           </div>
-          <div class="out good"><code>data is User</code></div>
+          <div class="out good">
+            <p>Passed. TypeScript now knows:</p>
+            <code>data is User</code>
+          </div>
         </div>
         <figure>
-          <figcaption>Valid orders checked per second</figcaption>
+          <figcaption>Valid orders checked per second (more is better)</figcaption>
           <dl>
             <div
               v-for="bar in bars"
@@ -61,7 +64,10 @@ const bars = ENGINES.map(([engine, name]) => ({
               <dd><i :style="{ width: bar.width }"></i>{{ bar.text }}</dd>
             </div>
           </dl>
-          <p>Measured on one laptop</p>
+          <p>
+            Compiled: the checks are generated as code for each model. In Atscript you turn this on
+            with one option. Measured on one laptop.
+          </p>
         </figure>
       </div>
     </div>
@@ -124,7 +130,7 @@ mark {
 }
 .out.good {
   display: grid;
-  place-items: center start;
+  gap: 6px;
   background: var(--db);
 }
 .out code {

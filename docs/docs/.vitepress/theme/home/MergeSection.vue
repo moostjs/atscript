@@ -31,8 +31,8 @@ const FILES = [
   <section>
     <div class="inner">
       <SectionHead
-        title="Three files become one."
-        line="A field is written once, with everything about it."
+        title="Stop describing a field three times."
+        line="Its database column, validation rule and form label stand together in one .as file, so there are no copies to keep in step."
         more="/packages/typescript/why-atscript"
         about="why Atscript"
       />

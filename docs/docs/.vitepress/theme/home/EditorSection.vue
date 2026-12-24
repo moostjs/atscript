@@ -8,8 +8,8 @@ import BadgeSpec from './snippets/spec.md'
   <section class="slant">
     <div class="inner">
       <SectionHead
-        title="Add words of your own."
-        line="Your annotations are checked and completed like the built-in ones."
+        title="Define your own annotations."
+        line="Annotations are the @ lines that say more about a field. Add your own, and the editor completes and checks them like the built-in ones."
         more="/packages/typescript/custom-annotations"
         about="annotations of your own"
       />

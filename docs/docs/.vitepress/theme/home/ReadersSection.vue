@@ -21,13 +21,13 @@ const READERS = [
     <div class="inner">
       <SectionHead
         title="One file, five results."
-        line="Pick one and see which lines it comes from."
+        line="One model becomes a TypeScript type, a validator, a database table, a JSON Schema and a form. Pick one to see which lines it uses."
         more="/packages/typescript/annotations"
         about="annotations"
       />
       <div class="stage show">
         <div class="model night">
-          <p class="file">user.as</p>
+          <p class="file">user.as <span>used by</span></p>
           <UserModel />
         </div>
         <fieldset>
@@ -109,6 +109,9 @@ const READERS = [
   background: var(--vp-c-bg);
 }
 .model .file {
+  display: flex;
+  justify-content: space-between;
+  padding-right: 16px;
   color: var(--vp-c-text-2);
 }
 .model :deep(pre) {

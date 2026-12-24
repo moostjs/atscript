@@ -18,8 +18,8 @@ const DATABASES = [
   <section class="slant night">
     <div class="inner">
       <SectionHead
-        title="The database follows the model."
-        line="Sync changes the tables. One class serves them over HTTP."
+        title="Database and REST API from the model."
+        line="With Atscript DB you add a field, run one command, and the table gets the column. One small class serves the table over HTTP."
         more="https://db.atscript.dev/"
         about="Atscript DB"
       />

@@ -10,8 +10,8 @@ import StartLinks from './StartLinks.vue'
         <p class="name">Atscript</p>
         <h1>Define your data once.</h1>
         <p class="line">
-          <span>Types, validation, database, API and UI</span>
-          <span>{{ ' ' }}from one <code>.as</code> file.</span>
+          Atscript is a language for data models. Types, validation, database tables, an API and
+          forms all come from one <code>.as</code> file.
         </p>
         <StartLinks />
       </div>
@@ -66,6 +66,7 @@ h1 {
   letter-spacing: -0.03em;
 }
 .line {
+  max-width: 32em;
   margin: 16px 0 0;
   color: var(--vp-c-text-2);
   font-size: 20px;
@@ -147,11 +148,6 @@ h1 {
 @media (prefers-reduced-motion: reduce) {
   .orbit {
     animation: none;
-  }
-}
-@media (min-width: 560px) {
-  .line span {
-    display: block;
   }
 }
 @media (min-width: 860px) {
