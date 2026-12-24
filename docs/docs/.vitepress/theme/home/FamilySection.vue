@@ -32,7 +32,7 @@ const SITES = [
 </script>
 
 <template>
-  <section>
+  <section class="slant">
     <div class="inner">
       <SectionHead
         title="Works well with Atscript."

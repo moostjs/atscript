@@ -59,7 +59,7 @@ const GROUPS: Array<[title: string, all: string, links: Link[]]> = [
 </script>
 
 <template>
-  <section>
+  <section class="slant">
     <div class="inner">
       <SectionHead title="What else you get." />
       <div class="groups show">

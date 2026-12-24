@@ -5,7 +5,7 @@ import BadgeSpec from './snippets/spec.md'
 </script>
 
 <template>
-  <section class="slant">
+  <section>
     <div class="inner">
       <SectionHead
         title="Define your own annotations."

@@ -50,6 +50,14 @@ html:not(.dark) .landing .night {
   /* The heading starts on the left, where the slant is 40px down. */
   padding-top: 78px;
 }
+/* Two of them in a row: the edge between is that of the second. */
+.landing .slant:has(+ .slant) {
+  margin-bottom: -40px;
+  padding-bottom: 94px;
+}
+.landing .slant:has(+ .slant)::before {
+  clip-path: polygon(0 40px, 100% 0, 100% 100%, 0 100%);
+}
 .landing .slant::before {
   content: '';
   position: absolute;

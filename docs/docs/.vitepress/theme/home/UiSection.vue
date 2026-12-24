@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import react from '../icons/react.svg'
+import vue from '../icons/vue.svg'
 import MockField from './MockField.vue'
 import SectionHead from './SectionHead.vue'
 
@@ -44,24 +46,8 @@ const BOOKS = [
           <MockField label="Price" value="9.90" />
           <span class="ui-btn">Submit</span>
         </div>
-        <svg class="vue" viewBox="0 0 261.76 226.69">
-          <path
-            fill="#41b883"
-            d="M161.096.001l-30.225 52.351L100.647.001H-.005l130.877 226.688L261.749.001z"
-          />
-          <path
-            fill="#34495e"
-            d="M161.096.001l-30.225 52.351L100.647.001H52.346l78.526 136.01L209.398.001z"
-          />
-        </svg>
-        <svg class="react" viewBox="-11.5 -10.232 23 20.463">
-          <circle r="2.05" fill="#087ea4" />
-          <g fill="none" stroke="#087ea4">
-            <ellipse rx="11" ry="4.2" />
-            <ellipse rx="11" ry="4.2" transform="rotate(60)" />
-            <ellipse rx="11" ry="4.2" transform="rotate(120)" />
-          </g>
-        </svg>
+        <img class="vue" :src="vue" alt="" />
+        <img class="react" :src="react" alt="" />
       </div>
     </div>
   </section>
@@ -88,7 +74,7 @@ const BOOKS = [
   width: min(86%, 270px);
   margin-top: -56px;
 }
-svg {
+img {
   position: absolute;
   bottom: 28px;
   left: 28px;
@@ -103,7 +89,7 @@ svg {
   left: 110px;
 }
 @media (max-width: 519px) {
-  svg {
+  img {
     bottom: 20px;
     left: 20px;
     width: 46px;

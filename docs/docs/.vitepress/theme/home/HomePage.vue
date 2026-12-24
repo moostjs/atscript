@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import CoverageSection from './CoverageSection.vue'
 import DatabaseSection from './DatabaseSection.vue'
+import DemoSection from './DemoSection.vue'
 import EditorSection from './EditorSection.vue'
 import FamilySection from './FamilySection.vue'
 import HeroSection from './HeroSection.vue'
@@ -24,6 +25,7 @@ import './mock.css'
     <ValidationSection />
     <DatabaseSection />
     <UiSection />
+    <DemoSection />
     <EditorSection />
     <CoverageSection />
     <SkillSection />
