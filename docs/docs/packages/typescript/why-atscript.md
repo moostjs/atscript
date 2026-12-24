@@ -88,7 +88,8 @@ if (validator.validate(input, true)) {
 - TypeScript types with runtime metadata
 - Runtime validation from the same model
 - JSON Schema export
-- A clear path into DB integrations and other model-driven tooling
+- Tables, relations and REST endpoints from the same model, with [Atscript DB](https://db.atscript.dev)
+- Forms, tables and workflows in Vue or React, with [Atscript UI](https://ui.atscript.dev)
 
 ## What It Does Not Force You To Learn Up Front
 

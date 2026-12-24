@@ -6,12 +6,7 @@ const todayItems = [
     icon: 'typescript',
     title: 'TypeScript plugin',
     desc: 'Full code generation, runtime validation, metadata export, and JSON Schema.',
-    chips: [
-      'asc CLI',
-      'Validator',
-      'JSON Schema',
-      'unplugin-atscript',
-    ],
+    chips: ['asc CLI', 'Validator', 'JSON Schema', 'unplugin-atscript'],
     href: '/packages/typescript/',
   },
   {
@@ -39,7 +34,7 @@ const todayItems = [
   {
     icon: 'atscriptUi',
     title: 'Atscript UI',
-    desc: 'Forms, smart tables, and multi-step HTTP workflow flows — rendered straight from .as annotations. Vue 3 today, framework-agnostic core.',
+    desc: 'Forms, smart tables, and multi-step HTTP workflow flows — rendered straight from .as annotations, in Vue 3 and React 19.',
     chips: ['Forms', 'Tables', 'Workflows', 'Styling'],
     href: 'https://ui.atscript.dev/',
     accent: true,
@@ -58,7 +53,7 @@ const plannedItems = [
   {
     icon: 'framework',
     title: 'More UI framework adapters',
-    desc: 'React and Svelte renderers on top of the framework-agnostic @atscript/ui core.',
+    desc: 'Svelte and others, after Vue and React, on top of the framework-agnostic @atscript/ui core.',
   },
   {
     icon: 'language',

@@ -17,7 +17,8 @@ If you are evaluating Atscript for the first time, read these in order:
 - Generate TypeScript types and runtime metadata
 - Validate data from the same model
 - Export JSON Schema
-- Feed the same model into DB integrations
+- Feed the same model into a [database and a REST API](https://db.atscript.dev)
+- Render [forms, tables and workflows](https://ui.atscript.dev) from it, in Vue or React
 
 ## Recommended Learning Path
 

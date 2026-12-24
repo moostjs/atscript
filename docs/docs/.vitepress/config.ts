@@ -18,6 +18,9 @@ const inlineFragments = (content: string) =>
     (_, file: string) => readFileSync(new URL(file, FRAGMENTS), 'utf8').trim()
   )
 
+const DESCRIPTION =
+  'Define your data once, in an .as file: TypeScript and Java types, validation, database tables, REST endpoints, forms and tables come from it.'
+
 const atscriptGrammar = {
   name: 'atscript',
   scopeName: 'source.atscript',
@@ -303,14 +306,22 @@ export default defineConfig({
   sitemap: { hostname: 'https://atscript.dev' },
   // One address per page for search engines: the same as in the sitemap.
   transformHead: ({ pageData }) => {
-    if (pageData.isNotFound) return []
+    if (pageData.isNotFound) {
+      return []
+    }
     const path = pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
-    return [['link', { rel: 'canonical', href: `https://atscript.dev/${path}` }]]
+    const url = `https://atscript.dev/${path}`
+    // (what a link to the page shows elsewhere)
+    return [
+      ['link', { rel: 'canonical', href: url }],
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { property: 'og:title', content: pageData.title || 'Atscript' }],
+      ['meta', { property: 'og:description', content: pageData.description || DESCRIPTION }],
+    ]
   },
 
   title: 'Atscript',
-  description:
-    'Define your models once — get TypeScript or Java types, runtime validation, and DB metadata from a single .as model',
+  description: DESCRIPTION,
   lang: 'en-US',
   lastUpdated: true,
   cleanUrls: true,
@@ -331,18 +342,10 @@ export default defineConfig({
 
   head: [
     ['link', { rel: 'icon', href: '/logo.svg' }],
-    ['meta', { name: 'theme-color', content: '#3c8772' }],
+    ['meta', { name: 'theme-color', content: '#471aec' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:title', content: 'Atscript — Define Your Data Once' }],
+    ['meta', { property: 'og:site_name', content: 'Atscript' }],
     ['script', { async: '', src: 'https://scripts.simpleanalyticscdn.com/latest.js' }],
-    [
-      'meta',
-      {
-        property: 'og:description',
-        content:
-          'Define your models once — get TypeScript or Java types, runtime validation, and DB metadata from a single .as model',
-      },
-    ],
   ],
 
   markdown: {
@@ -359,12 +362,8 @@ export default defineConfig({
     nav: [
       { text: 'TypeScript', link: '/packages/typescript/' },
       { text: 'Java', link: 'https://java.atscript.dev/' },
-      { text: 'VSCode', link: '/packages/vscode/' },
-      { text: 'Moost Validator', link: '/packages/moost-validator/' },
-      {
-        text: 'Plugin Dev (Early)',
-        items: [{ text: 'Creating a Plugin (Early)', link: '/plugin-development/' }],
-      },
+      { text: 'VS Code', link: '/packages/vscode/' },
+      { text: 'Plugins', link: '/plugin-development/' },
       {
         text: 'Ecosystem',
         items: [
@@ -374,6 +373,7 @@ export default defineConfig({
           { text: 'Atscript UI', link: 'https://ui.atscript.dev/' },
           { text: 'Atscript OData', link: 'https://odata.atscript.dev/' },
           { text: 'Moost', link: 'https://moost.org/' },
+          { text: 'Moost Validator', link: '/packages/moost-validator/' },
           { text: 'Aooth', link: 'https://aooth.moost.org/' },
         ],
       },
