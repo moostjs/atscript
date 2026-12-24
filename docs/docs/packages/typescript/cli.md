@@ -185,7 +185,9 @@ When a run is applied but leaves entries with errors — a statement the databas
 
 ### Pending work in safe mode
 
-With `--safe`, changes safe mode skips (a column type change that needs a table rebuild, for example) stay pending. Such a run prints `Schema synced — work skipped in safe mode is still pending; a run without --safe applies it.` instead of the success line, lists the skipped changes as `— skipped (safe mode)`, and exits `0`. Run without `--safe` to apply them; until then a run with `--safe` answers `Schema is up to date.`
+With `--safe`, changes safe mode skips (a column type change that needs a table rebuild, for example) stay pending. Such a run prints `Schema synced — work skipped in safe mode is still pending; a run without --safe applies it.` instead of the success line, lists the skipped changes as `— skipped (safe mode)`, and exits `0`. Run without `--safe` to apply them; until then a run with `--safe` answers `Nothing to do — work skipped in safe mode is still pending; a run without --safe applies it.`
+
+A removed table or view that `--safe` kept is dropped by the next run that changes the schema, or by a run with `--force`. A run without `--safe` that has nothing else to do lists it and answers `Nothing to do — the tables and views to drop were kept by --safe; the next schema change drops them, or --force.`
 
 See the [Schema Sync guide](https://db.atscript.dev/sync/) for full documentation.
 

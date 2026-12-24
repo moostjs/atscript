@@ -32,8 +32,11 @@ const BANNER = DYE_COLORS.cyan(`
 
 `)
 
-const PENDING_HEADING =
-  'Schema synced — work skipped in safe mode is still pending; a run without --safe applies it.'
+const PENDING_NOTE = 'work skipped in safe mode is still pending; a run without --safe applies it.'
+
+/** A removed table or view stays tracked after a safe run, but does not make a run execute. */
+const KEPT_NOTE =
+  'the tables and views to drop were kept by --safe; the next schema change drops them, or --force.'
 
 const PLAN_HEADER = [
   '',
@@ -108,7 +111,15 @@ export class DbSyncPrinter {
   }
 
   planUpToDate(plan: TSyncPlan) {
-    this.log(`${this.colors.green(this.colors.bold('Schema is up to date.'))}\n`)
+    const c = this.colors
+    const note = plan.entries.some(e => e.pending)
+      ? PENDING_NOTE
+      : plan.entries.some(e => e.status === 'drop') && KEPT_NOTE
+    this.log(
+      note
+        ? `${c.yellow(c.bold(`Nothing to do — ${note}`))}\n`
+        : `${c.green(c.bold('Schema is up to date.'))}\n`
+    )
     this.printGrouped(plan.entries, 'plan')
     this.log('')
   }
@@ -129,7 +140,7 @@ export class DbSyncPrinter {
     if (errored > 0) {
       this.log(c.red(c.bold(failedMessage(result))))
     } else if (pending) {
-      this.log(c.yellow(c.bold(PENDING_HEADING)))
+      this.log(c.yellow(c.bold(`Schema synced — ${PENDING_NOTE}`)))
     } else {
       this.log(`${c.green(c.bold('Schema synced successfully.'))} Hash: ${result.schemaHash}`)
     }

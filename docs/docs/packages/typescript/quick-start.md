@@ -160,15 +160,15 @@ For a project that a bundler builds, this `tsconfig.json` is enough:
 ```json
 {
   "compilerOptions": {
+    "target": "es2022",
     "module": "esnext",
-    "moduleResolution": "bundler",
-    "skipLibCheck": true
+    "moduleResolution": "bundler"
   },
   "include": ["src/**/*"]
 }
 ```
 
-`include` covers the generated `.d.ts` files in `src`. `skipLibCheck` is needed: each of them refers to its `.as` file, which TypeScript itself cannot read.
+`include` covers the generated `.d.ts` files in `src`.
 
 Use `./user.as.js` when you want to run the generated JavaScript directly without a bundler. Use `./user.as` in TypeScript source once the declaration file exists and your app build knows how to compile the `.as` runtime file.
 

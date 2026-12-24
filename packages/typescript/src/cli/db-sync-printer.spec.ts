@@ -1,5 +1,5 @@
 import { SyncEntry } from '@atscript/db/sync'
-import type { TSyncPlan, TSyncResult } from '@atscript/db/sync'
+import type { TSyncEntryInit, TSyncPlan, TSyncResult } from '@atscript/db/sync'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { DbSyncPrinter, failedMessage, planFlags } from './db-sync-printer'
@@ -188,6 +188,33 @@ describe('DbSyncPrinter applied run', () => {
     expect(out).not.toContain('successfully')
     expect(out).not.toContain('abc123')
     expect(out).toContain('users')
+  })
+})
+
+describe('DbSyncPrinter.planUpToDate', () => {
+  const heading = (init: Partial<TSyncEntryInit> = {}) => {
+    const lines = capture()
+    const entry = new SyncEntry({ name: 'users', status: 'in-sync', ...init })
+    new DbSyncPrinter().planUpToDate({ status: 'up-to-date', schemaHash: 'abc', entries: [entry] })
+    return lines.join('\n')
+  }
+
+  it('says "up to date" only when no work is pending', () => {
+    expect(heading()).toContain('Schema is up to date.')
+    // A safe run left the drop out: a later safe run has nothing to do, one without --safe has.
+    const out = heading({ skipped: ['drop-columns'] })
+    expect(out).toContain(
+      'Nothing to do — work skipped in safe mode is still pending; a run without --safe applies it.'
+    )
+    expect(out).not.toContain('up to date')
+  })
+
+  it('says why a listed table is not dropped', () => {
+    const out = heading({ status: 'drop' })
+    expect(out).toContain(
+      'Nothing to do — the tables and views to drop were kept by --safe; the next schema change drops them, or --force.'
+    )
+    expect(out).not.toContain('up to date')
   })
 })
 

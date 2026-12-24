@@ -193,14 +193,9 @@ Your `tsconfig.json` has to include it. With `rootDir: 'src'`, `src/**/*` does:
 
 ```json
 {
-  "compilerOptions": {
-    "skipLibCheck": true
-  },
   "include": ["src/**/*"]
 }
 ```
-
-`skipLibCheck` is needed: every generated `.as.d.ts` refers to its `.as` file, which TypeScript itself cannot read.
 
 ::: warning Re-generate after config changes
 Run `npx asc -f dts` whenever you change your `atscript.config` — for example, after adding plugins, custom annotations, or new primitives. This regenerates `atscript.d.ts` so that your IDE picks up the updated annotation types and semantic tags. Without this step, you may see incorrect IntelliSense or missing type information when working with `.metadata` and `.type.tags`.

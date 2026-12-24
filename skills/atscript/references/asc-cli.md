@@ -66,7 +66,7 @@ CI-grade plan output (all plan-only — never apply):
 
 **Failed runs**. A run that was applied but left entries with errors (a statement the database rejected; `status: "failed"`) prints every entry, the failed ones as `✗ <name> — error` + errors, under `Schema sync failed for N entries — the schema hash was not stored.` (never `Schema synced successfully.` or a hash), then `Schema sync failed for N entries — see above; the schema hash was not stored.` → exit `1`. The next run plans the remaining changes again. Exception: an errored external view alone is advisory — hash stored, both messages end at `N entries.` / `see above.`, still exit `1`.
 
-**Safe-mode pending work**. `--safe` skips some changes (`— skipped (safe mode)`); they stay pending, so the run prints `Schema synced — work skipped in safe mode is still pending; a run without --safe applies it.` instead of the success line and hash → exit `0`. Apply them without `--safe`; until then a `--safe` run is up to date.
+**Safe-mode pending work**. `--safe` skips some changes (`— skipped (safe mode)`); they stay pending, so the run prints `Schema synced — work skipped in safe mode is still pending; a run without --safe applies it.` instead of the success line and hash → exit `0`. Apply them without `--safe`; until then a `--safe` run applies nothing and answers `Nothing to do — work skipped in safe mode is still pending; …`. A removed TABLE/VIEW kept by `--safe` is dropped by the next schema change or `--force`, not by a plain run without `--safe` (`Nothing to do — the tables and views to drop were kept by --safe; …`).
 
 Full sync semantics → https://db.atscript.dev/sync/. Don't document DB-schema behavior here — it lives in the `atscript-db` skill/docs.
 
