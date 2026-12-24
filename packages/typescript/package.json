@@ -67,8 +67,8 @@
     "test": "vitest"
   },
   "dependencies": {
-    "@moostjs/event-cli": "^0.7.27",
-    "moost": "^0.7.27"
+    "@moostjs/event-cli": "^0.7.29",
+    "moost": "^0.7.29"
   },
   "devDependencies": {
     "@atscript/db": "^0.1.231",
