@@ -3,12 +3,20 @@ import { pathToFileURL } from 'node:url'
 import path from 'path'
 
 import type {
+  AtscriptDoc,
+  BuildRepo,
   TAtscriptConfig,
   TAtscriptConfigOutput,
   TDbConfigDeclarative,
   TOutput,
 } from '@atscript/core'
-import { DB_ENTITY_ANNOTATIONS, build, fileUriToPath } from '@atscript/core'
+import {
+  DB_ENTITY_ANNOTATIONS,
+  build,
+  fileUriToPath,
+  isBareId,
+  isBareSpecifier,
+} from '@atscript/core'
 
 import { tsPlugin } from '../plugin'
 import { isAnnotatedType } from '../runtime/annotated-type'
@@ -30,6 +38,11 @@ export interface TDbModelsResult {
   diagnostics: TDiagnosticsSummary
   /** How many models were contributed by `config.models`. */
   packaged: number
+  /**
+   * Tables and views declared in the packages the models import, but not part of the inventory:
+   * the sync does not manage them, and one it managed before is planned as a drop.
+   */
+  unmanaged: string[]
   /** Whatever `config.models` threw, if it threw. */
   modelsError?: unknown
 }
@@ -61,24 +74,33 @@ export async function loadDbModels(options: TLoadDbModelsOptions): Promise<TDbMo
 
   const diagnostics = await collectDiagnostics(builder)
   if (diagnostics.errors > 0) {
-    return { types: [], failures: [], diagnostics, packaged: 0 }
+    return { types: [], failures: [], diagnostics, packaged: 0, unmanaged: [] }
   }
 
   const outputs = await builder.generate(buildConfig as TAtscriptConfigOutput)
-  const { types, failures } = await importGeneratedModules(outputs, rootDir, cwd)
+  const { types, failures, declared } = await inTempDir(cwd, async tmpDir => {
+    const modules = toModules(outputs)
+    const packaged = await compilePackagedModules(modules, { builder, config: buildConfig, tmpDir })
+    return importGeneratedModules(modules, packaged, rootDir, tmpDir)
+  })
 
-  const result: TDbModelsResult = { types, failures, diagnostics, packaged: 0 }
-  if (failures.length > 0 || !config.models) {
+  const result: TDbModelsResult = { types, failures, diagnostics, packaged: 0, unmanaged: [] }
+  if (failures.length > 0) {
     return result
   }
 
-  try {
-    const models = flattenModels(await config.models())
-    types.push(...models)
-    result.packaged = models.length
-  } catch (error) {
-    result.modelsError = error
+  if (config.models) {
+    try {
+      const models = flattenModels(await config.models())
+      types.push(...models)
+      result.packaged = models.length
+    } catch (error) {
+      result.modelsError = error
+    }
   }
+
+  const managed = new Set(types.map(entityName))
+  result.unmanaged = [...new Set(declared.map(entityName))].filter(name => !managed.has(name))
 
   return result
 }
@@ -123,26 +145,14 @@ function toBuildConfig(config: TAtscriptConfig): TAtscriptConfig {
   return buildConfig
 }
 
-interface TGeneratedFile {
-  abs: string
-  rel: string
+/** The name of a table or a view (of a view declared without one: its type's). */
+function entityName(type: TAtscriptAnnotatedType): string {
+  const name = type.metadata.get('db.table') ?? type.metadata.get('db.view')
+  return typeof name === 'string' && name ? name : (type.id ?? '?')
 }
 
-async function importGeneratedModules(
-  outputs: TOutput[],
-  rootDir: string,
-  cwd: string
-): Promise<{ types: TAtscriptAnnotatedType[]; failures: TDbModelFailure[] }> {
-  const modules = outputs
-    .filter(o => o.fileName.endsWith('.js'))
-    .map(o => ({
-      srcDir: path.dirname(fileUriToPath(o.source)),
-      fileName: o.fileName.replace(/\.js$/, '.mjs'),
-      content: o.content,
-    }))
-  const base = commonAncestor([rootDir, ...modules.map(m => m.srcDir)])
-
-  // Under cwd so bare specifiers resolve through node_modules
+/** Runs `fn` with a temp directory under `cwd`: bare specifiers resolve through its node_modules. */
+async function inTempDir<T>(cwd: string, fn: (tmpDir: string) => Promise<T>): Promise<T> {
   const tmpDir = mkdtempSync(path.join(cwd, '.atscript-db-sync-'))
   const cleanup = () => {
     try {
@@ -150,38 +160,206 @@ async function importGeneratedModules(
     } catch {}
   }
   process.on('exit', cleanup)
-
   try {
-    const files: TGeneratedFile[] = []
-    const dirs = new Set<string>()
-    for (const m of modules) {
-      const rel = path.join(path.relative(base, m.srcDir), m.fileName)
-      const abs = path.join(tmpDir, rel)
-      const dir = path.dirname(abs)
-      if (!dirs.has(dir)) {
-        dirs.add(dir)
-        mkdirSync(dir, { recursive: true })
-      }
-      writeFileSync(abs, m.content)
-      files.push({ abs, rel })
-    }
-
-    const types: TAtscriptAnnotatedType[] = []
-    const failures: TDbModelFailure[] = []
-    const seen = new Set<unknown>()
-    for (const file of files) {
-      try {
-        const mod: unknown = await import(/* @vite-ignore */ pathToFileURL(file.abs).href)
-        walkModels(mod, types, seen)
-      } catch (error) {
-        failures.push({ file: file.rel, error })
-      }
-    }
-    return { types, failures }
+    return await fn(tmpDir)
   } finally {
     cleanup()
     process.off('exit', cleanup)
   }
+}
+
+interface TModule {
+  /** Path of the `.as` file. */
+  source: string
+  srcDir: string
+  fileName: string
+  content: string
+  /** The imports to point at another module of the temp directory, by specifier as written. */
+  links: Map<string, TModule>
+}
+
+function toModules(outputs: TOutput[]): TModule[] {
+  return outputs
+    .filter(o => o.fileName.endsWith('.js'))
+    .map(o => {
+      const source = fileUriToPath(o.source)
+      return {
+        source,
+        srcDir: path.dirname(source),
+        fileName: o.fileName.replace(/\.js$/, '.mjs'),
+        content: o.content,
+        links: new Map(),
+      }
+    })
+}
+
+/** What a relative `.as` import of this module names (a document may have further `.js` outputs). */
+function moduleKey(m: TModule): string {
+  return path.join(m.srcDir, m.fileName.replace(/\.mjs$/, ''))
+}
+
+/** The module specifier of an import statement of a generated module. */
+const IMPORT_FROM = /^(import\b[^"\n]*)"([^"\n]+)"/gm
+
+/**
+ * Compiles the `.as` files of packages the modules import, when Node has no JavaScript to load for
+ * the import: a package may ship its models as `.as` files only, for the bundler of the app to
+ * compile. A package that offers JavaScript is loaded as it is (`config.models` may load the same).
+ *
+ * Fills `links` of every module; returns the modules added (they are not part of the inventory).
+ */
+async function compilePackagedModules(
+  modules: TModule[],
+  { builder, config, tmpDir }: { builder: BuildRepo; config: TAtscriptConfig; tmpDir: string }
+): Promise<TModule[]> {
+  const byKey = new Map(modules.map(m => [moduleKey(m), m]))
+  const resolveLikeNode = await nodeResolver(tmpDir)
+  const docs = new Map<string, AtscriptDoc>()
+  for (const { source } of modules) {
+    const doc = builder.getDoc(pathToFileURL(source).href)
+    for (const d of doc ? [doc, ...doc.transitive('dependencies')] : []) {
+      docs.set(fileUriToPath(d.id), d)
+    }
+  }
+  // The files reached through a package: a module may import one by its relative path too (a type
+  // the package's model takes from another file of the package). Any other file a module imports
+  // but `include` leaves out stays missing, and is reported.
+  const reached = new Set<string>()
+  for (const doc of docs.values()) {
+    for (const [placeholder, id] of doc.resolvedImports) {
+      const target = isBareId(placeholder) ? doc.dependenciesMap.get(id) : undefined
+      for (const d of target ? [target, ...target.transitive('dependencies')] : []) {
+        reached.add(fileUriToPath(d.id))
+      }
+    }
+  }
+
+  const packaged: TModule[] = []
+  const compile = async (source: string) => {
+    const doc = docs.get(source)
+    const outputs = doc ? await builder.generate(config as TAtscriptConfigOutput, [doc]) : []
+    for (const m of toModules(outputs)) {
+      byKey.set(moduleKey(m), m)
+      packaged.push(m)
+    }
+  }
+
+  // (`packaged` grows while it is walked: what a packaged module imports is compiled too)
+  for (const list of [modules, packaged]) {
+    for (const m of list) {
+      for (const [, , specifier] of m.content.matchAll(IMPORT_FROM)) {
+        const source = isBareSpecifier(specifier)
+          ? packagedSource(specifier, docs.get(m.source), resolveLikeNode)
+          : path.resolve(m.srcDir, specifier.replace(/\.mjs$/, ''))
+        if (source === undefined) {
+          continue
+        }
+        if (!byKey.has(source) && reached.has(source)) {
+          await compile(source)
+        }
+        const target = byKey.get(source)
+        if (target) {
+          m.links.set(specifier, target)
+        }
+      }
+    }
+  }
+  return packaged
+}
+
+/** Resolves a bare specifier as an import statement in the temp directory does. */
+async function nodeResolver(tmpDir: string): Promise<(specifier: string) => string> {
+  const probe = path.join(tmpDir, '.resolve.mjs')
+  writeFileSync(probe, 'export const resolve = specifier => import.meta.resolve(specifier)\n')
+  const { resolve } = await import(/* @vite-ignore */ pathToFileURL(probe).href)
+  return resolve
+}
+
+/**
+ * The `.as` file a bare specifier of a generated module names, when Node finds no JavaScript for it.
+ * The specifier is written in the module's document, or in one it imports (directly or not).
+ */
+function packagedSource(
+  specifier: string,
+  doc: AtscriptDoc | undefined,
+  resolveLikeNode: (specifier: string) => string
+): string | undefined {
+  try {
+    if (!resolveLikeNode(specifier).endsWith('.as')) {
+      return undefined
+    }
+  } catch {
+    // (not exported to Node, or installed for the importing package only)
+  }
+  for (const d of doc ? [doc, ...doc.transitive('dependencies')] : []) {
+    const id = d.resolvedImports.get(`bare:${specifier}`)
+    if (id !== undefined) {
+      return fileUriToPath(id)
+    }
+  }
+  return undefined
+}
+
+interface TGeneratedFile {
+  abs: string
+  rel: string
+}
+
+async function importGeneratedModules(
+  modules: TModule[],
+  packaged: TModule[],
+  rootDir: string,
+  tmpDir: string
+): Promise<{
+  types: TAtscriptAnnotatedType[]
+  failures: TDbModelFailure[]
+  /** The models the packaged modules declare. */
+  declared: TAtscriptAnnotatedType[]
+}> {
+  const base = commonAncestor([rootDir, ...modules.map(m => m.srcDir)])
+  const place = new Map(
+    modules.map(m => [m, path.join(path.relative(base, m.srcDir), m.fileName)] as const)
+  )
+  if (packaged.length > 0) {
+    const packagedBase = commonAncestor(packaged.map(m => m.srcDir))
+    for (const m of packaged) {
+      // (no `node_modules` in the temp directory: Node would look for packages in it)
+      const dirs = path.relative(packagedBase, m.srcDir).split(path.sep)
+      const dir = dirs.map(d => (d === 'node_modules' ? '_modules' : d)).join(path.sep)
+      place.set(m, path.join('.packages', dir, m.fileName))
+    }
+  }
+
+  const files = new Map<TModule, TGeneratedFile>()
+  for (const [m, rel] of place) {
+    const abs = path.join(tmpDir, rel)
+    mkdirSync(path.dirname(abs), { recursive: true })
+    const content = m.content.replace(IMPORT_FROM, (line, head: string, specifier: string) => {
+      const target = m.links.get(specifier)
+      return target ? `${head}"${pathToFileURL(path.join(tmpDir, place.get(target)!)).href}"` : line
+    })
+    writeFileSync(abs, content)
+    files.set(m, { abs, rel })
+  }
+
+  const failures: TDbModelFailure[] = []
+  const load = async (list: TModule[]) => {
+    const found: TAtscriptAnnotatedType[] = []
+    const seen = new Set<unknown>()
+    for (const m of list) {
+      const { abs, rel } = files.get(m)!
+      try {
+        const mod: unknown = await import(/* @vite-ignore */ pathToFileURL(abs).href)
+        walkModels(mod, found, seen)
+      } catch (error) {
+        failures.push({ file: rel, error })
+      }
+    }
+    return found
+  }
+  const types = await load(modules)
+  // (a packaged module that cannot be loaded fails the module importing it, reported above)
+  return { types, failures, declared: failures.length > 0 ? [] : await load(packaged) }
 }
 
 /**

@@ -120,6 +120,8 @@ A sync plan is a diff between your `.as` models and the live schema — so a mod
 
 3. **Nested directories are preserved.** Models compiled for the sync keep their source layout, so `models/order.as` importing `../shared/money.as` resolves, and two `.as` files with the same basename in different folders do not overwrite each other.
 
+4. **Models may extend a type of a package.** A package that ships its `.as` files only (its export for Node is the `.as` file) is compiled along with your models; one that offers JavaScript to Node is loaded as it is. A table declared in such a compiled package is not part of the inventory unless you [add it](#models-that-ship-inside-packages); the command names the ones it leaves out.
+
 The temp directory used for the compiled models is created under the project root (so bare imports resolve through your `node_modules`) and removed when the command finishes — including when it aborts.
 
 ### Models that ship inside packages
@@ -131,6 +133,14 @@ export default defineConfig({
   // ...
   models: () => import('some-package/models'),
 })
+```
+
+The callback runs in Node, so the package must offer JavaScript. For a package that ships its `.as` files only, re-export the model from an `.as` file of your project instead:
+
+```atscript
+import { PackagedModel } from 'some-package/models'
+
+export annotate PackagedModel {}
 ```
 
 The callback may return an array of annotated types, a module namespace object, or any nesting of the two; every export carrying `@db.table`, `@db.view` or `@db.view.for` is added to the inventory and deduplicated by identity. The CLI reports `Loaded N packaged model(s) from config.models`. If the callback throws, the error is printed and the command exits `1` — same rule: never plan from a partial inventory.

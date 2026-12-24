@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import path from 'path'
 
 import type { TAtscriptConfig, TDbConfigDeclarative } from '@atscript/core'
+import type { DbSpace } from '@atscript/db'
 import type { SchemaSync } from '@atscript/db/sync'
 import { Cli, CliOption, CliExample } from '@moostjs/event-cli'
 import type { TConsoleBase } from 'moost'
@@ -15,6 +16,16 @@ import type { TAtscriptAnnotatedType } from '../runtime/annotated-type'
 import { getConfig } from './config'
 import { errorMessage, loadDbModels } from './db-sync-models'
 import { DbSyncPrinter, failedMessage, planFlags, resultFlags } from './db-sync-printer'
+
+interface TDbSyncFlags {
+  yes?: boolean
+  force?: boolean
+  safe?: boolean
+  dryRun?: boolean
+  check?: boolean
+  format?: string
+  out?: string
+}
 
 @Controller()
 export class DbSyncController {
@@ -124,6 +135,20 @@ export class DbSyncController {
 
     const dbSpace = await this.resolveDbSpace(config.db)
 
+    try {
+      await this.planAndApply(dbSpace, dbTypes, { yes, force, safe, dryRun, check, format, out })
+    } finally {
+      await this.release(dbSpace, typeof config.db === 'function')
+    }
+  }
+
+  // ── Private helpers ────────────────────────────────────────────────
+
+  private async planAndApply(
+    dbSpace: DbSpace,
+    dbTypes: TAtscriptAnnotatedType[],
+    { yes, force, safe, dryRun, check, format, out }: TDbSyncFlags
+  ) {
     const { SchemaSync } = (await this.importFromCwd(
       '@atscript/db/sync',
       true
@@ -203,7 +228,21 @@ export class DbSyncController {
     this.printer.result(await this.runSync(sync, dbTypes, safe))
   }
 
-  // ── Private helpers ────────────────────────────────────────────────
+  /**
+   * Closes the connections of the space, which would keep the process running. A `db` callback may
+   * have opened its own client, which the space does not know of: the process ends once its output
+   * is written.
+   */
+  private async release(dbSpace: DbSpace, fromCallback: boolean) {
+    try {
+      await dbSpace.close()
+    } catch (error) {
+      this.logger.warn(`Could not close the database: ${errorMessage(error)}`)
+    }
+    if (fromCallback) {
+      process.stdout.write('', () => process.exit())
+    }
+  }
 
   /**
    * Applies the sync and returns a successful result. A refused run (`status: 'refused'`)
@@ -260,6 +299,13 @@ export class DbSyncController {
 
     if (result.packaged > 0) {
       this.info(`Loaded ${result.packaged} packaged model(s) from config.models`)
+    }
+
+    if (result.unmanaged.length > 0) {
+      this.info(
+        `Not managed by this sync, declared in a package: ${result.unmanaged.join(', ')} ` +
+          `(re-export a model from an .as file of the project to include it)`
+      )
     }
 
     return result.types

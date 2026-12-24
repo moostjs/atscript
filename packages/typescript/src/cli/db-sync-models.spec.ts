@@ -40,6 +40,15 @@ function table(name: string, iface: string): string {
   return `@db.table "${name}"\nexport interface ${iface} {\n  @meta.id\n  id: string\n}\n`
 }
 
+function base(name: string): string {
+  return `export interface ${name} {\n  @meta.id\n  id: string\n  name: string\n}\n`
+}
+
+/** The package.json of a package with these `exports`. */
+function pkg(name: string, exports: Record<string, unknown>): string {
+  return JSON.stringify({ name, version: '1.0.0', type: 'module', exports })
+}
+
 function ids(types: TAtscriptAnnotatedType[]): string[] {
   return types.map(t => t.id ?? '?').sort()
 }
@@ -95,6 +104,124 @@ describe('loadDbModels — source tree layout', () => {
     expect(result.diagnostics.errors).toBe(0)
     expect(result.failures).toEqual([])
     expect(ids(result.types)).toEqual(['A', 'B'])
+  })
+})
+
+describe('loadDbModels — models of a package', () => {
+  const user = `import { Base } from "@acme/users/model"\n\n@db.table "users"\nexport interface User extends Base {\n  age: number\n}\n`
+
+  it('compiles a packaged model whose export for Node is the .as file', async () => {
+    const root = makeProject({
+      'models/user.as': user,
+      'node_modules/@acme/users/package.json': pkg('@acme/users', {
+        './model': './src/model.as',
+        './model.as': './src/model.as',
+      }),
+      'node_modules/@acme/users/src/model.as': base('Base'),
+    })
+
+    const result = await loadDbModels({ config: makeConfig(root), cwd: root })
+
+    expect(result.diagnostics.errors).toBe(0)
+    expect(result.failures).toEqual([])
+    expect(ids(result.types)).toEqual(['User'])
+    const props = (result.types[0].type as unknown as { props: Map<string, unknown> }).props
+    expect([...props.keys()].sort()).toEqual(['age', 'id', 'name'])
+  })
+
+  it('compiles what the packaged model imports, from its package and from another', async () => {
+    const root = makeProject({
+      'models/user.as': user,
+      'node_modules/@acme/users/package.json': pkg('@acme/users', {
+        './model.as': './src/model.as',
+      }),
+      'node_modules/@acme/users/src/model.as': `import { Named } from "../shared/named"\nimport { Dated } from "dates/dated"\n\nexport interface Base extends Named, Dated {\n  @meta.id\n  id: string\n}\n`,
+      'node_modules/@acme/users/shared/named.as': 'export interface Named {\n  name: string\n}\n',
+      // installed for the package only
+      'node_modules/@acme/users/node_modules/dates/package.json': pkg('dates', {
+        './*.as': './*.as',
+      }),
+      'node_modules/@acme/users/node_modules/dates/dated.as':
+        'export interface Dated {\n  createdAt: number\n}\n',
+    })
+
+    const result = await loadDbModels({ config: makeConfig(root), cwd: root })
+
+    expect(result.diagnostics.errors).toBe(0)
+    expect(result.failures).toEqual([])
+    const props = (result.types[0].type as unknown as { props: Map<string, unknown> }).props
+    expect([...props.keys()].sort()).toEqual(['age', 'createdAt', 'id', 'name'])
+  })
+
+  it('leaves the tables of the package out of the inventory', async () => {
+    const root = makeProject({
+      'models/order.as': `import { Customer } from "@acme/users/model"\n\n@db.table "orders"\nexport interface Order {\n  @meta.id\n  id: string\n  @db.rel.FK\n  customerId: Customer.id\n}\n`,
+      'node_modules/@acme/users/package.json': pkg('@acme/users', {
+        './model.as': './model.as',
+      }),
+      'node_modules/@acme/users/model.as': table('customers', 'Customer'),
+    })
+
+    const result = await loadDbModels({ config: makeConfig(root), cwd: root })
+
+    expect(result.diagnostics.errors).toBe(0)
+    expect(result.failures).toEqual([])
+    expect(ids(result.types)).toEqual(['Order'])
+    expect(result.unmanaged).toEqual(['customers'])
+  })
+
+  it('takes in a table of the package that the project exports again', async () => {
+    const root = makeProject({
+      'models/customer.as': `import { Customer } from "@acme/users/model"\n\nexport annotate Customer {}\n`,
+      'node_modules/@acme/users/package.json': pkg('@acme/users', {
+        './model.as': './model.as',
+      }),
+      'node_modules/@acme/users/model.as': table('customers', 'Customer'),
+    })
+
+    const result = await loadDbModels({ config: makeConfig(root), cwd: root })
+
+    expect(result.failures).toEqual([])
+    expect(result.types.map(t => t.metadata.get('db.table'))).toEqual(['customers'])
+    expect(result.unmanaged).toEqual([])
+  })
+
+  it('follows a relative import to the generated module when a plugin writes a second file', async () => {
+    const root = makeProject({
+      'shared/b.as': base('B'),
+      'models/a.as': `import { B } from "../shared/b"\n\n@db.table "ays"\nexport interface A extends B {\n  age: number\n}\n`,
+    })
+    const second = {
+      name: 'second',
+      render: (doc: { name: string }) => [
+        { fileName: `${doc.name}.meta.js`, content: 'export const meta = 1\n' },
+      ],
+    }
+
+    const result = await loadDbModels({
+      config: makeConfig(root, { plugins: [tsPlugin(), dbPlugin(), second] }),
+      cwd: root,
+    })
+
+    expect(result.failures).toEqual([])
+    expect(ids(result.types)).toEqual(['A'])
+  })
+
+  it('leaves the import of a package that offers JavaScript to Node as it is', async () => {
+    const root = makeProject({
+      'models/user.as': user,
+      'node_modules/@acme/users/package.json': pkg('@acme/users', {
+        './model.as': { import: './model.js', default: './model.as' },
+      }),
+      'node_modules/@acme/users/model.as': base('Base'),
+      'node_modules/@acme/users/model.js': 'export {}\n',
+    })
+
+    const result = await loadDbModels({ config: makeConfig(root), cwd: root })
+
+    expect(result.failures).toHaveLength(1)
+    // (vitest's own resolver does not find the package from here: the message names the import)
+    expect((result.failures[0].error as Error).message).toContain('@acme/users/model.as')
   })
 })
 

@@ -58,6 +58,7 @@ CI-grade plan output (all plan-only — never apply):
 - Diagnostics run before compiling; any error prints the messages then `Fix the errors above before syncing.` → exit `1`.
 - Each compiled module is imported on its own; failures print as `✖ <file>: <message>` then `Could not load N compiled model module(s); aborting before planning — a partial inventory would propose dropping tables.` → exit `1`, before any adapter connects.
 - Compiled models keep their source directory layout, so cross-directory `.as` imports resolve and same-basename files in different folders do not collide.
+- A model may extend a type of an npm package: a package that ships only its `.as` files (its export for Node is the `.as` file) is compiled along; one that offers JavaScript to Node is loaded as it is. Tables declared in such a compiled package are not in the inventory (the command prints their names; one synced before is planned as a drop). Include one by re-exporting it from an own `.as` file: `import { X } from 'pkg/model'` + `export annotate X {}`. `config.models` runs in Node, so it needs a package that offers JavaScript.
 - `config.models` (see [config.md](config.md)) adds package-shipped models to the inventory; `Loaded N packaged model(s) from config.models`. A throwing callback exits `1`.
 - The inventory is every export carrying `@db.table`, `@db.view` or `@db.view.for` — a `@db.view.for`-only view is a managed view (same rule as `DbSpace.get()`). Nothing found → `No types with @db.table, @db.view or @db.view.for found. Nothing to sync.`
 

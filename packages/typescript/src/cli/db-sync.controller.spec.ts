@@ -144,3 +144,39 @@ describe('DbSyncController.confirm', () => {
     ])
   })
 })
+
+describe('DbSyncController.release', () => {
+  const warnings: string[] = []
+
+  function release(space: { close: () => Promise<void> }, fromCallback: boolean) {
+    const logger = { warn: (m: string) => warnings.push(m) }
+    const controller = new DbSyncController(logger as never)
+    return (
+      controller as unknown as { release: (s: unknown, fromCallback: boolean) => Promise<void> }
+    ).release(space, fromCallback)
+  }
+
+  afterEach(() => {
+    warnings.length = 0
+    vi.restoreAllMocks()
+  })
+
+  it('closes the space of the configured adapter and lets the process end by itself', async () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never)
+    const close = vi.fn().mockResolvedValue(undefined)
+    await release({ close }, false)
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(exit).not.toHaveBeenCalled()
+  })
+
+  it('ends the process after a db callback, whose client the space may not know of', async () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never)
+    await release({ close: () => Promise.resolve() }, true)
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledTimes(1))
+  })
+
+  it('reports a failing close and does not throw', async () => {
+    await release({ close: () => Promise.reject(new Error('still busy')) }, false)
+    expect(warnings).toEqual(['Could not close the database: still busy'])
+  })
+})
