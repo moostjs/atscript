@@ -40,8 +40,8 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@moostjs/event-http": "^0.7.26",
-    "moost": "^0.7.26",
+    "@moostjs/event-http": "^0.7.27",
+    "moost": "^0.7.27",
     "vitest": "4.1.12"
   },
   "peerDependencies": {
