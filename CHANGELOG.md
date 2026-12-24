@@ -1,3 +1,9 @@
+## [0.2.52](https://github.com/moostjs/atscript/compare/v0.2.51...v0.2.52) (2026-12-24)
+
+
+### Bug Fixes
+
+* **cli:** asc db sync loads models of packages that ship only .as files and ends once it is done ([973de13](https://github.com/moostjs/atscript/commit/973de13cde7636deed3476ca54ce13ecc01a93ad))
 ## [0.2.51](https://github.com/moostjs/atscript/compare/v0.2.50...v0.2.51) (2026-12-23)
 
 
