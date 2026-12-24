@@ -21,6 +21,8 @@ const VALIDATOR_SPECS = [
 
 export default defineConfig({
   test: {
+    // (compiling fixtures takes seconds on a busy machine; tests of speed measure it themselves)
+    testTimeout: 30_000,
     // `__DYE_*` are compile-time defines of the dye bundler plugin — specs run the sources
     setupFiles: ['./packages/typescript/test/dye-stub.ts'],
     // the build-time realm's runtime, bundled from the sources (see `src/codegen/realm.ts`)

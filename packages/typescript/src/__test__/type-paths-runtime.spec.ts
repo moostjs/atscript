@@ -1430,7 +1430,8 @@ export type M = P & Q
       const warnings = [...(await repo.diagnostics()).values()].flat()
       expect(warnings.filter(w => !/applies only in builds/.test(w.message))).toEqual([])
       const dts = (await repo.generate({ format: 'dts' })).find(o => o.fileName === 'a.as.d.ts')!
-      expect(dts.content).toContain('export declare class X extends Z {\n  q?: string')
+      expect(dts.content).toContain('export interface X extends Z {}')
+      expect(dts.content).toContain('export declare class X {\n  q?: string')
       // (its data type collapses; its descriptor is what the runtime holds, a union: STRUCT-N3-DTS)
       expect(dts.content).toContain('const type: TAtscriptTypeComplex<Z>')
     }

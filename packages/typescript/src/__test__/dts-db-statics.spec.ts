@@ -73,7 +73,7 @@ async function dts(
 
 /**
  * The tsc messages of `use` (a module beside the generated files) and of the generated `.d.ts`
- * files, but TS2417 (a generated `class X extends Y`'s static side, pre-existing and unrelated).
+ * files.
  */
 function check(dir: string, use: string[]): string[] {
   writeFileSync(path.join(dir, 'use.ts'), use.join('\n'))
@@ -96,7 +96,6 @@ function check(dir: string, use: string[]): string[] {
     .getSourceFiles()
     .filter(f => f.fileName.startsWith(dir))
     .flatMap(f => [...program.getSyntacticDiagnostics(f), ...program.getSemanticDiagnostics(f)])
-    .filter(d => d.code !== 2417)
     .map(
       d =>
         `${path.relative(dir, d.file!.fileName)}: TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`
@@ -111,6 +110,47 @@ const EQ = 'type Eq<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) :
  */
 const EXACT =
   'type Exact<T> = [NonNullable<T>] extends [{ readonly __exactNumeric?: true }] ? true : false'
+
+describe('.d.ts: extends', () => {
+  it('compiles, and the type has the props of its parents', async () => {
+    const { dir } = await dts({
+      'a.as': `
+export interface A {
+  a: string
+}
+interface Other {
+  o: number
+}
+type Alias = { t: string }
+export interface B extends A, Other {
+  b: string
+}
+export interface C extends B {
+  c?: string
+}
+export interface D extends Alias {
+  d: string
+}
+`,
+    })
+    expect(
+      check(dir, [
+        "import type { TAtscriptDataType } from '@atscript/typescript/utils'",
+        "import { A, B, C, D } from './a.as'",
+        "const c: C = { a: '', o: 1, b: '' }",
+        'export const up: [A, B] = [c, c]',
+        "export const d: D = { t: '', d: '' }",
+        "export const data: TAtscriptDataType<typeof C> = { a: '', o: 1, b: '', c: '' }",
+        "export const prop = C.type.props.get('o')",
+        'const v: unknown = c',
+        'if (C.validator().validate(v)) v.a.trim()',
+        'export class Own extends C { more = this.a + this.b }',
+        '// @ts-expect-error `a` is a string',
+        "export const bad: C = { a: 1, o: 1, b: '' }",
+      ])
+    ).toEqual([])
+  })
+})
 
 describe('.d.ts: decimal', () => {
   it('is a marked `string`, from the global type of @atscript/typescript/utils', async () => {

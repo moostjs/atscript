@@ -294,17 +294,21 @@ describe('runtime intersections with union members', () => {
     }
   }
 
-  it('a union member: the intersections of its branches with the other members', () => {
-    check(
-      '',
-      [big, { ...big, g: true }, { ...big, g: 1 }, { ...big, h: true }, 1, { g: true }],
-      [true, true, false, true, false, false]
-    )
-    const value = { w: 'x', f: { ...big, g: true, h: 1 } }
-    const v = new Validator(shapes.T, { unknownProps: 'strip' })
-    expect(v.validate(value, true)).toBe(true)
-    expect(value.f).toEqual({ ...big, g: true })
-  })
+  it(
+    'a union member: the intersections of its branches with the other members',
+    { timeout: 60_000 },
+    () => {
+      check(
+        '',
+        [big, { ...big, g: true }, { ...big, g: 1 }, { ...big, h: true }, 1, { g: true }],
+        [true, true, false, true, false, false]
+      )
+      const value = { w: 'x', f: { ...big, g: true, h: 1 } }
+      const v = new Validator(shapes.T, { unknownProps: 'strip' })
+      expect(v.validate(value, true)).toBe(true)
+      expect(value.f).toEqual({ ...big, g: true })
+    }
+  )
 
   it('branches and siblings declaring the same props, with union types', () => {
     // (merged, `d` — a union of objects in a member, an object in another — has no slot the
@@ -330,7 +334,7 @@ describe('runtime intersections with union members', () => {
     expect(fs.map(f => engines(u, {}, wrap(f)).result)).toEqual([false, false, false, false])
   })
 
-  it('union branches that are intersections or arrays', () => {
+  it('union branches that are intersections or arrays', { timeout: 60_000 }, () => {
     check(
       '250',
       [

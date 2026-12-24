@@ -292,16 +292,18 @@ export class TypeRenderer extends BaseRenderer {
   renderInterface(node: SemanticInterfaceNode) {
     this.writeln()
     const exported = this.exportsHere(node)
-    this.renderJsDoc(node)
-    this.write(exported ? 'export declare ' : 'declare ')
 
     if (node.hasExtends) {
       const firstParent = node.extendsTokens[0].text
-      this.write(`class ${node.id!} extends ${firstParent} `)
+      // (the parent's props come through a merged interface: a `class … extends` would also
+      // inherit its statics, and `type` / `validator` of the parent do not fit this type's)
+      this.writeln(`${exported ? 'export ' : ''}interface ${node.id!} extends ${firstParent} {}`)
+      this.renderJsDoc(node)
+      this.write(`${exported ? 'export ' : ''}declare class ${node.id!} `)
       // Resolve merged structure from all parents + own props
       const resolved = this.doc.resolveInterfaceExtends(node)
       if (resolved?.entity === 'structure') {
-        // Filter out first parent's props (they come via TS extends)
+        // Filter out first parent's props (they come via the interface)
         const firstParentUnwound = this.doc.unwindType(firstParent)
         let firstParentProps: Map<string, SemanticPropNode> | undefined
         if (firstParentUnwound?.def) {
@@ -330,7 +332,8 @@ export class TypeRenderer extends BaseRenderer {
         this.writeln('{}')
       }
     } else {
-      this.write(`class ${node.id!} `)
+      this.renderJsDoc(node)
+      this.write(`${exported ? 'export ' : ''}declare class ${node.id!} `)
       const struct = node.getDefinition()
       if (struct?.entity === 'structure') {
         this.renderStructure(struct as SemanticStructureNode, node.id!, node)

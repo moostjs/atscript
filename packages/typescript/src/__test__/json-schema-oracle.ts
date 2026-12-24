@@ -30,13 +30,6 @@ class NoUniqueValidator extends Validator<TAtscriptAnnotatedType> {
   }
 }
 
-/** `schema` without its `uniqueItems` keywords. */
-function withoutUniqueItems(schema: unknown): unknown {
-  return JSON.parse(JSON.stringify(schema), (key, value) =>
-    key === 'uniqueItems' ? undefined : value
-  )
-}
-
 /** Every `patternProperties` of `schema` with several patterns, as regexes. */
 function overlappingPatternSets(schema: unknown, out: RegExp[][] = []): RegExp[][] {
   if (schema && typeof schema === 'object') {
@@ -92,15 +85,6 @@ export const ALLOWED: Array<{ reason: string; match: (c: TCase) => boolean }> = 
         structuredClone(c.value),
         true
       ),
-  },
-  {
-    // `uniqueItems` of object items: JSON Schema compares objects ignoring the order of their
-    // keys; the validator compares them as written (`{ a, b }` and `{ b, a }` are different).
-    reason: 'key order of object items',
-    match: c =>
-      c.validatorOk &&
-      !c.schemaOk &&
-      compile(withoutUniqueItems(c.schema) as object, c.nonUnicode)(structuredClone(c.value)),
   },
   {
     // A key matching several different pattern props (`[/^k/]: number`, `[/k$/]: string`):

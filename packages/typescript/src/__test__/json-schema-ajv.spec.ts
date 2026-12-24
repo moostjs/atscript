@@ -243,11 +243,7 @@ describe('JSON schemas of annotated types, checked by ajv', () => {
     expect(keptNames.size).toBeGreaterThan(250)
     // (each deliberate difference shows up: the allow-list holds nothing more)
     expect(Object.keys(stats.allowed ?? {}).sort()).toEqual(
-      [
-        'key matching several pattern props',
-        'key order of object items',
-        'unique by key props',
-      ].sort()
+      ['key matching several pattern props', 'unique by key props'].sort()
     )
     console.info(`[ajv] ${keptNames.size} types, ${stats.checks} checks`, stats.allowed)
   })
