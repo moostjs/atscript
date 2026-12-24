@@ -1,6 +1,6 @@
 {
   "name": "@atscript/typescript",
-  "version": "0.2.53",
+  "version": "0.2.54",
   "description": "Atscript: typescript-gen support.",
   "keywords": [
     "annotations",
