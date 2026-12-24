@@ -6,7 +6,7 @@ This installation guide is specific to TypeScript/JavaScript. For Java and Sprin
 
 ## Prerequisites
 
-- Node.js 16 or higher
+- Node.js 20.19+ or 22.12+
 - npm, pnpm, yarn, or bun package manager
 
 ## Install Atscript

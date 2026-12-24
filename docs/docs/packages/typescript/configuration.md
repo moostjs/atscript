@@ -187,15 +187,20 @@ Keep it off for frontend bundles. While it is off, individual types can still op
 
 ## The `atscript.d.ts` File
 
-When you run `asc -f dts`, an `atscript.d.ts` file is generated alongside your output. It declares the global `AtscriptMetadata` interface and `AtscriptPrimitiveTags` type — these provide TypeScript IntelliSense for all annotations and semantic type tags used in your project.
+When you run `asc -f dts`, an `atscript.d.ts` file is generated in your `rootDir`. It declares the global `AtscriptMetadata` interface and `AtscriptPrimitiveTags` type — these provide TypeScript IntelliSense for all annotations and semantic type tags used in your project.
 
-Add it to your `tsconfig.json`:
+Your `tsconfig.json` has to include it. With `rootDir: 'src'`, `src/**/*` does:
 
 ```json
 {
-  "include": ["src/**/*", "atscript.d.ts"]
+  "compilerOptions": {
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*"]
 }
 ```
+
+`skipLibCheck` is needed: every generated `.as.d.ts` refers to its `.as` file, which TypeScript itself cannot read.
 
 ::: warning Re-generate after config changes
 Run `npx asc -f dts` whenever you change your `atscript.config` — for example, after adding plugins, custom annotations, or new primitives. This regenerates `atscript.d.ts` so that your IDE picks up the updated annotation types and semantic tags. Without this step, you may see incorrect IntelliSense or missing type information when working with `.metadata` and `.type.tags`.

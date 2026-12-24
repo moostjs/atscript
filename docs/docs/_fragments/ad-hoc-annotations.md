@@ -200,20 +200,20 @@ For repeatable annotations (`multiple: true`) with replace strategy, the **entir
 
 ```atscript
 export interface Config {
-    @tag 'alpha'
-    @tag 'beta'
+    @grid.tag 'alpha'
+    @grid.tag 'beta'
     feature: string
 }
 
 annotate Config {
-    @tag 'production'           // Replaces both 'alpha' and 'beta'
+    @grid.tag 'production'      // Replaces both 'alpha' and 'beta'
     feature
 }
 // Result: feature's tags are ['production'], not ['alpha', 'beta', 'production']
 ```
 
-::: info `@tag` is a user-registered annotation
-`@tag` is not built in — it stands in for any custom repeatable annotation you register in `atscript.config`. See [Custom Annotations](/packages/typescript/custom-annotations) for how to define one.
+::: info `@grid.tag` is a user-registered annotation
+`@grid.tag` is not built in — it stands in for any custom repeatable annotation you register in `atscript.config`. See [Custom Annotations](/packages/typescript/custom-annotations) for how to define one.
 :::
 
 ### Append Strategy
@@ -289,13 +289,13 @@ Non-mutating annotate creates a new type with annotations merged from the origin
 @meta.description 'Base user'
 export interface User {
     @meta.label 'Name'
-    @tag 'core'
+    @grid.tag 'core'
     name: string
 }
 
 export annotate User as AdminUser {
     @meta.label 'Admin Name'   // Replaces 'Name'
-    @tag 'admin'               // Appends to ['core'] → ['core', 'admin']
+    @grid.tag 'admin'          // Appends to ['core'] → ['core', 'admin']
     name
 }
 // User is unchanged. AdminUser has merged annotations.

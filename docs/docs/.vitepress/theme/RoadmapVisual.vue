@@ -182,43 +182,6 @@ const getIconStyle = name => {
   margin: 20px 0 8px;
 }
 
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.legend-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.legend-chip-now {
-  background: rgba(43, 170, 196, 0.12);
-  color: #127791;
-}
-
-.legend-chip-next {
-  background: rgba(217, 119, 6, 0.12);
-  color: #9a4b00;
-}
-
-:global(.dark) .legend-chip-now {
-  background: rgba(43, 170, 196, 0.18);
-  color: #7ddff2;
-}
-
-:global(.dark) .legend-chip-next {
-  background: rgba(245, 158, 11, 0.18);
-  color: #f6c46b;
-}
-
 .rv-section {
   display: grid;
   gap: 18px;
@@ -262,7 +225,7 @@ const getIconStyle = name => {
   background: linear-gradient(135deg, rgba(71, 26, 236, 0.06), rgba(43, 170, 196, 0.05));
 }
 
-:global(.dark) .rv-hub {
+.dark .rv-hub {
   border-color: rgba(174, 153, 252, 0.24);
   background: linear-gradient(135deg, rgba(174, 153, 252, 0.12), rgba(43, 170, 196, 0.08));
 }
@@ -412,7 +375,8 @@ const getIconStyle = name => {
   box-shadow: 0 4px 16px rgba(71, 26, 236, 0.1);
 }
 
-:global(.dark) .rv-card-link:hover {
+.dark .rv-card-link:hover {
+  border-color: var(--vp-c-brand-1);
   box-shadow: 0 4px 16px rgba(174, 153, 252, 0.12);
 }
 
@@ -422,7 +386,7 @@ const getIconStyle = name => {
   box-shadow: 0 4px 18px rgba(71, 26, 236, 0.08);
 }
 
-:global(.dark) .rv-card-accent {
+.dark .rv-card-accent {
   border-color: rgba(174, 153, 252, 0.32);
   background: linear-gradient(135deg, rgba(174, 153, 252, 0.12), rgba(174, 153, 252, 0.04));
   box-shadow: 0 4px 18px rgba(174, 153, 252, 0.12);
@@ -433,7 +397,7 @@ const getIconStyle = name => {
   background: linear-gradient(135deg, rgba(217, 119, 6, 0.05), rgba(71, 26, 236, 0.04));
 }
 
-:global(.dark) .rv-card-next {
+.dark .rv-card-next {
   border-color: rgba(245, 158, 11, 0.2);
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(174, 153, 252, 0.05));
 }
@@ -479,7 +443,7 @@ const getIconStyle = name => {
   color: rgba(154, 75, 0, 0.5);
 }
 
-:global(.dark) .rv-badge {
+.dark .rv-badge {
   background: rgba(245, 158, 11, 0.1);
   color: rgba(246, 196, 107, 0.45);
 }
@@ -511,7 +475,7 @@ const getIconStyle = name => {
   letter-spacing: 0.01em;
 }
 
-:global(.dark) .rv-card-chip {
+.dark .rv-card-chip {
   background: rgba(174, 153, 252, 0.14);
 }
 </style>

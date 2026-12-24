@@ -455,23 +455,23 @@ These numbers are an indicative estimate from 3 rounds × 25 samples per job on 
 
 The key difference isn't just syntax or performance — it's scope. Zod and class-validator are validation libraries. Atscript is a type and metadata description language.
 
-The same `.as` file that defines validation constraints can also carry `@label` for UI display names, `@db.index.*` for database indexes, `@description` for documentation, and any custom annotations your project needs. All of this metadata is accessible at runtime through a single import. Other libraries validate data; Atscript **describes** it.
+The same `.as` file that defines validation constraints can also carry `@meta.label` for UI display names, `@db.index.*` for database indexes, `@meta.description` for documentation, and any custom annotations your project needs. All of this metadata is accessible at runtime through a single import. Other libraries validate data; Atscript **describes** it.
 
 ```atscript
 export interface Product {
-  @label "Product Name"
+  @meta.label "Product Name"
   @expect.minLength 1
   name: string
 
-  @label "Price (USD)"
+  @meta.label "Price (USD)"
   price: number.positive
 
-  @label "SKU"
+  @meta.label "SKU"
   @db.index.unique
   sku: string
 
-  @label "Description"
-  @description "Shown on the product detail page"
+  @meta.label "Description"
+  @meta.description "Shown on the product detail page"
   summary?: string
 }
 ```

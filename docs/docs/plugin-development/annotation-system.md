@@ -339,7 +339,7 @@ Arguments that point at types or fields can tell the VSCode extension what they 
 
 `refFilter` receives each candidate declaration (interface or type node) and the document that **declares** it, so `doc.unwindType(...)` resolves names from the declaration's own imports.
 
-**Sibling-scoped arguments.** An annotation with several arguments can scope a later one by an earlier one. For example, in `` @binding Order, 'amount', `amount > 5` `` the first argument (a `ref`) is the type that the `'amount'` string and the backtick filter refer to. In the hook, find the annotation with `argToken.parentNode.annotations.find(a => a.args.includes(argToken))` and read `args[0].text`; return `undefined` when that argument is missing or not an identifier. The same hooks work for annotations written in an `annotate` block entry. Go-to-definition on a `ref` argument (`Order`) jumps to the type's declaration, including across imports.
+**Sibling-scoped arguments.** An annotation with several arguments can scope a later one by an earlier one. For example, in `` @report.binding Order, 'amount', `amount > 5` `` the first argument (a `ref`) is the type that the `'amount'` string and the backtick filter refer to. In the hook, find the annotation with `argToken.parentNode.annotations.find(a => a.args.includes(argToken))` and read `args[0].text`; return `undefined` when that argument is missing or not an identifier. The same hooks work for annotations written in an `annotate` block entry. Go-to-definition on a `ref` argument (`Order`) jumps to the type's declaration, including across imports.
 
 **Introspecting the annotated field: `annotatedDefinition()`.** A `validate` hook that needs the type of the field an annotation sits on must not read `node.getDefinition()` directly, because inside an `annotate` block the annotated node is an entry that only names a property. `doc.annotatedDefinition(node)` returns `{ def, doc }` for both forms: the node's own definition for an inline prop or type declaration, or the type of the target property an annotate-block entry names (`annotate Host { @x.y name }` gives the type of `Host.name`, including nested entries such as `addr.status`). `doc` is the document that declares `def`, which may be another file, so resolve names from `def` through that document. It returns `undefined` when the node has no definition or the entry does not resolve.
 
@@ -447,12 +447,12 @@ new AnnotationSpec({
 
 ```atscript
 interface Base {
-    @tag "searchable"
+    @grid.tag "searchable"
     name: string
 }
 
 annotate Base as Tagged {
-    @tag "sortable"           // both "searchable" and "sortable" are kept
+    @grid.tag "sortable"      // both "searchable" and "sortable" are kept
     name
 }
 ```

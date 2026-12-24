@@ -19,6 +19,15 @@ This guide is for TypeScript. For Java and Spring Boot, start with the [Java Qui
 
 ### 1. Install Packages
 
+You need Node.js 20.19+ or 22.12+. In an empty folder, create an ES module project first:
+
+```bash
+npm init -y
+npm pkg set type=module
+```
+
+Then install Atscript:
+
 ```bash
 npm install @atscript/typescript
 npm install -D @atscript/core
@@ -78,15 +87,7 @@ This gives you:
 
 - `src/user.as.d.ts` for TypeScript and editor support
 - `src/user.as.js` for runtime use
-- `atscript.d.ts` for typed annotation keys in your project
-
-Add `atscript.d.ts` to your `tsconfig.json`:
-
-```json
-{
-  "include": ["src/**/*", "atscript.d.ts"]
-}
-```
+- `src/atscript.d.ts` for typed annotation keys in your project
 
 ### 5. Try The Runtime In One Small Script
 
@@ -123,9 +124,9 @@ Expected output:
 
 ```text
 Validation errors:
-- name: Expected minimum length 2
-- email: Expected valid email
-- age: Expected minimum value 0
+- name: Expected minimum length of 2 characters, got 1 characters
+- email: Invalid email format.
+- age: Expected minimum 0, got -5
 ```
 
 At this point you have already proven the core Atscript workflow:
@@ -153,6 +154,21 @@ const emailProp = User.type.props.get('email')
 console.log(emailProp?.metadata.get('meta.label'))
 validator.validate(user)
 ```
+
+For a project that a bundler builds, this `tsconfig.json` is enough:
+
+```json
+{
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*"]
+}
+```
+
+`include` covers the generated `.d.ts` files in `src`. `skipLibCheck` is needed: each of them refers to its `.as` file, which TypeScript itself cannot read.
 
 Use `./user.as.js` when you want to run the generated JavaScript directly without a bundler. Use `./user.as` in TypeScript source once the declaration file exists and your app build knows how to compile the `.as` runtime file.
 

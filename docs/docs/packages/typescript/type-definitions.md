@@ -334,7 +334,7 @@ const flatMap = flattenAnnotatedType(collectionType, {
   topLevelArrayTag: 'mongo.__topLevelArray',
   excludePhantomTypes: true,
   onField: (path, _type, metadata) => {
-    // read @index, @unique, @textSearch etc. from metadata
+    // read @db.index.plain, @db.index.unique, @db.mongo.search.text etc. from metadata
     prepareIndexesForField(path, metadata)
   },
 })
