@@ -1,20 +1,29 @@
 <script setup lang="ts">
 import react from '../icons/react.svg'
+import typescript from '../icons/typescript.svg'
 import vue from '../icons/vue.svg'
 import CommandLine from './CommandLine.vue'
 import SectionHead from './SectionHead.vue'
 
 const REPO = 'https://github.com/moostjs/'
 
-/** The same application three times: its repository, and what it needs to run. */
+const JAVA = '/atscript-java-logo.svg'
+
+/** The same application four times: its server and its page, what it needs to run, its repository. */
 const DEMOS = [
-  ['Node and Vue', 'Node 22.18 or later, no database server', vue, 'atscript-vue-demo'],
-  ['Node and React', 'Node 22.18 or later, no database server', react, 'atscript-react-demo'],
+  ['Node and Vue', 'Node 22.18 or later, no database server', [typescript, vue], 'atscript-vue-demo'],
   [
-    'Java and Spring Boot',
+    'Node and React',
+    'Node 22.18 or later, no database server',
+    [typescript, react],
+    'atscript-react-demo',
+  ],
+  ['Spring Boot and Vue', 'JDK 17 or later, no database server', [JAVA, vue], 'atscript-java-demo'],
+  [
+    'Spring Boot and React',
     'JDK 17 or later, no database server',
-    '/atscript-java-logo.svg',
-    'atscript-java-demo',
+    [JAVA, react],
+    'atscript-java-react-demo',
   ],
 ] as const
 
@@ -40,7 +49,7 @@ const START = `git clone ${REPO}atscript-vue-demo && cd atscript-vue-demo && npm
     <div class="inner">
       <SectionHead
         title="Run a whole app yourself."
-        line="A tea trader’s back office with tables, forms, roles, sign-in and an order that waits for approval. All three versions share the same product and order models."
+        line="A tea trader’s back office with tables, forms, roles, sign-in and an order that waits for approval. All four versions share the same product and order models."
       />
       <div class="browser show">
         <p aria-hidden="true"><i></i><i></i><i></i><span>localhost:8080</span></p>
@@ -55,8 +64,8 @@ const START = `git clone ${REPO}atscript-vue-demo && cd atscript-vue-demo && npm
         </picture>
       </div>
       <ul>
-        <li v-for="[name, needs, logo, repo] in DEMOS" :key="repo">
-          <img :src="logo" alt="" />
+        <li v-for="[name, needs, logos, repo] in DEMOS" :key="repo">
+          <span class="logos"><img v-for="logo in logos" :key="logo" :src="logo" alt="" /></span>
           <div>
             <h3>
               <a :href="REPO + repo">{{ name }}</a>
@@ -66,7 +75,7 @@ const START = `git clone ${REPO}atscript-vue-demo && cd atscript-vue-demo && npm
         </li>
       </ul>
       <p class="caption">
-        Start the Vue version, open localhost:8080 and sign in as one of three people.
+        Start the version with Node and Vue, open localhost:8080 and sign in as one of three people.
       </p>
       <CommandLine :command="START" />
     </div>
@@ -136,13 +145,17 @@ li {
 li:hover {
   background: color-mix(in srgb, var(--vp-c-brand-1) 14%, var(--vp-c-bg));
 }
-li img {
+.logos {
+  display: flex;
   flex: none;
+  gap: 6px;
+}
+li img {
   box-sizing: border-box;
-  width: 56px;
-  height: 56px;
-  padding: 10px;
-  border-radius: 13px;
+  width: 48px;
+  height: 48px;
+  padding: 8px;
+  border-radius: 12px;
   background: #fff;
   object-fit: contain;
 }
@@ -171,9 +184,9 @@ li p {
 .command {
   --command-size: clamp(12.5px, 1.05vw, 14.5px);
 }
-@media (min-width: 960px) {
+@media (min-width: 768px) {
   ul {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 </style>
