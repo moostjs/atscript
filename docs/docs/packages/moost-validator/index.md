@@ -110,7 +110,7 @@ import { CreateUserDto } from './create-user.dto.as'
 
 @Controller('users')
 export class UsersController {
-  @Post()
+  @Post('')
   async create(@Body() dto: CreateUserDto) {
     // dto has already been validated
     return { id: '123', ...dto }

@@ -71,7 +71,7 @@ import { CreateUserDto } from './create-user.dto.as'
 
 @Controller('users')
 export class UsersController {
-  @Post()
+  @Post('')
   @UseValidationErrorTransform()
   async create(@Body() dto: CreateUserDto) {}
 }

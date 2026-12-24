@@ -11,8 +11,8 @@ export type KafkaOffset = number
 ```
 
 ```typescript
-import { Controller } from 'moost'
-import { Get, Param } from '@moostjs/event-http'
+import { Controller, Param } from 'moost'
+import { Get } from '@moostjs/event-http'
 import { KafkaOffset } from './types.as'
 
 @Controller('topics')

@@ -11,7 +11,7 @@ import { CreateUserDto } from './create-user.dto.as'
 
 @Controller('users')
 export class UsersController {
-  @Post()
+  @Post('')
   async create(@Body() dto: CreateUserDto) {
     return this.users.create(dto)
   }
@@ -39,7 +39,7 @@ import { CreateUserDto } from './create-user.dto.as'
 
 @Controller('users')
 export class UsersController {
-  @Post()
+  @Post('')
   async create(@Body() body: unknown) {
     const validator = CreateUserDto.validator()
 
@@ -70,7 +70,7 @@ app.applyGlobalInterceptors(validationErrorTransform())
 
 @Controller('users')
 export class UsersController {
-  @Post()
+  @Post('')
   async create(@Body() dto: CreateUserDto) {
     return this.users.create(dto)
   }

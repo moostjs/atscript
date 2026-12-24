@@ -29,7 +29,7 @@ import { CreateUserDto } from './create-user.dto.as'
 
 @Controller('users')
 export class UsersController {
-  @Post()
+  @Post('')
   async create(@Body() dto: CreateUserDto) {
     // dto has already been validated
     return this.users.create(dto)
@@ -55,7 +55,7 @@ export interface CreateUserDto {
 ```
 
 ```typescript
-@Post()
+@Post('')
 async create(@Body() dto: CreateUserDto) {
   // a body of { email: ' Ann@Example.COM ', name: ' Ann ' } arrives as
   // { email: 'ann@example.com', name: 'Ann' }
@@ -85,6 +85,8 @@ export class UsersController {
 ```
 
 Use `partial: 'deep'` when nested objects should also allow missing fields.
+
+Pipes add up: a global `validatorPipe()` still runs before this one and refuses the partial body. In an app with partial updates, set `validatorPipe()` on controllers or handlers instead of the whole app.
 
 ## Strip Unknown Properties
 
@@ -129,7 +131,7 @@ import { CreateUserDto } from './create-user.dto.as'
 
 @Controller('users')
 export class UsersController {
-  @Post()
+  @Post('')
   @UseValidatorPipe()
   async create(@Body() dto: CreateUserDto) {}
 }

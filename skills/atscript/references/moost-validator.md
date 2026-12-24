@@ -98,7 +98,7 @@ import { User } from './models/user.as'
 @Controller('users')
 @UseValidatorPipe({ unknownProps: 'strip' })
 export class UsersController {
-  @Post()
+  @Post('')
   create(@Body() user: User) {
     // `user` is validated (and stripped in-place when unknownProps: 'strip') before this line
   }
