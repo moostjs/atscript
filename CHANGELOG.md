@@ -1,3 +1,9 @@
+## [0.2.54](https://github.com/moostjs/atscript/compare/v0.2.53...v0.2.54) (2026-12-24)
+
+
+### Bug Fixes
+
+* **typescript:** asc db sync says how pending safe mode work is applied ([f128477](https://github.com/moostjs/atscript/commit/f128477fe73b6e99a6345666edbba991cda6a39e))
 ## [0.2.53](https://github.com/moostjs/atscript/compare/v0.2.52...v0.2.53) (2026-12-24)
 ## [0.2.52](https://github.com/moostjs/atscript/compare/v0.2.51...v0.2.52) (2026-12-24)
 
