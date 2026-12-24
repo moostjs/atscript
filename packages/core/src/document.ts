@@ -2179,7 +2179,7 @@ export class AtscriptDoc {
    */
   resolveInterfaceExtends(
     node: SemanticInterfaceNode,
-    _visited?: Set<string>,
+    _visited?: Set<SemanticNode>,
     _originDoc?: AtscriptDoc
   ): SemanticNode | undefined {
     if (!node.hasExtends) {
@@ -2201,18 +2201,43 @@ export class AtscriptDoc {
     return byNode.get(node)
   }
 
+  /** The names from `iface` through its parent `name` back to `iface`, if its parents lead there. */
+  private extendsCycle(iface: SemanticInterfaceNode, name: string): string[] | undefined {
+    const seen = new Set<SemanticNode>()
+    const walk = (doc: AtscriptDoc, parent: string, path: string[]): string[] | undefined => {
+      const target = doc.declTarget(parent)
+      if (!target || !isInterface(target.def)) {
+        return undefined
+      }
+      if (target.def === iface) {
+        return [...path, iface.id!]
+      }
+      if (seen.has(target.def)) {
+        return undefined
+      }
+      seen.add(target.def)
+      for (const t of (target.def as SemanticInterfaceNode).extendsTokens) {
+        const found = walk(target.doc, t.text, [...path, parent])
+        if (found) {
+          return found
+        }
+      }
+      return undefined
+    }
+    return walk(this, name, [iface.id!])
+  }
+
   private resolveExtends(
     node: SemanticInterfaceNode,
-    _visited?: Set<string>,
+    _visited?: Set<SemanticNode>,
     _originDoc?: AtscriptDoc
   ): SemanticNode | undefined {
-    const visited = _visited || new Set<string>()
-    if (node.id && visited.has(node.id)) {
+    // (nodes, not names: two files can declare an interface of one name)
+    const visited = _visited || new Set<SemanticNode>()
+    if (visited.has(node)) {
       return undefined // circular extends
     }
-    if (node.id) {
-      visited.add(node.id)
-    }
+    visited.add(node)
 
     const originDoc = _originDoc ?? this
 
@@ -3028,6 +3053,7 @@ export class AtscriptDoc {
         for (const node of this.nodes) {
           if (isInterface(node) && (node as SemanticInterfaceNode).hasExtends) {
             const iface = node as SemanticInterfaceNode
+            let circular = false
             for (const t of iface.extendsTokens) {
               if (t.text === iface.id) {
                 this._allMessages.push({
@@ -3035,7 +3061,20 @@ export class AtscriptDoc {
                   message: `Interface "${iface.id}" cannot extend itself`,
                   range: t.range,
                 })
+                continue
               }
+              const chain = this.extendsCycle(iface, t.text)
+              if (chain) {
+                circular = true
+                this._allMessages.push({
+                  severity: TSeverity.Error,
+                  message: `Circular extends: ${chain.join(' → ')}`,
+                  range: t.range,
+                })
+              }
+            }
+            if (circular) {
+              continue
             }
             // Check for prop overrides: own props that shadow parent props
             const ownDef = iface.getDefinition()

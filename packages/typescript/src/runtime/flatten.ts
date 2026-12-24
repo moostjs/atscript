@@ -70,7 +70,8 @@ type TPath = TCutPath | undefined
  * @returns A map of dot-separated field paths to their annotated types.
  */
 export function flattenAnnotatedType(
-  type: TAtscriptAnnotatedType<TAtscriptTypeObject>,
+  // (any data type: that of a generated class is an interface, which has no index signature)
+  type: TAtscriptAnnotatedType<TAtscriptTypeObject<string, any>>,
   options?: TFlattenOptions
 ): Map<string, TAtscriptAnnotatedType> {
   const flatMap = new Map<string, TAtscriptAnnotatedType>()

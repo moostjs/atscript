@@ -326,6 +326,41 @@ interface B extends A { b: number }
     expect(resolved).toBeDefined()
   })
 
+  it.each([
+    [
+      'without props',
+      'interface A extends B {}\ninterface B extends A {}',
+      ['A → B → A', 'B → A → B'],
+    ],
+    [
+      'with props',
+      'interface A extends B { a: X }\ninterface B extends A { b: X }\ntype X = {}',
+      ['A → B → A', 'B → A → B'],
+    ],
+    [
+      'through a third, and one that only leads into it',
+      'interface A extends B {}\ninterface B extends C {}\ninterface C extends A {}\ninterface D extends A {}',
+      ['A → B → C → A', 'B → C → A → B', 'C → A → B → C'],
+    ],
+  ])('circular extends is an error, %s', (_, text, chains) => {
+    const doc = new AtscriptDoc('test', {})
+    doc.update(text)
+    expect(doc.getDiagMessages().map(m => m.message)).toEqual(
+      chains.map(chain => `Circular extends: ${chain}`)
+    )
+  })
+
+  it('a shared parent is not circular', () => {
+    const doc = new AtscriptDoc('test', {})
+    doc.update(`
+type X = {}
+interface Base { id: X }
+interface A extends Base { a: X }
+interface B extends Base { b: X }
+interface C extends A, B { c: X }`)
+    expect(doc.getDiagMessages()).toEqual([])
+  })
+
   it('self-extends reports diagnostic error', () => {
     const doc = new AtscriptDoc('test', {})
     doc.update(`interface B extends B { f2: number }`)
