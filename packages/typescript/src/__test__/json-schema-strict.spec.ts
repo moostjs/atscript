@@ -275,6 +275,17 @@ describe('buildJsonSchema strict profiles', () => {
     expect(JSON.stringify(schema.$defs)).not.toContain('Delivery address')
   })
 
+  it('the notes of a named type stay on its entry after a round trip, a schema does not grow', () => {
+    const copy = deserializeAnnotatedType(serializeAnnotatedType(m.Level0))
+    for (const strict of [undefined, OPENAI_STRICT, ANTHROPIC_STRICT]) {
+      const schema = buildJsonSchema(copy, { strict })
+      expect(schema).toEqual(buildJsonSchema(m.Level0, { strict }))
+      expect(Object.values(schema.$defs!).map(d => d.description)).toEqual(
+        expect.arrayContaining(['Level 1', 'Level 2', 'Level 3'])
+      )
+    }
+  })
+
   it('a reference with notes inside its own entry keeps them (beside an `anyOf`)', () => {
     const schema = buildJsonSchema(m.Chain, { strict: OPENAI_STRICT })
     expect(schema.properties.next).toMatchObject({

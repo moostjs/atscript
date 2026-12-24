@@ -50,14 +50,14 @@ function project(name: string, config: boolean): string {
   return dir
 }
 
-function asc(dir: string, runtime?: string, format = 'js') {
+function asc(dir: string, runtime?: string, format = 'js', flags: string[] = []) {
   const env = { ...process.env }
   if (runtime) {
     env.ATSCRIPT_REALM_RUNTIME = runtime
   } else {
     delete env.ATSCRIPT_REALM_RUNTIME
   }
-  const r = spawnSync(process.execPath, [path.join(pkg, 'dist/cli.cjs'), '-f', format], {
+  const r = spawnSync(process.execPath, [path.join(pkg, 'dist/cli.cjs'), '-f', format, ...flags], {
     cwd: dir,
     env,
     encoding: 'utf8',
@@ -88,6 +88,16 @@ describe('the CLI build load check', () => {
       expect(existsSync(path.join(dir, file))).toBe(true)
     }
     expect(existsSync(path.join(dir, 'atscript.d.ts'))).toBe(true)
+  })
+
+  it('`--skipDiag` writes the files it can, names the others and exits with 1', () => {
+    const dir = project('skip', false)
+    writeFileSync(path.join(dir, 'src/broken.as'), 'export interface Broken {\n  a: strin\n}\n')
+    const { status, out } = asc(dir, undefined, 'js', ['--skipDiag'])
+    expect(status).toBe(1)
+    expect(out).toContain('1 file not written')
+    expect(existsSync(path.join(dir, 'src/a.as.js'))).toBe(true)
+    expect(existsSync(path.join(dir, 'src/broken.as.js'))).toBe(false)
   })
 
   it('a format that no plugin renders is said', () => {

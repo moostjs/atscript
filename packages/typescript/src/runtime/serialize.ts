@@ -822,7 +822,12 @@ class ResolvedTypes extends Map<string, TAtscriptAnnotatedType> {
           this.full.set(node.id, node)
         }
         if (type.kind === 'object') {
-          pending.push(...Object.values(type.props), ...type.propsPatterns.map(p => p.def))
+          for (const prop of Object.values(type.props)) {
+            pending.push(prop)
+          }
+          for (const { def } of type.propsPatterns) {
+            pending.push(def)
+          }
         } else if (type.kind === 'array') {
           pending.push(type.of)
         } else if (type.kind !== '') {

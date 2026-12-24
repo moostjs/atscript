@@ -176,9 +176,8 @@ export class PluginManager {
     const files: TOutputWithSource[] = []
     for (const plugin of this.plugins) {
       if (plugin.render) {
-        const newFiles = await plugin.render(doc, format, options)
-        if (newFiles?.length > 0) {
-          files.push(...newFiles.map(f => ({ ...f, source })))
+        for (const file of (await plugin.render(doc, format, options)) ?? []) {
+          files.push({ ...file, source })
         }
       }
     }

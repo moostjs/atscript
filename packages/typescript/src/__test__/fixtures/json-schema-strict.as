@@ -147,3 +147,26 @@ export interface PartNullable {
 export interface PartRequiredNullable {
     x: string | null
 }
+
+@meta.description 'Level 0'
+export interface Level0 {
+    a: Level1
+    b: Level1
+}
+
+@meta.description 'Level 1'
+export interface Level1 {
+    a: Level2
+    b: Level2
+}
+
+@meta.description 'Level 2'
+export interface Level2 {
+    a: Level3
+    b: Level3
+}
+
+@meta.description 'Level 3'
+export interface Level3 {
+    v: string
+}

@@ -24,8 +24,7 @@ import { moduleFile } from './module-file'
 
 /** The module of a document with errors, for `strict: false`: every exported name is `undefined`. */
 function brokenModule(doc: AtscriptDoc): string {
-  const names = doc.nodes.flatMap(n => (n.id && doc.isExported(n) ? [n.id] : []))
-  return [...new Set(names)].map(name => `export const ${name} = undefined\n`).join('')
+  return Array.from(doc.exports.keys(), name => `export const ${name} = undefined\n`).join('')
 }
 
 export interface atscriptPluginOptions {

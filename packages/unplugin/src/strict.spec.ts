@@ -29,7 +29,7 @@ async function bundle(broken: string, strict?: boolean) {
     'broken.as': broken,
     'good.as': 'export interface Good {\n  id: string\n}\n',
     'entry.ts':
-      "import { Broken, Alias } from './broken.as'\nimport { Good } from './good.as'\nexport const probe = [Broken, Alias, Good.type.props.has('id')]\n",
+      "import * as broken from './broken.as'\nimport { Good } from './good.as'\nexport const probe = [broken.Broken, broken.Alias, Good.type.props.has('id')]\n",
   }
   for (const [name, content] of Object.entries(files)) {
     writeFileSync(path.join(dir, name), content)
@@ -58,6 +58,10 @@ describe('a document with errors', () => {
     [
       'an unknown type',
       'export interface Broken {\n  name: strin\n}\nexport type Alias = string\n',
+    ],
+    [
+      'a re-export of an imported type',
+      "import { Good } from './good'\nexport annotate Good {}\nexport interface Broken {\n  name: strin\n}\nexport type Alias = string\n",
     ],
     [
       'an override in extends',

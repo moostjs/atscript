@@ -62,6 +62,7 @@ export class Commands {
       warningCount = diagnostics.warnings
     }
 
+    let failedCount = 0
     const decision = emitDecision({ noEmit, skipDiag, errorCount })
     if (decision === 'emit') {
       // (a real build: its generated modules' loads are checked — one state per process, whichever
@@ -70,6 +71,7 @@ export class Commands {
         const output = { ...config, format: each } as TAtscriptConfigOutput
         const out = await (skipDiag
           ? builder.write(output, undefined, (_, error) => {
+              failedCount++
               this.logger.log(`${__DYE_YELLOW__}not written: ${error.message}${__DYE_COLOR_OFF__}`)
             })
           : withLoadCheck(() => builder.write(output)))
@@ -102,7 +104,12 @@ export class Commands {
     if (decision === 'blocked') {
       this.logger.log(`${__DYE_YELLOW__}${NOTHING_EMITTED_MESSAGE}${__DYE_COLOR_OFF__}`)
     }
-    if (errorCount > 0) {
+    if (failedCount > 0) {
+      this.logger.log(
+        `${__DYE_YELLOW__}${failedCount} file${failedCount > 1 ? 's' : ''} not written; an older output may still be there${__DYE_COLOR_OFF__}`
+      )
+    }
+    if (errorCount > 0 || failedCount > 0) {
       process.exit(1)
     }
   }

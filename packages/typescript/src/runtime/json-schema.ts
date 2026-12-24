@@ -170,14 +170,15 @@ export function buildJsonSchema(
    */
   let building = new Map<object, boolean>()
   /**
-   * Per type def, a node without metadata standing in for a declaration no reference leads
-   * to (see `ownDef`).
+   * Per type def, a node standing in for a declaration no reference leads to (see `ownDef`):
+   * without metadata but the notes every use of a named type has (they are the type's).
    */
   const standIns = new Map<object, TAtscriptAnnotatedType>()
   const standIn = (def: TAtscriptAnnotatedType): TAtscriptAnnotatedType => {
     let node = standIns.get(def.type)
     if (!node) {
-      node = { ...def, metadata: new Map(), optional: undefined } as TAtscriptAnnotatedType
+      const metadata = notes.get(def.type) ?? new Map()
+      node = { ...def, metadata, optional: undefined } as TAtscriptAnnotatedType
       standIns.set(def.type, node)
     }
     return node
@@ -185,7 +186,7 @@ export function buildJsonSchema(
   /** References being inlined with their own constraints (see `refTo`). */
   const inlining = new Set<TAtscriptAnnotatedType>()
   /** The types without an id the tree holds in several places (see `sharedDefs`). */
-  const shared = sharedDefs(type)
+  const { shared, notes } = sharedDefs(type)
 
   /** Reserves a `$defs` entry for `typeDef`, asking for name `base` (`named`: a type's id). */
   const reserve = (typeDef: object, base: string, named = false): object => {
@@ -260,8 +261,8 @@ export function buildJsonSchema(
     rootEntered = true
     // Extract named object types into $defs (unless root level)
     if (def.id && typeDef.kind === 'object' && !atRoot) {
-      // (a use without a known declaration — no `ref`, e.g. of a deserialized type — keeps its
-      // title / description to itself: they may be the field's, and other fields share the entry)
+      // (a use without a known declaration — no `ref`, e.g. of a deserialized type — keeps a
+      // title / description that other uses do not have: it is the field's, not the type's)
       const own = annotations ? ownOf(def) : undefined
       if (!defs.has(typeDef)) {
         reserve(typeDef, def.id, true)
@@ -599,12 +600,15 @@ function ownDef(
 /**
  * The non-primitive types without an id `root`'s tree holds in more than one place (by type
  * def), with the first node holding each and the prop it was found under (the `$defs` name it
- * asks for). Named objects are extracted anyway (their bodies counted once).
+ * asks for). Named objects are extracted anyway (their bodies counted once): for them,
+ * `notes` has the title / description all their uses agree on (the root's own for its type).
  */
-function sharedDefs(
-  root: TAtscriptAnnotatedType
-): Map<object, { count: number; first: TAtscriptAnnotatedType; key: string }> {
+function sharedDefs(root: TAtscriptAnnotatedType): {
+  shared: Map<object, { count: number; first: TAtscriptAnnotatedType; key: string }>
+  notes: Map<object, TMetadata>
+} {
   const out = new Map<object, { count: number; first: TAtscriptAnnotatedType; key: string }>()
+  const notes = new Map<object, TMetadata>()
   const walked = new Set<object>()
   /** The types being walked (a type met again among them is recursive: named so). */
   const walking = new Set<object>()
@@ -632,6 +636,18 @@ function sharedDefs(
         continue
       }
       out.set(type, { count: 1, first: node, key })
+    } else if (node.id && type.kind === 'object') {
+      const agreed = notes.get(type)
+      if (!agreed) {
+        const own = ANNOTATION_KEYWORDS.map(([k]) => [k, node.metadata.get(k)] as const)
+        notes.set(type, new Map(own.filter(([, v]) => v !== undefined)) as TMetadata)
+      } else if (type !== root.type) {
+        for (const [k] of ANNOTATION_KEYWORDS) {
+          if (agreed.get(k) !== node.metadata.get(k)) {
+            agreed.delete(k)
+          }
+        }
+      }
     }
     if (walked.has(type)) {
       continue
@@ -658,7 +674,7 @@ function sharedDefs(
       stack.push(children[c])
     }
   }
-  return out
+  return { shared: out, notes }
 }
 
 /** A `forAnnotatedType` handler for kinds handled before it. */
