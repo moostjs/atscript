@@ -76,6 +76,11 @@ export class Commands {
         for (const { target } of out) {
           this.logger.log(`✅ created ${__DYE_GREEN__}${target}${__DYE_COLOR_OFF__}`)
         }
+        if (out.length === 0) {
+          this.logger.warn(
+            `Nothing written for format "${each}": the project needs .as files and a plugin that renders this format.`
+          )
+        }
       }
     }
 

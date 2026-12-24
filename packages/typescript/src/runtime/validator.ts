@@ -994,7 +994,7 @@ export class Validator<
       for (let idx = 0; idx < value.length; idx++) {
         const item = value[idx]
         const key: string | undefined =
-          keyProps.length > 0 ? itemKey(item, keyProps) : JSON.stringify(item)
+          keyProps.length > 0 ? itemKey(item, keyProps) : JSON.stringify(item, sortedKeys)
         if (key === undefined) {
           // (no value to compare: the item's own validation tells)
           continue
@@ -1425,6 +1425,13 @@ function detailsOnce(errors: TError[], seen: Set<TError>) {
   }
 }
 
+/** `JSON.stringify` replacer: the keys of every object in one order, so equal objects give one text. */
+function sortedKeys(_key: string, value: unknown): unknown {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : value
+}
+
 /** The key of array item `item` (the values of its `keyProps`); `undefined` when it has none. */
 function itemKey(item: unknown, keyProps: string[]): string | undefined {
   if (typeof item !== 'object' || item === null) {
@@ -1432,7 +1439,7 @@ function itemKey(item: unknown, keyProps: string[]): string | undefined {
   }
   let key = ''
   for (const prop of keyProps) {
-    const value = JSON.stringify((item as Record<string, unknown>)[prop])
+    const value = JSON.stringify((item as Record<string, unknown>)[prop], sortedKeys)
     if (value === undefined) {
       return undefined
     }

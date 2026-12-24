@@ -90,6 +90,14 @@ describe('the CLI build load check', () => {
     expect(existsSync(path.join(dir, 'atscript.d.ts'))).toBe(true)
   })
 
+  it('a format that no plugin renders is said', () => {
+    const dir = project('format', false)
+    const { status, out } = asc(dir, undefined, 'dts,xyz')
+    expect(status).toBe(0)
+    expect(out).toContain('Nothing written for format "xyz"')
+    expect(out).not.toContain('Nothing written for format "dts"')
+  })
+
   it('`withLoadCheck` of one copy of the package checks the renders of another (CommonJS and ESM)', () => {
     const dir = project('api', false)
     const script = `

@@ -295,6 +295,26 @@ describe('Validator at arrays', () => {
       '2: UNIQUE_ITEMS',
     ])
   })
+
+  it("unique items: the order of an object's keys does not matter, that of an array does", () => {
+    const t = defineAnnotatedType('array')
+      .of(defineAnnotatedType().designType('any').$type)
+      .annotate('expect.array.uniqueItems', true)
+    const validator = new Validator(t.$type)
+    expect(
+      validator.validate(
+        [
+          { a: 1, b: { c: 1, d: 2 } },
+          { b: { d: 2, c: 1 }, a: 1 },
+        ],
+        true
+      )
+    ).toBe(false)
+    expect(validator.errors[0]).toMatchObject({ path: '1', code: 'UNIQUE_ITEMS' })
+    expect(
+      validator.validate([{ a: [1, 2] }, { a: [2, 1] }, { a: [1] }, { b: [1, 2] }], true)
+    ).toBe(true)
+  })
 })
 
 describe('Validator at union', () => {
