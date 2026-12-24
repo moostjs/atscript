@@ -1,3 +1,10 @@
+## [0.2.58](https://github.com/moostjs/atscript/compare/v0.2.57...v0.2.58) (2026-12-24)
+
+
+### Bug Fixes
+
+* a recursive union has one definition in every schema; .as.js imports of declarations in bundlers ([8b6ad47](https://github.com/moostjs/atscript/commit/8b6ad476d650abbcc5739229d15798d4deb90f99))
+* list annotations replace, regex flags are kept, tags typed, moduleExtension in .d.ts, clearer errors ([a9ea352](https://github.com/moostjs/atscript/commit/a9ea352e6f77fa40edd09d44a3a380fc8ddc4e8b))
 ## [0.2.57](https://github.com/moostjs/atscript/compare/v0.2.56...v0.2.57) (2026-12-24)
 
 
