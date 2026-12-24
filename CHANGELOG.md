@@ -1,3 +1,10 @@
+## [0.2.55](https://github.com/moostjs/atscript/compare/v0.2.54...v0.2.55) (2026-12-24)
+
+
+### Bug Fixes
+
+* **typescript:** asc db sync says which drops --safe left out ([c037c4d](https://github.com/moostjs/atscript/commit/c037c4dddedb500448527d786d0046a34b64ccd5))
+* **typescript:** generated .as.d.ts files compile without skipLibCheck ([3692475](https://github.com/moostjs/atscript/commit/36924756d375931c4256d63f51eff8352669433b))
 ## [0.2.54](https://github.com/moostjs/atscript/compare/v0.2.53...v0.2.54) (2026-12-24)
 
 
