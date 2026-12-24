@@ -155,9 +155,10 @@ describe('LayerMap reads', () => {
     annotate(n.metadata, 'test.list' as any, 'n2', true)
     expect(meta(n).get('test.list')).toEqual(['t', 'n1', 'n2'])
     expect(meta(T).get('test.list')).toEqual(['t'])
-    // a list key that does not concatenate: the own list starts as the value read
+    // a list key that does not concatenate: the own list replaces the type's
     annotate(n.metadata, 'meta.tags' as any, 'y', true)
-    expect(meta(n).get('meta.tags')).toEqual(['x', 'y'])
+    annotate(n.metadata, 'meta.tags' as any, 'z', true)
+    expect(meta(n).get('meta.tags')).toEqual(['y', 'z'])
     expect(meta(T).get('meta.tags')).toEqual(['x'])
   })
 

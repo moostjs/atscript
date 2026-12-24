@@ -587,14 +587,13 @@ export function ownValue(m: Map<unknown, unknown>, key: unknown): unknown {
 
 /**
  * `annotate(map, key, value, true)` on a layered map: appends to the own list. For an append
- * key that is the own part of the concatenation; for another list key the own list starts as
- * the value read (as when the node held a copy).
+ * key that is the own part of the concatenation; another list key's own list replaces the bases'
+ * (as any own value does).
  */
 export function annotateLayer(m: LayerMap, key: unknown, value: unknown): void {
   if (mapHas.call(m, key)) {
     appendOwn(m, key, mapGet.call(m, key), value)
-    return
+  } else {
+    m.set(key, [value])
   }
-  const read = isAppendKey(key) ? undefined : m.get(key)
-  m.set(key, read === undefined ? [value] : Array.isArray(read) ? [...read, value] : [read, value])
 }

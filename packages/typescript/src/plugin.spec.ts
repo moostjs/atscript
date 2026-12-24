@@ -1039,10 +1039,13 @@ describe('ts-plugin', () => {
     })
     const outDts = await repo.generate({ format: 'dts' })
     const content = outDts[0].content
-    // Both interfaces get the deprecation since it's at the global config level
-    // (the annotation only affects .js output, not .d.ts declarations)
-    expect(content).toContain('@deprecated')
-    expect(content).toContain('static toJsonSchema: () => any')
+    // only the interface without the annotation has a method that throws
+    const deprecated = '@deprecated JSON Schema support is disabled'
+    const [user, noAnnotation] = content.split('class NoAnnotation')
+    expect(user).toContain('static toJsonSchema: () => any')
+    expect(user).not.toContain(deprecated)
+    expect(noAnnotation).toContain('static toJsonSchema: () => any')
+    expect(noAnnotation).toContain(deprecated)
   })
 
   it('must emit refTo and annotations for type alias refs in unions', async () => {

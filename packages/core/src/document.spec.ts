@@ -1366,6 +1366,20 @@ describe('document/annotate blocks with query args and leaf unions', () => {
     )
   })
 
+  it('refuses a primitive as a `ref` argument or as the type of a query field', () => {
+    const doc = new AtscriptDoc('file:///p/q3.as', cfg)
+    doc.update(
+      `${DICT}interface Host {\n  @some.q string.email\n  a: string\n  @some.q number\n  b: string\n  @some.q Dict.code, \`string.active = 'x'\`\n  c: string\n}`
+    )
+    const message = (name: string) => `"${name}" is a primitive: a declared type is expected here`
+    const messages = doc.getDiagMessages().map(m => m.message)
+    expect(messages.filter(m => m.includes('is a primitive'))).toEqual([
+      message('string'),
+      message('number'),
+      message('string'),
+    ])
+  })
+
   it('annotatedDefinition keeps the declaring doc of a leaf union across files', () => {
     const model = new AtscriptDoc('file:///p/model.as', cfg)
     model.update(`export interface Host {\n  name: string\n  st: 'aa' | 'bb'\n}`)

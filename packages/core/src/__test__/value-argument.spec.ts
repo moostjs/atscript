@@ -112,6 +112,22 @@ describe('`value` annotation argument', () => {
     ).toEqual([])
   })
 
+  it('names an inline object or a tuple with one member as what it is', () => {
+    expect(
+      errors(`interface A {
+  @x.default 1
+  a: { n: number }
+  @x.default 1
+  b: [number]
+  @x.default 1
+  c: (number)
+}`)
+    ).toEqual([
+      '@x.default at argument #1 ("value"): a number does not fit the field\'s type (object).',
+      '@x.default at argument #1 ("value"): a number does not fit the field\'s type (tuple).',
+    ])
+  })
+
   it('reads a scalar merge as the merged type', () => {
     expect(
       errors(`type Int = number & number.int

@@ -927,9 +927,11 @@ export abstract class JsRenderer extends BaseRenderer {
         return token.text
       }
       case 'regexp': {
-        // Extract regex source (strip /pattern/flags → "pattern")
-        const match = /^\/(.*)\/[a-z]*$/.exec(token.text)
-        return `"${escapeQuotes(match ? match[1] : token.text)}"`
+        // The bare pattern; with flags `/pattern/flags`, the string form of a `$regex` operand
+        // that carries them (`d` and `g` do not change what matches: left out)
+        const [, pattern, flags] = /^\/(.*)\/([a-z]*)$/.exec(token.text) ?? [, token.text, '']
+        const kept = flags.replace(/[dg]/g, '')
+        return `"${escapeQuotes(kept ? `/${pattern}/${kept}` : pattern)}"`
       }
       case 'identifier': {
         if (token.text === 'true' || token.text === 'false') {

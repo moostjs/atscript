@@ -2,6 +2,9 @@ import type { AtscriptDoc } from '../../document'
 import { SemanticNode } from './semantic-node'
 
 export class SemanticTypeNode extends SemanticNode {
+  /** (a type of its own: the guards tell the node from other `SemanticNode`s) */
+  declare entity: 'type'
+
   constructor() {
     super('type')
   }

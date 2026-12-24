@@ -812,7 +812,8 @@ function valueKinds(
 ): Set<string> {
   let node: SemanticNode | undefined = def
   let at = doc
-  while (node && isGroup(node) && !node.op && node.unwrap().length === 1) {
+  // (parentheses: an inline object or a tuple with one member is no such group)
+  while (node?.entity === 'group' && isGroup(node) && !node.op && node.unwrap().length === 1) {
     node = node.unwrap()[0]
   }
   if (isRef(node)) {

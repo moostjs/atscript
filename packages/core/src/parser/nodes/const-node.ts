@@ -3,6 +3,9 @@ import type { AtscriptDoc } from '../../document'
 import { SemanticNode } from './semantic-node'
 
 export class SemanticConstNode extends SemanticNode {
+  /** (a type of its own: the guards tell the node from other `SemanticNode`s) */
+  declare entity: 'const'
+
   constructor() {
     super('const')
   }

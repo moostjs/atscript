@@ -324,3 +324,16 @@ describe('the default `exclude`', () => {
     expect(await sources({ exclude: ['packages/**', '**/lib/**'] })).toEqual(['src/a.as'])
   })
 })
+
+describe('build: include', () => {
+  it('a pattern that also matches folders and other files takes the `.as` files only', async () => {
+    const root = makeProject({
+      'shop/order.as': 'export interface Order { id: string }\n',
+      'shop/order.as.d.ts': 'export declare class Order {}\n',
+      'shop/deep/item.as': 'export interface Item { id: string }\n',
+    })
+    const builder = await build({ rootDir: root, include: ['shop/**'] })
+    const names = [...(await builder.diagnostics()).keys()].map(id => path.basename(id))
+    expect(names.sort()).toEqual(['item.as', 'order.as'])
+  })
+})

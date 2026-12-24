@@ -17,6 +17,7 @@ import {
   isAnnotate,
   hasNavPropAnnotation,
   isArray,
+  isBareSpecifier,
   isConst,
   isDbEntityNode,
   isGroup,
@@ -28,6 +29,7 @@ import {
   NAV_PROP_ANNOTATIONS,
   SemanticGroup,
   type TFlatDefinition,
+  withoutAsExtension,
 } from '@atscript/core'
 
 import { type TTsPluginOptions, compileValidatorsMode, resolveJsonSchemaMode } from '../plugin'
@@ -47,6 +49,16 @@ export class TypeRenderer extends BaseRenderer {
     private opts?: TTsPluginOptions
   ) {
     super(doc)
+  }
+
+  /**
+   * With a `moduleExtension`, a relative import names `./x.as.js`, whichever it is: the module
+   * TypeScript finds `x.as.d.ts` for in every `moduleResolution` (`nodenext` does not for `./x.as`).
+   */
+  override transformFromPath(written: string): string {
+    const path = withoutAsExtension(written)
+    const extension = this.opts?.moduleExtension ?? '.as'
+    return `${path}${extension === '.as' || isBareSpecifier(path) ? '.as' : '.as.js'}`
   }
 
   pre() {
@@ -258,6 +270,20 @@ export class TypeRenderer extends BaseRenderer {
     this.pop()
   }
 
+  /** Whether `toJsonSchema()` of declaration `node` throws (as the generated JS has it). */
+  private jsonSchemaDisabled(node?: SemanticNode): boolean {
+    return resolveJsonSchemaMode(this.opts) === false && !node?.countAnnotations('emit.jsonSchema')
+  }
+
+  private renderToJsonSchema(node: SemanticNode | undefined, keyword: 'static' | 'const') {
+    if (this.jsonSchemaDisabled(node)) {
+      this.writeln(
+        "/** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */"
+      )
+    }
+    this.writeln(`${keyword} toJsonSchema: () => any`)
+  }
+
   private renderStaticDeclarations(asClass: string, interfaceNode?: SemanticInterfaceNode) {
     this.writeln('static __is_atscript_annotated_type: true')
     this.writeln(`static type: TAtscriptTypeObject<keyof ${asClass} & string, ${asClass}>`)
@@ -265,12 +291,7 @@ export class TypeRenderer extends BaseRenderer {
     this.writeln(
       `static validator: (opts?: ${this.global('Partial')}<TValidatorOptions>) => Validator<typeof ${asClass}>`
     )
-    if (resolveJsonSchemaMode(this.opts) === false) {
-      this.writeln(
-        "/** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */"
-      )
-    }
-    this.writeln('static toJsonSchema: () => any')
+    this.renderToJsonSchema(interfaceNode, 'static')
     if (!this.opts?.exampleData) {
       this.writeln(
         '/** @deprecated Example Data support is disabled. To enable, set `exampleData: true` in tsPlugin options. */'
@@ -377,16 +398,25 @@ export class TypeRenderer extends BaseRenderer {
       this.write(`type ${node.id!} = ${targetName}`)
       this.writeln()
       const unwound = this.doc.unwindType(targetName)
-      this.renderTypeNamespaceFor(node.id!, unwound?.def, this.namesFields(node, this.doc))
+      this.renderTypeNamespaceFor(node, unwound?.def, this.namesFields(node, this.doc))
     } else {
       // Target is an interface — render as class extends
       this.write(exported ? 'export declare ' : 'declare ')
-      this.writeln(`class ${node.id!} extends ${targetName} {}`)
+      this.write(`class ${node.id!} extends ${targetName} `)
+      const target = this.doc.getDeclarationOwnerNode(targetName)?.node
+      if (this.jsonSchemaDisabled(node) === this.jsonSchemaDisabled(target)) {
+        this.writeln('{}')
+      } else {
+        // (`@emit.jsonSchema` on one of the two: the inherited declaration is not this one's)
+        this.blockln('{}')
+        this.renderToJsonSchema(node, 'static')
+        this.popln()
+      }
     }
   }
 
   renderTypeNamespace(node: SemanticTypeNode) {
-    this.renderTypeNamespaceFor(node.id!, node.getDefinition(), this.namesFields(node, this.doc))
+    this.renderTypeNamespaceFor(node, node.getDefinition(), this.namesFields(node, this.doc))
   }
 
   /**
@@ -432,7 +462,8 @@ export class TypeRenderer extends BaseRenderer {
    * `fields`: the type is a type path naming several fields (see {@link namesFields}): its
    * descriptor is typed as the runtime holds it, a union (MODEL §15 STRUCT-N3-DTS).
    */
-  private renderTypeNamespaceFor(name: string, inputDef?: SemanticNode, fields = false) {
+  private renderTypeNamespaceFor(node: SemanticNode, inputDef?: SemanticNode, fields = false) {
+    const name = node.id!
     this.write(`${this.exportsAll ? 'export ' : ''}declare namespace ${name} `)
     this.blockln('{}')
     let typeDef = 'TAtscriptTypeDef'
@@ -460,12 +491,7 @@ export class TypeRenderer extends BaseRenderer {
     this.writeln(
       `const validator: (opts?: ${this.global('Partial')}<TValidatorOptions>) => Validator<typeof ${name}>`
     )
-    if (resolveJsonSchemaMode(this.opts) === false) {
-      this.writeln(
-        "/** @deprecated JSON Schema support is disabled. Calling this method will throw a runtime error. To enable, set `jsonSchema: 'lazy'` or `jsonSchema: 'bundle'` in tsPlugin options, or add `@emit.jsonSchema` annotation to individual interfaces. */"
-      )
-    }
-    this.writeln('const toJsonSchema: () => any')
+    this.renderToJsonSchema(node, 'const')
     if (!this.opts?.exampleData) {
       this.writeln(
         '/** @deprecated Example Data support is disabled. To enable, set `exampleData: true` in tsPlugin options. */'

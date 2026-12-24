@@ -83,7 +83,7 @@ export class SemanticPrimitiveNode extends SemanticNode {
   }
 
   getAllTags(_processed?: Set<SemanticPrimitiveNode>): string[] {
-    const allTags = [this._id]
+    const allTags = [...this.tags]
     const processed = _processed || new Set<SemanticPrimitiveNode>()
     processed.add(this)
     for (const [, node] of this.props) {

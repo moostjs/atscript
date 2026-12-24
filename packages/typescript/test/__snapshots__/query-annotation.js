@@ -48,7 +48,7 @@ $("object", Order)
   .prop("category", $().designType("string")
     .tags("string").annotate("some.filter", { left: { field: "role" }, op: "$nin", right: ["banned", "suspended"] }).$type)
   .prop("label", $().designType("string")
-    .tags("string").annotate("some.filter", { left: { field: "name" }, op: "$regex", right: "^admin" }).$type)
+    .tags("string").annotate("some.filter", { left: { field: "name" }, op: "$regex", right: "/^admin/i" }).$type)
   .prop("joinField", $().designType("string")
     .tags("string").annotate("some.joins", { target: () => User,  on: { left: { type: () => Order, field: "userId" }, op: "$eq", right: { type: () => User, field: "id" } } }).$type)
 

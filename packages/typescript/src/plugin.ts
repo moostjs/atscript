@@ -43,6 +43,9 @@ export interface TTsPluginOptions {
    * `some-pkg/models/user.as`) always keep `.as` because they resolve through
    * the package's `exports` map.
    *
+   * The emitted `.d.ts` then imports `./user.as.js`, which TypeScript resolves to
+   * `user.as.d.ts` with every `moduleResolution`, `nodenext` included.
+   *
    * `.as.mjs` is what `asc db sync` uses to load the compiled models straight
    * from Node. *(default: `'.as'`)*
    */

@@ -52,9 +52,11 @@ export async function build(config: Partial<TAtscriptConfigInput>) {
       cwd: rootDir,
       absolute: true,
       ignore: excludes,
+      nodir: true,
     })
 
-    entries.push(...found)
+    // (`shop/**` also matches other files: the outputs written beside the `.as` files)
+    entries.push(...found.filter(file => file.endsWith('.as')))
   }
 
   // Open each document

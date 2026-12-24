@@ -3132,7 +3132,14 @@ export class AtscriptDoc {
           // A query field ref's type qualifier (`Country.active`) is likewise a plain type
           // reference, not an entry of the enclosing annotate target.
           if (t.annotationRef || isQueryFieldRef(t.parentNode)) {
-            this.reportUnknownIdentifier(t)
+            if (!this.reportUnknownIdentifier(t) && this.registry.globalTypes.has(t.text)) {
+              // (generated code names the type: a primitive has no declaration to name)
+              this._allMessages.push({
+                severity: 1,
+                message: `"${t.text}" is a primitive: a declared type is expected here`,
+                range: t.range,
+              })
+            }
             continue
           }
           // Annotate entry refs resolve through the target interface

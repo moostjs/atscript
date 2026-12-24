@@ -384,19 +384,24 @@ export function buildJsonSchema(
       let schema: TJsonSchema
       if (disc) {
         const mapping: Record<string, string> = {}
+        let mapped = false
         for (const [val, idx] of Object.entries(disc.indexMapping)) {
           const itemType = items[idx].type
           if (defs.has(itemType)) {
             refs.push([mapping, val, itemType])
-          } else {
+          } else if (def === type) {
+            // (an unnamed member has an address in the root union only: elsewhere it is left out)
             mapping[val] = `#/oneOf/${idx}`
+          } else {
+            continue
           }
+          mapped = true
         }
         schema = {
           oneOf: built,
           discriminator: {
             propertyName: disc.propertyName,
-            mapping,
+            ...(mapped && { mapping }),
           },
         }
       } else {
