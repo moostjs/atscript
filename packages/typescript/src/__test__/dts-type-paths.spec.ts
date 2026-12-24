@@ -87,11 +87,7 @@ async function dts(source: string): Promise<{ dir: string; text: string }> {
   const errors = [...diagnostics.values()].flat().filter(m => m.severity === 1)
   expect(errors.map(m => m.message)).toEqual([])
   const [out] = await repo.generate({ format: 'dts' })
-  // (its `/// <reference path="./a.as" />` names the source for editors; tsc does not read `.as`)
-  writeFileSync(
-    path.join(dir, 'a.as.d.ts'),
-    out.content.replace(/^\/\/\/ <reference path=.*\n/m, '')
-  )
+  writeFileSync(path.join(dir, 'a.as.d.ts'), out.content)
   return { dir, text: out.content }
 }
 

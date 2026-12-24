@@ -192,12 +192,12 @@ Patch annotations onto an existing type **without redeclaring its props**. Two f
 // or imported props you can't redeclare under `extends`.
 @meta.description 'Mutated Interface'
 annotate MyInterface {
-  @label 'Mutated Name'
+  @meta.label 'Mutated Name'
   @mul 42
   name                // each entry: `<annotations>` then the property path
-  @label 'Mutated Age'
+  @meta.label 'Mutated Age'
   age
-  @label 'Mutated City'
+  @meta.label 'Mutated City'
   address.city        // dotted paths reach into nested objects
                       // quoted props: 'first-name', address['zip-code']
 }
@@ -205,14 +205,14 @@ annotate MyInterface {
 // Non-mutating — leaves MyInterface alone, exports a new merged view.
 @meta.description 'Annotated'
 export annotate MyInterface as AnnotatedInterface {
-  @label 'Custom Name'
+  @meta.label 'Custom Name'
   name
 }
 
 // Mutating + re-export — patches MyInterface AND exports that same type from
 // this file: `import { MyInterface } from './this-file'` gets the original, block loaded.
 export annotate MyInterface {
-  @label 'Name'
+  @meta.label 'Name'
   name
 }
 ```

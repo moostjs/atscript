@@ -65,8 +65,7 @@ async function dts(
   const text: Record<string, string> = {}
   for (const out of await repo.generate({ format: 'dts' })) {
     const target = out.target ?? path.join(dir, out.fileName)
-    // (its `/// <reference path="./a.as" />` names the source for editors; tsc does not read `.as`)
-    writeFileSync(target, out.content.replace(/^\/\/\/ <reference path=.*\n/m, ''))
+    writeFileSync(target, out.content)
     text[path.relative(dir, target).replace(/\.d\.ts$/, '')] = out.content
   }
   return { dir, text }
@@ -712,10 +711,7 @@ export type MoreRow = Row & { more?: string }
     )
     writeFileSync(path.join(pkg, 'src/tables.as'), models)
     const built = await generate(pkg, ['src/tables.as'], ['dts'])
-    writeFileSync(
-      path.join(pkg, 'dist/tables.as.d.ts'),
-      built.dts['src/tables.as'].replace(/^\/\/\/ <reference path=.*\n/m, '')
-    )
+    writeFileSync(path.join(pkg, 'dist/tables.as.d.ts'), built.dts['src/tables.as'])
     const appDir = path.join(dir, 'app')
     mkdirSync(path.join(appDir, 'node_modules/@acme'), { recursive: true })
     symlinkSync(pkg, path.join(appDir, 'node_modules/@acme/models'), 'junction')
@@ -724,10 +720,7 @@ export type MoreRow = Row & { more?: string }
     }
     const out = await generate(appDir, Object.keys(app), ['dts', 'js'])
     for (const [name, text] of Object.entries(out.dts)) {
-      writeFileSync(
-        path.join(appDir, `${name}.d.ts`),
-        text.replace(/^\/\/\/ <reference path=.*\n/m, '')
-      )
+      writeFileSync(path.join(appDir, `${name}.d.ts`), text)
     }
 
     expect(block(out.dts['views.as'], 'OrderRow', '__navProps')).toEqual([

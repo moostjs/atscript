@@ -14,7 +14,7 @@ VitePress-based documentation site published at https://atscript.dev
 docs/docs/
 ├── .vitepress/
 │   ├── config.ts          — Main config: nav, sidebar, Atscript grammar, search, theme
-│   └── theme/             — Custom theme (index.ts, style.css, atscript-grammar.ts)
+│   └── theme/             — Custom theme (index.ts, style.css, home/)
 ├── _fragments/            — Shared markdown snippets (included via <!--@include: -->)
 ├── index.md               — Homepage
 ├── packages/
@@ -43,7 +43,7 @@ Database docs are hosted separately at https://db.atscript.dev. The nav dropdown
 | packages/moost-validator/ | PARTIAL  | 4 pages                                     |
 | packages/vscode/          | PARTIAL  | 4 pages                                     |
 | plugin-development/       | WRITTEN  | 9 pages (labeled "Early" in nav)            |
-| \_fragments/              | COMPLETE | 7 shared fragments                          |
+| \_fragments/              | COMPLETE | 6 shared fragments                          |
 
 ## VitePress Config Key Details
 

@@ -51,7 +51,7 @@ Vite, Rollup, Rolldown, Webpack, esbuild, Rspack, Farm (via Unplugin 2.x)
    - Creates `AtscriptRepo` instance
    - Loads and validates the document
    - Renders output via `doc.render('js')` (or `doc.render('dts')` for `.as.d.ts`
-     ids, with the `/// <reference path>` directive stripped)
+     ids)
    - Handles diagnostics (errors in strict mode, warnings always logged)
    - Returns JS with proper `moduleSideEffects` flag
 

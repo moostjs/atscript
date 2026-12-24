@@ -815,13 +815,7 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
           if (error) {
             throw new Error(error)
           }
-          return {
-            // Strip the `/// <reference path="./<name>.as" />` editor association:
-            // the declaration bundler re-emits reference directives into the final
-            // chunk, where the relative .as path would not exist.
-            code: content.replace(/^\/{3}\s*<reference\s+path=[^\n]*\n/m, ''),
-            map: null,
-          }
+          return { code: content, map: null }
         }
         loaded.set(sourceId, doc)
         recordImports(sourceId, doc)

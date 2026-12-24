@@ -171,9 +171,7 @@ describe('asc in a folder whose path is percent-encoded in a file URL', () => {
         .filter(t => t.endsWith('.as.d.ts'))
         .sort()
     ).toEqual([path.join(dir, 'my user.as.d.ts'), path.join(dir, 'модель.as.d.ts')].sort())
-    expect(readFileSync(path.join(dir, 'my user.as.d.ts'), 'utf8')).toContain(
-      '/// <reference path="./my user.as" />'
-    )
+    expect(readFileSync(path.join(dir, 'my user.as.d.ts'), 'utf8')).toContain('from "./модель.as"')
   })
 
   it('an error location prints the decoded path; an ordinary one as before', async () => {

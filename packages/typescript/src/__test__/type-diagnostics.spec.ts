@@ -129,10 +129,7 @@ export interface Root {
     })
     for (const format of ['js', 'dts'] as const) {
       const [out] = await repo.generate({ format })
-      writeFileSync(
-        path.join(dir, format === 'js' ? 'a.as.js' : 'a.as.d.ts'),
-        out.content.replace(/^\/\/\/ <reference path=.*\n/m, '')
-      )
+      writeFileSync(path.join(dir, format === 'js' ? 'a.as.js' : 'a.as.d.ts'), out.content)
     }
     const { Root } = await import(path.join(dir, 'a.as.js'))
     expect(boundCheck(Root)).not.toBeNull()

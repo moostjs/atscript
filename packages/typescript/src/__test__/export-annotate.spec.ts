@@ -50,11 +50,7 @@ async function compile(files: Record<string, string>, opts?: TTsPluginOptions) {
   const dts: Record<string, string> = {}
   for (const file of await repo.generate({ format: 'dts' })) {
     const name = path.basename(file.source)
-    // (its `/// <reference path="./x.as" />` names the source for editors; tsc does not read `.as`)
-    writeFileSync(
-      path.join(dir, `${name}.d.ts`),
-      file.content.replace(/^\/\/\/ <reference path=.*\n/m, '')
-    )
+    writeFileSync(path.join(dir, `${name}.d.ts`), file.content)
     dts[name] = file.content
   }
   const load = (name: string) =>

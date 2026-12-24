@@ -22,11 +22,7 @@ async function check(source: string, use: string[]): Promise<string[]> {
   writeFileSync(path.join(dir, 'a.as'), source)
   const repo = await build({ rootDir: dir, entries: ['a.as'], plugins: [tsPlugin()] })
   const [out] = await repo.generate({ format: 'dts' })
-  // (its `/// <reference path="./a.as" />` names the source for editors; tsc does not read `.as`)
-  writeFileSync(
-    path.join(dir, 'a.as.d.ts'),
-    out.content.replace(/^\/\/\/ <reference path=.*\n/m, '')
-  )
+  writeFileSync(path.join(dir, 'a.as.d.ts'), out.content)
   writeFileSync(path.join(dir, 'use.ts'), use.join('\n'))
   const globals = path.resolve(__dirname, '../../test/fixtures/atscript.d.ts')
   const program = ts.createProgram([path.join(dir, 'use.ts'), globals], {
