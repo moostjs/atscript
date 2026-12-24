@@ -100,7 +100,7 @@ export interface TAtscriptPlugin {
     doc: AtscriptDoc,
     format: TAtscriptRenderFormat,
     options?: TAtscriptRenderOptions
-  ) => Promise<TPluginOutput[]> | TPluginOutput[]
+  ) => Promise<TPluginOutput[] | undefined> | TPluginOutput[] | undefined
 
   buildEnd?: (
     output: TOutput[],

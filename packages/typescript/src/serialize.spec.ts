@@ -1535,3 +1535,31 @@ describe('distinct named types sharing an id', () => {
     expect(restored.props.get('again')).toBe(restored.props.get('a'))
   })
 })
+
+describe('a reference that comes before its full node', () => {
+  const $ = defineAnnotatedType
+  const named = () => $('object').prop('v', $().designType('string').$type).id('Named').$type
+  const valid = { a: { v: 'x' }, 1: { v: 'x' } }
+
+  it('in an object with a key that is an integer', () => {
+    const type = named()
+    const M = $('object').prop('a', type).prop('1', type).$type
+    const copy = roundTrip(M)
+    expect(copy.validator().validate(valid, true)).toBe(true)
+    expect(copy.validator().validate({ ...valid, 1: { v: 5 } }, true)).toBe(false)
+  })
+
+  it('in a payload whose keys a store has put in another order', () => {
+    const type = named()
+    const M = $('object').prop('a', type).prop('b', type).$type
+    const payload = serializeAnnotatedType(M)
+    const props = (payload.type as TSerializedTypeObject).props
+    ;(payload.type as TSerializedTypeObject).props = { b: props.b, a: props.a }
+    const copy = deserializeAnnotatedType(JSON.parse(JSON.stringify(payload)))
+    expect(copy.validator().validate({ a: { v: 'x' }, b: { v: 'x' } }, true)).toBe(true)
+    expect(copy.validator().validate({ a: { v: 'x' }, b: {} }, true)).toBe(false)
+    // (both fields still share one type)
+    const read = (copy.type as TAtscriptTypeObject<string>).props
+    expect(read.get('a')!.type).toBe(read.get('b')!.type)
+  })
+})

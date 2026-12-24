@@ -50,6 +50,40 @@ describe('PluginManager.config', () => {
     expect(seen).toEqual([path.resolve('rel'), process.cwd()])
   })
 
+  it('the config wins over the plugins, an earlier plugin over a later one, a plugin over the defaults', async () => {
+    const seen: unknown[] = []
+    const plugin = (name: string, type: 'string' | 'number') =>
+      createAtscriptPlugin({
+        name,
+        config: config => {
+          seen.push([config.unknownAnnotation, config.primitives?.foo?.type])
+          return {
+            unknownAnnotation: 'allow',
+            primitives: { foo: { type }, [name]: { type }, string: { documentation: name } },
+          }
+        },
+      })
+    const config = await new PluginManager({
+      unknownAnnotation: 'error',
+      plugins: [plugin('a', 'string'), plugin('b', 'number')],
+    }).config()
+
+    expect(config.unknownAnnotation).toBe('error')
+    expect(config.primitives).toMatchObject({
+      foo: { type: 'string' },
+      a: { type: 'string' },
+      b: { type: 'number' },
+      string: { type: 'string', documentation: 'a' },
+    })
+    // (each hook gets what is merged so far, the defaults included)
+    expect(seen).toEqual([
+      ['error', undefined],
+      ['error', 'string'],
+    ])
+    const lenient = await new PluginManager({ plugins: [plugin('a', 'string')] }).config()
+    expect(lenient.unknownAnnotation).toBe('allow')
+  })
+
   it('runs the config hooks again after they failed', async () => {
     let calls = 0
     const manager = new PluginManager({

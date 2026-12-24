@@ -22,6 +22,7 @@ export class SemanticPrimitiveNode extends SemanticNode {
           type: def.type ?? config.type,
           documentation: def.documentation ?? config.documentation,
           extensions: def.extensions,
+          isContainer: def.isContainer,
           tags: Array.from(new Set([...(def.tags || []), ...Array.from(this.tags)])),
           annotations: { ...config.annotations, ...def.annotations },
         },

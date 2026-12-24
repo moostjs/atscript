@@ -501,13 +501,13 @@ export class AnnotationSpec {
       const a = this.arguments[index]
       if (a) {
         const values = a.values ? `\n\nValues:\n${a.values.join(', ')}` : ''
-        return `### \`${a.name}${a.optional ? '?' : ''}: ${argTypeLabel(a)}\`\n\n${a.description}${values}`
+        return `### \`${a.name}${a.optional ? '?' : ''}: ${argTypeLabel(a)}\`${a.description ? `\n\n${a.description}` : ''}${values}`
       }
     } else {
       const args = this.arguments
       return `### ${index} ${args
         .map(a => `\`${a.name}${a.optional ? '?' : ''}: ${argTypeLabel(a)}\``)
-        .join(', ')}\n\n${this.config.description}`
+        .join(', ')}${this.config.description ? `\n\n${this.config.description}` : ''}`
     }
   }
 
@@ -665,6 +665,10 @@ function matchesDefType(
   literals?: boolean
 ): boolean {
   if (defType.includes(describeNode(def) as SemanticPrimitiveNode['type'])) {
+    return true
+  }
+  // (the `unknown` primitive, whose type is `any`)
+  if (isPrimitive(def) && def.type === 'any' && defType.includes('any')) {
     return true
   }
   return !!literals && isConst(def) && defType.includes(literalType(def))

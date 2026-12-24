@@ -791,15 +791,54 @@ export function deserializeAnnotatedType(data: TSerializedAnnotatedType): TAtscr
       `Unsupported serialized type version: ${data.$v} (expected ${SERIALIZE_VERSION})`
     )
   }
-  const resolved = new Map<string, TAtscriptAnnotatedType>()
-  return runWalk(deserializeNode(data, resolved))
+  return runWalk(deserializeNode(data, new ResolvedTypes(data)))
+}
+
+/** The types of a payload being deserialized, by payload id. */
+class ResolvedTypes extends Map<string, TAtscriptAnnotatedType> {
+  private full?: Map<string, TSerializedAnnotatedTypeInner>
+
+  constructor(private readonly payload: TSerializedAnnotatedTypeInner) {
+    super()
+  }
+
+  /**
+   * The full node of `id`, for a `$ref` met before it: an object puts keys that are integers
+   * first (`{ a, 1 }` → `1`, `a`), and a store may order keys its own way.
+   */
+  fullNode(id: string): TSerializedAnnotatedTypeInner | undefined {
+    if (!this.full) {
+      this.full = new Map()
+      const pending: TSerializedAnnotatedTypeInner[] = [this.payload]
+      for (let node = pending.pop(); node; node = pending.pop()) {
+        const { type } = node
+        if (node.ref && 'type' in node.ref.type) {
+          pending.push(node.ref.type)
+        }
+        if (type.kind === '$ref') {
+          continue
+        }
+        if (node.id && !this.full.has(node.id)) {
+          this.full.set(node.id, node)
+        }
+        if (type.kind === 'object') {
+          pending.push(...Object.values(type.props), ...type.propsPatterns.map(p => p.def))
+        } else if (type.kind === 'array') {
+          pending.push(type.of)
+        } else if (type.kind !== '') {
+          pending.push(...type.items)
+        }
+      }
+    }
+    return this.full.get(id)
+  }
 }
 
 /** The anonymous type of each `cut` tag of a payload being deserialized (by its `resolved`). */
 const cutTokens = new WeakMap<object, Map<number, object>>()
 
 /** The anonymous type `cut` tag `tag` of the payload `resolved` belongs to stands for. */
-function cutToken(resolved: Map<string, TAtscriptAnnotatedType>, tag: number): object {
+function cutToken(resolved: ResolvedTypes, tag: number): object {
   let tokens = cutTokens.get(resolved)
   if (!tokens) {
     tokens = new Map()
@@ -823,7 +862,7 @@ function toMetadataMap(record: Record<string, unknown>): TMetadataMap<AtscriptMe
 
 function* deserializeRef(
   data: TSerializedAnnotatedTypeInner,
-  resolved: Map<string, TAtscriptAnnotatedType>
+  resolved: ResolvedTypes
 ): TWalk<{ type: () => TAtscriptAnnotatedType; field: string } | undefined> {
   if (!data.ref) {
     return undefined
@@ -848,10 +887,16 @@ function* deserializeRef(
 
 function* deserializeNode(
   data: TSerializedAnnotatedTypeInner,
-  resolved: Map<string, TAtscriptAnnotatedType>
+  resolved: ResolvedTypes
 ): TWalk<TAtscriptAnnotatedType> {
   if (data.type.kind === '$ref') {
     const { id: refId, own } = data.type as TSerializedTypeRef
+    if (!resolved.has(refId)) {
+      const full = resolved.fullNode(refId)
+      if (full) {
+        yield deserializeNode(full, resolved)
+      }
+    }
     const target = resolved.get(refId)
     const id = data.anon ? undefined : (data.origId ?? target?.id ?? refId)
     if (!own) {
@@ -922,7 +967,7 @@ function* deserializeNode(
 
 function* deserializeTypeDef(
   t: TSerializedTypeDef,
-  resolved: Map<string, TAtscriptAnnotatedType>
+  resolved: ResolvedTypes
 ): TWalk<TAtscriptTypeDef> {
   const tags = ('tags' in t ? new Set(t.tags) : new Set()) as Set<AtscriptPrimitiveTags>
 

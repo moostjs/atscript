@@ -65,7 +65,8 @@ export class PluginManager {
   }
 
   /**
-   * The config merged with the defaults and every plugin's `config` hook. Its `rootDir` (also the
+   * The config merged with every plugin's `config` hook and the defaults: the first one to set a
+   * key wins — the config itself, then the plugins in order, then the defaults. Its `rootDir` (also the
    * one the hooks receive) is the project root, absolute: the host's, else the config's `rootDir`
    * resolved against the working directory (as `build()` resolves a config without a file).
    */
@@ -85,17 +86,18 @@ export class PluginManager {
 
   private async mergeConfig(config: TAtscriptConfig) {
     const rootDir = this.root ?? path.resolve(config.rootDir ?? '.')
-    let merged: TAtscriptConfig = { ...defu(config, getDefaultAtscriptConfig()), rootDir }
+    const defaults = getDefaultAtscriptConfig()
+    let own: TAtscriptConfig = config
+    const merged = () => ({ ...defu(own, defaults), rootDir })
     const seen = new Set<string>()
     for (const plugin of this.plugins) {
       if (seen.has(plugin.name)) {
         continue
       }
       seen.add(plugin.name)
-      merged = defu(await plugin.config?.(merged), merged)
+      own = defu(own, await plugin.config?.(merged()))
     }
-    // (whatever a plugin returned)
-    return { ...merged, rootDir }
+    return merged()
   }
 
   /**
