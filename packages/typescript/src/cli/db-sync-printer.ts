@@ -33,7 +33,7 @@ const BANNER = DYE_COLORS.cyan(`
 `)
 
 const PENDING_HEADING =
-  'Schema synced — work skipped in safe mode is still pending; the schema hash was not stored.'
+  'Schema synced — work skipped in safe mode is still pending; a run without --safe applies it.'
 
 const PLAN_HEADER = [
   '',
@@ -65,12 +65,12 @@ export function planFlags(plan: TSyncPlan): {
 export function resultFlags(result: TSyncResult): {
   /** Entries the run left with errors. */
   errored: number
-  /** Work is still pending (errored or skipped in safe mode) — the run withheld the schema hash. */
-  hashWithheld: boolean
+  /** Work is still pending: failed, or skipped in safe mode. A run with errors withheld the schema hash. */
+  pending: boolean
 } {
   return {
     errored: result.entries.filter(e => e.hasErrors).length,
-    hashWithheld: result.entries.some(e => e.pending),
+    pending: result.entries.some(e => e.pending),
   }
 }
 
@@ -79,8 +79,8 @@ export function resultFlags(result: TSyncResult): {
  * pending entry withheld it — that the schema hash was not stored.
  */
 export function failedMessage(result: TSyncResult, seeAbove = false): string {
-  const { errored, hashWithheld } = resultFlags(result)
-  const notes = [seeAbove && 'see above', hashWithheld && 'the schema hash was not stored']
+  const { errored, pending } = resultFlags(result)
+  const notes = [seeAbove && 'see above', pending && 'the schema hash was not stored']
     .filter(Boolean)
     .join('; ')
   const count = `${errored} ${errored === 1 ? 'entry' : 'entries'}`
@@ -123,12 +123,12 @@ export class DbSyncPrinter {
 
   /** An applied run: every entry, under a failed, safe-mode pending or success heading. */
   result(result: TSyncResult) {
-    const { errored, hashWithheld } = resultFlags(result)
+    const { errored, pending } = resultFlags(result)
     const c = this.colors
     this.log('')
     if (errored > 0) {
       this.log(c.red(c.bold(failedMessage(result))))
-    } else if (hashWithheld) {
+    } else if (pending) {
       this.log(c.yellow(c.bold(PENDING_HEADING)))
     } else {
       this.log(`${c.green(c.bold('Schema synced successfully.'))} Hash: ${result.schemaHash}`)

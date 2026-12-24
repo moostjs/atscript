@@ -183,7 +183,7 @@ describe('DbSyncPrinter applied run', () => {
     )
     const out = lines.join('\n')
     expect(out).toContain(
-      'Schema synced — work skipped in safe mode is still pending; the schema hash was not stored.'
+      'Schema synced — work skipped in safe mode is still pending; a run without --safe applies it.'
     )
     expect(out).not.toContain('successfully')
     expect(out).not.toContain('abc123')
