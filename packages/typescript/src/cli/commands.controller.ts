@@ -63,6 +63,10 @@ export class Commands {
     }
 
     let failedCount = 0
+    const notWritten = (_: unknown, error: Error) => {
+      failedCount++
+      this.logger.log(`${__DYE_YELLOW__}not written: ${error.message}${__DYE_COLOR_OFF__}`)
+    }
     const decision = emitDecision({ noEmit, skipDiag, errorCount })
     if (decision === 'emit') {
       // (a real build: its generated modules' loads are checked — one state per process, whichever
@@ -70,10 +74,7 @@ export class Commands {
       for (const each of formats) {
         const output = { ...config, format: each } as TAtscriptConfigOutput
         const out = await (skipDiag
-          ? builder.write(output, undefined, (_, error) => {
-              failedCount++
-              this.logger.log(`${__DYE_YELLOW__}not written: ${error.message}${__DYE_COLOR_OFF__}`)
-            })
+          ? builder.write(output, undefined, notWritten)
           : withLoadCheck(() => builder.write(output)))
         for (const { target } of out) {
           this.logger.log(`✅ created ${__DYE_GREEN__}${target}${__DYE_COLOR_OFF__}`)
