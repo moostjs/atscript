@@ -370,7 +370,7 @@ describe('@meta.required covers a missing value', () => {
         // (`title` accepts `null`)
         ['note', 'REQUIRED', 'Note or nothing', true],
         ['plain', 'TYPE', 'Text expected', true],
-        ['count', 'TYPE', 'Expected number, got object', false],
+        ['count', 'TYPE', 'Expected number, got null', false],
       ])
     })
 

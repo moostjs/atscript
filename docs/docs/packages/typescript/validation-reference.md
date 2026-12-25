@@ -167,6 +167,8 @@ Every built-in error has one of these codes. `{…}` in the text is filled from 
 | `NEVER` | `This type is impossible, must be an internal problem` | |
 | `CUSTOM` | the text of your [plugin](/packages/typescript/validator-plugins#report-your-own-error) | |
 
+For `null`, the `actual` of the codes that start with `TYPE` is `'object'`, but the text says `got null`.
+
 `NEVER` comes from a field of type `never`: the model combines two types that no value can match.
 
 From `@atscript/typescript/utils` you can import the table as `VALIDATOR_MESSAGES` (code → English text), the codes as `VALIDATOR_ERROR_CODES`, and the type `TValidatorErrorCode`.

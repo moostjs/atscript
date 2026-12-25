@@ -54,6 +54,13 @@ interface TUnionOutcome {
 /** A built-in error code with a default template (every `TValidatorErrorCode` but `CUSTOM`). */
 type TBuiltinCode = keyof typeof VALIDATOR_MESSAGES
 
+/** What a built-in error may have besides its code and params (see `Validator.builtin`). */
+interface TBuiltinExtras {
+  path?: string
+  details?: TError[]
+  text?: Record<string, unknown>
+}
+
 /**
  * What an error reports besides its message (see {@link Validator.error}): its code (`CUSTOM`
  * when omitted), params and `custom` flag.
@@ -260,17 +267,19 @@ export class Validator<
     return false
   }
 
-  /** Reports built-in error `code` at `path` (see {@link fail}), with `details` (a union's). */
+  /**
+   * Reports built-in error `code` (see {@link fail}) at `path`, with `details` (a union's).
+   * `text`: the values its default text shows, where they differ from `params`.
+   */
   private builtin(
     code: TBuiltinCode,
     params: Record<string, unknown>,
     custom: string | undefined,
-    path?: string,
-    details?: TError[]
+    { path, details, text = params }: TBuiltinExtras = {}
   ): TError {
     return custom
       ? this.error(custom, path, details, { code, params, custom: true })
-      : this.error(formatValidatorMessage(VALIDATOR_MESSAGES[code], params), path, details, {
+      : this.error(formatValidatorMessage(VALIDATOR_MESSAGES[code], text), path, details, {
           code,
           params,
         })
@@ -283,6 +292,23 @@ export class Validator<
     params: Record<string, unknown>
   ): false {
     return this.fail(code, params, expectMessage(def))
+  }
+
+  /**
+   * {@link mismatch} of a `value` of the wrong type. `params.actual` is its type name; the text
+   * says `null` for `null`, whose type name is `object`.
+   */
+  private wrongType(
+    def: TAtscriptAnnotatedType,
+    code: 'TYPE' | 'TYPE_ARRAY' | 'TYPE_OBJECT' | 'TYPE_DECIMAL' | 'TYPE_LONG',
+    value: unknown,
+    expected?: string
+  ): false {
+    const actual = typeOf(value)
+    const params = expected === undefined ? { actual } : { expected, actual }
+    const text = value === null ? { ...params, actual: 'null' } : params
+    this.builtin(code, params, expectMessage(def), { text })
+    return false
   }
 
   /**
@@ -675,7 +701,7 @@ export class Validator<
     const expected = def.type.items
       .map((item, i) => `[${item.type.kind || (item.type as TAtscriptTypeFinal).designType}(${i})]`)
       .join(', ')
-    return [this.builtin('UNION', { expected }, expectMessage(def), undefined, details)]
+    return [this.builtin('UNION', { expected }, expectMessage(def), { details })]
   }
 
   /**
@@ -710,7 +736,7 @@ export class Validator<
         actual: clip(printValue(tag)),
       }
       const at = this.depth > 0 ? `${this.buildPath()}.${disc.property}` : disc.property
-      return [this.builtin('UNION_DISCRIMINATOR', params, expectMessage(def), at)]
+      return [this.builtin('UNION_DISCRIMINATOR', params, expectMessage(def), { path: at })]
     }
     return this.branchErrors(details, starts, disc.branches[picked][0])
   }
@@ -940,7 +966,7 @@ export class Validator<
 
   protected validateArray(def: TAtscriptAnnotatedType<TAtscriptTypeArray>, value: any): boolean {
     if (!Array.isArray(value)) {
-      return this.mismatch(def, 'TYPE_ARRAY', { actual: typeOf(value) })
+      return this.wrongType(def, 'TYPE_ARRAY', value)
     }
     if (
       !metaEmpty(def.metadata) &&
@@ -1013,7 +1039,7 @@ export class Validator<
 
   protected validateObject(def: TAtscriptAnnotatedType<TAtscriptTypeObject>, value: any): boolean {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-      return this.mismatch(def, 'TYPE_OBJECT', { actual: typeOf(value) })
+      return this.wrongType(def, 'TYPE_OBJECT', value)
     }
     // prepare skipList for this object (rare)
     const skipList = this.opts.skipList ? this.skipListHere() : undefined
@@ -1144,19 +1170,19 @@ export class Validator<
         // (any value — a required field still needs one, as its TypeScript type and JSON Schema
         // `required` do)
         if (value === undefined) {
-          return this.mismatch(def, 'TYPE', { expected: 'unknown', actual: typeOfValue })
+          return this.wrongType(def, 'TYPE', value, 'unknown')
         }
         return true
       }
       case 'string': {
         if (typeOfValue !== designType) {
-          return this.mismatch(def, 'TYPE', { expected: designType, actual: typeOfValue })
+          return this.wrongType(def, 'TYPE', value, designType)
         }
         return this.validateString(def, value)
       }
       case 'number': {
         if (typeOfValue !== designType) {
-          return this.mismatch(def, 'TYPE', { expected: designType, actual: typeOfValue })
+          return this.wrongType(def, 'TYPE', value, designType)
         }
         if (!Number.isFinite(value)) {
           return this.mismatch(def, 'NOT_FINITE', { actual: String(value) })
@@ -1165,25 +1191,25 @@ export class Validator<
       }
       case 'boolean': {
         if (typeOfValue !== designType) {
-          return this.mismatch(def, 'TYPE', { expected: designType, actual: typeOfValue })
+          return this.wrongType(def, 'TYPE', value, designType)
         }
         return this.validateBoolean(def, value)
       }
       case 'undefined': {
         if (value !== undefined) {
-          return this.mismatch(def, 'TYPE', { expected: designType, actual: typeOfValue })
+          return this.wrongType(def, 'TYPE', value, designType)
         }
         return true
       }
       case 'null': {
         if (value !== null) {
-          return this.mismatch(def, 'TYPE', { expected: designType, actual: typeOfValue })
+          return this.wrongType(def, 'TYPE', value, designType)
         }
         return true
       }
       case 'decimal': {
         if (typeOfValue !== 'string') {
-          return this.mismatch(def, 'TYPE_DECIMAL', { actual: typeOfValue })
+          return this.wrongType(def, 'TYPE_DECIMAL', value)
         }
         if (!DECIMAL_RE.test(value as string)) {
           return this.mismatch(def, 'DECIMAL_FORMAT', { value: clip(value as string) })
@@ -1193,7 +1219,7 @@ export class Validator<
       case 'long': {
         // (a JS number is refused: one above 2^53 is already rounded)
         if (typeOfValue !== 'string') {
-          return this.mismatch(def, 'TYPE_LONG', { actual: typeOfValue })
+          return this.wrongType(def, 'TYPE_LONG', value)
         }
         if (!isLongText(value as string)) {
           return this.mismatch(def, 'LONG_FORMAT', { value: clip(value as string) })

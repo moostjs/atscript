@@ -278,7 +278,9 @@ For the keys of an object and for `@expect.array.key`, use the branch that passe
 }
 ```
 
-Codes, parameters and default texts MUST be those of the [table](/packages/typescript/validation-reference#error-codes): translations and clients rely on them. A default text is the template of its code, filled with the parameters. A list is joined with `, `.
+Codes, parameters and default texts MUST be those of the [table](/packages/typescript/validation-reference#error-codes): translations and clients rely on them. A default text is the template of its code, filled with the parameters. A list is joined with `, `. One default text shows something else than the parameter:
+
+- **`null`.** The `actual` of a `TYPE`, `TYPE_DECIMAL` or `TYPE_LONG` error is `object`, and the text says `null`: `Expected string, got null`.
 
 ### The path {#path-tracking}
 

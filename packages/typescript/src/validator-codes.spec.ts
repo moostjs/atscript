@@ -75,6 +75,21 @@ const CASES: Array<
     [],
     [{ path: '', code: 'TYPE', params: { expected: 'null', actual: 'array' } }],
   ],
+  ...(
+    [
+      ['string', 'TYPE', 'Expected string, got null', { expected: 'string' }],
+      ['number', 'TYPE', 'Expected number, got null', { expected: 'number' }],
+      ['boolean', 'TYPE', 'Expected boolean, got null', { expected: 'boolean' }],
+      ['decimal', 'TYPE_DECIMAL', 'Expected string (decimal), got null', {}],
+      ['long', 'TYPE_LONG', 'Expected string (long), got null', {}],
+    ] as const
+  ).map(([type, code, message, params]): (typeof CASES)[number] => [
+    // (the text says `null`; `actual` stays the type name)
+    `${code} (null for ${type})`,
+    () => $().designType(type).$type,
+    null,
+    [{ path: '', message, code, params: { ...params, actual: 'object' } }],
+  ]),
   [
     'TYPE_ARRAY',
     () => $('array').of(str().$type).$type,
