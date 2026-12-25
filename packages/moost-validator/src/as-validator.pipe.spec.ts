@@ -43,6 +43,15 @@ describe('validatorPipe', () => {
     expect(result).toBe('hello')
   })
 
+  // WHY: a workflow input is checked by its own decorator, and a draft only by the fields
+  // that are filled in: the full type would refuse every draft.
+  it('leaves a param alone that its resolver has checked', () => {
+    const draft = {}
+    const meta = { type: makeType() }
+    expect(() => callPipe(validatorPipe(), draft, meta)).toThrow(ValidatorError)
+    expect(callPipe(validatorPipe(), draft, { ...meta, validated: true })).toBe(draft)
+  })
+
   it('skips validation when optional param is undefined', () => {
     const validate = vi.fn(() => {
       throw new Error('should not run')

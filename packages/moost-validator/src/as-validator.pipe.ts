@@ -19,6 +19,10 @@ import { definePipeFn, Pipe, TPipePriority } from 'moost'
  * normalized value to the handler. Input without
  * normalizers is passed on as it is (the same object).
  *
+ * A parameter whose metadata has `validated: true` is left alone: a decorator that
+ * resolves and checks the value itself sets it with
+ * `getMoostMate().decorate('validated', true)`.
+ *
  * The pipe is registered at {@link TPipePriority.VALIDATE}, ensuring it fires
  * before any transformation pipes and long before business logic executes.
  *
@@ -44,6 +48,10 @@ export const validatorPipe = (opts?: Partial<TValidatorOptions>) => {
   const validators = new WeakMap<TAtscriptAnnotatedType, Validator>()
   return definePipeFn<any>((value, metas) => {
     if (metas?.targetMeta?.optional && (value === undefined || value === null)) {
+      return value
+    }
+    // its resolver has checked it already, perhaps by a part of the type only (a draft)
+    if (metas?.targetMeta?.validated) {
       return value
     }
     const type = metas?.targetMeta?.type

@@ -61,6 +61,7 @@ await http.listen(3000)
 - `validatorPipe()` accepts all [options of the validator](/packages/typescript/validation-reference#options), for example `unknownProps`.
 - It checks only arguments whose type comes from an `.as` file. All others pass unchecked.
 - An argument with `@Optional()` is not checked when it is missing or `null`. Any other value is, also the empty text of `?email=`.
+- An argument that its decorator has checked already is left alone, for example `@WfInput()` in a [workflow step](https://ui.atscript.dev/workflows/). A decorator of your own says so with `getMoostMate().decorate('validated', true)`.
 - Pipes add up. `@UseValidatorPipe({ partial: true })` does not switch off a `validatorPipe()` of the whole app: both check the value.
 - Without `validationErrorTransform()`, the client gets a 500 for wrong data.
 - The package needs `@moostjs/event-http` even in an app without HTTP. There, use only the pipes.

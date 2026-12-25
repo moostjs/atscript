@@ -151,6 +151,10 @@ Validators are **synchronous** — plugins return `boolean | undefined`, not `Pr
 
 `@Optional()` params (typical for `@CliOption()` flags, optional `@Query()` strings) skip validation when the value is `undefined` / `null`. A required `WikiName` parameter on a CLI flag declared as `@CliOption('wiki') @Optional() wiki: WikiName` works as expected — no manual wrapper needed. Validation still runs when a value **is** provided.
 
+## Params checked by their decorator
+
+`validatorPipe` skips a param whose metadata has `validated: true` (set by `@WfInput()` of `@atscript/moost-wf`). A custom param decorator that validates by itself: `getMoostMate().decorate('validated', true)`.
+
 ## See also
 
 - [validation.md](validation.md) — `Validator`, `ValidatorError`, options.
