@@ -36,7 +36,7 @@ export interface Customer {
 - **Not these four annotations:** `@meta.id`, `@meta.required`, `@meta.default` and `@meta.readonly`. They describe the field in its own type.
 
 ::: warning A required text is no longer required
-`string.required` is a `string` with `@meta.required`. So `name: Customer.name` accepts an empty text, even if `Customer.name` is a `string.required`. Write `@meta.required` above the new field as well.
+`string.required` is a `string` with `@meta.required`. So `name: Customer.name` accepts an empty text, even if `Customer.name` is a `string.required`. Write `@meta.required` above the new field as well: the compiler warns if it is missing.
 :::
 
 ## Through a union

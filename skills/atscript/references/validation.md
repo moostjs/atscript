@@ -65,7 +65,7 @@ Nullable constraints:
 | 2   | Optional `@meta.required` field: omitted / `undefined` passes, `null` fails with the `@meta.required` message. Partial modes skip omitted fields. Declare `T \| null` to allow `null`.                                                                                                     |
 | 3   | Built-in primitive extensions as union members / array elements / tuple items (`number.int \| null`, `string.email[]`) keep their `expect.*` checks in generated code.                                                                                                                     |
 
-`string.required` / `boolean.required` fields (direct, optional, or via a type alias) carry `@meta.required` — `''`/whitespace and `false` fail; JSON Schema gets `minLength: 1`. Union members / array elements are checked too. A field ref (`x: User.name`) does not inherit it.
+`string.required` / `boolean.required` fields (direct, optional, or via a type alias) carry `@meta.required` — `''`/whitespace and `false` fail; JSON Schema gets `minLength: 1`. Union members / array elements are checked too. A field ref (`x: User.name`) does not inherit it: compiler warning `Type path "User.name" does not take over the @meta.required of "string.required"` (not in a `@db.view`); write `@meta.required` above the field.
 
 `@expect.exclusiveMin n` / `@expect.exclusiveMax n` reject the bound itself (JSON Schema `exclusiveMinimum` / `exclusiveMaximum`; `fromJsonSchema()` also reads the draft-4 boolean form). Evaluation order: https://atscript.dev/plugin-development/validation-spec#number-constraints
 

@@ -104,7 +104,7 @@ export interface Article {
 
 `title` accepts an empty text, and there is no message about it. Use the semantic type instead, which is passed on: `type Title = string.required`. Or write `@meta.required` above the field.
 
-A field that you take from another type, `title: Article.title`, always needs its own `@meta.required`, even if the original is a `string.required`.
+A field that you take from another type, `title: Article.title`, always needs its own `@meta.required`, even if the original is a `string.required`. For that case the compiler has a warning.
 :::
 
 [Merge Rules](/packages/typescript/merge-rules#annotations) has the full order for types that are combined or annotated in several files.

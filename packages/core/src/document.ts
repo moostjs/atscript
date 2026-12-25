@@ -3267,6 +3267,7 @@ export class AtscriptDoc {
             this._allMessages.push(...(spec.validateDeferred(a.token, a.args, this) || []))
           }
         }
+        this._allMessages.push(...this.lostRequiredMessages())
         this._allMessages.push(...this.neverMessages())
         this._allMessages.push(...this.unreachableBlockMessages())
         this._allMessages.push(...this.structureMessages(this._allMessages))
@@ -3570,6 +3571,49 @@ export class AtscriptDoc {
           message: `"${from.text}" uses types that this project does not define: ${[...unknown].join(', ')}. Add the plugin (or the config option "primitives") that defines them`,
           range: from.range,
         })
+      }
+    }
+    return messages
+  }
+
+  /**
+   * Warnings for the type paths to a field written as `string.required` / `boolean.required`: a
+   * path takes the type over without the primitive's `@meta.required`. None where the field has a
+   * `@meta.required` of its own (written above it, or by a block), for an operand of `&`, nor in
+   * a database view (its paths name the columns it reads: nobody fills them in).
+   */
+  private lostRequiredMessages(): TMessages {
+    const messages: TMessages = []
+    const visit = (type: SemanticNode | undefined, field?: SemanticNode) => {
+      if (isStructure(type)) {
+        for (const prop of type.props.values()) {
+          visit(prop.getDefinition(), prop)
+        }
+      } else if (isGroup(type)) {
+        for (const item of type.unwrap()) {
+          if (type.op !== '&' || !isRef(item)) {
+            visit(item, isTuple(type) ? undefined : field)
+          }
+        }
+      } else if (isArray(type)) {
+        visit(type.getDefinition())
+      } else if (isRef(type) && type.hasChain && this.registry.definitions.has(type.id!)) {
+        const primitive = unwoundFields(this.unwindRef(type)).map(requiredPrimitive).find(Boolean)
+        const kept =
+          primitive && field && this.fieldAnnotations(field)?.some(a => a.name === 'meta.required')
+        if (primitive && !kept) {
+          messages.push({
+            severity: TSeverity.Warning,
+            message: `Type path "${entryParts(type).join('.')}" does not take over the @meta.required of "${primitive}": write @meta.required above the field, or "${primitive}" as its type`,
+            range: type.token('identifier')!.range,
+          })
+        }
+      }
+    }
+    for (const node of this.nodes) {
+      const isView = node.annotations?.some(a => a.name === 'db.view' || a.name === 'db.view.for')
+      if (!isAnnotate(node) && !isView) {
+        visit(node.getDefinition())
       }
     }
     return messages
@@ -4544,6 +4588,17 @@ function pathList(items: Array<{ path: string }>): string {
     .map(u => u.path)
     .sort()
     .join(', ')
+}
+
+/** The primitive with a `@meta.required` of its own that field `f` is written as, by name. */
+function requiredPrimitive(f: TUnwoundField): string | undefined {
+  const { def, doc, node } = f
+  const written = node?.getDefinition()
+  return isPrimitive(def) &&
+    def.annotations?.some(a => a.name === 'meta.required') &&
+    !(isRef(written) && doc.registry.definitions.has(written.id!))
+    ? def.key
+    : undefined
 }
 
 /** The package of file document `doc` (see `packageOfFile`); `undefined` for any other document. */
