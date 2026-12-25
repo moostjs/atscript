@@ -48,6 +48,7 @@ import {
   isTuple,
   MERGE_TOO_COMPLEX,
   pastViews,
+  relDocPath,
   SemanticGroup,
   StructureModel,
   unshell,
@@ -78,6 +79,35 @@ const stmt = (text: string) => (text.startsWith('(') ? `;${text}` : text)
  */
 export function importedReExports(doc: AtscriptDoc): string[] {
   return [...doc.exports.keys()].filter(name => doc.registry.definitions.get(name)?.imported)
+}
+
+/** What a type `from` needs is missing: `decl` is not exported by its document. */
+export const unexportedMessage = (decl: TStructDecl, from: AtscriptDoc) =>
+  `Type "${decl.name}" (declared in ${relDocPath(from.id, decl.doc.id)}) is not exported but is required here — export it`
+
+/** The generated module of `from` needs the class of `decl`, which its module does not export. */
+class UnexportedTypeError extends Error {
+  constructor(
+    readonly decl: TStructDecl,
+    from: AtscriptDoc
+  ) {
+    super(`${from.id}: ${unexportedMessage(decl, from)}`)
+  }
+}
+
+/**
+ * The declaration that keeps the JS of `doc` from being generated, as another document declares it
+ * without exporting it (the first one: the module is rendered to find it).
+ */
+export function unexportedTypeOf(doc: AtscriptDoc): TStructDecl | undefined {
+  try {
+    // (not `rendererOf`'s, which keeps its outcome: the document's diagnostics are being computed)
+    new JsNextRenderer(doc, { jsonSchema: false }, 'none').renderModule()
+  } catch (error) {
+    // (any other error has a diagnostic of its own, or is the build's)
+    return error instanceof UnexportedTypeError ? error.decl : undefined
+  }
+  return undefined
 }
 
 /** Whether a declaration is exported from its module (by an `export annotate` block too). */
@@ -568,9 +598,7 @@ export class JsNextRenderer extends JsRenderer {
       if (via) {
         return via
       }
-      throw new Error(
-        `${this.doc.id}: Type "${d.name}" (declared in ${d.doc.id}) is not exported but is required here — export it`
-      )
+      throw new UnexportedTypeError(d, this.doc)
     }
     const name = bound
       ? d.name

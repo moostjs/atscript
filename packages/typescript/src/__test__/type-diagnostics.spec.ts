@@ -159,3 +159,53 @@ export interface Root {
     expect(messages).toEqual([])
   }, 60_000)
 })
+
+describe('a type needed from another file that does not export it', () => {
+  const message = (name: string, file = './a.as') =>
+    `Type "${name}" (declared in ${file}) is not exported but is required here — export it`
+  const base = `interface B { b: string }
+export interface M extends B { m: string }
+export type And = B & { x: string }
+export annotate M as Copy {}
+interface H { h: string }
+export interface Uses { h: H }
+export interface G extends H { g: string }
+export interface Plain { p: string }
+`
+
+  it('is an error where its fields are taken', async () => {
+    const imp = "import { M, And, Copy, Uses, G, Plain } from './a'\n"
+    for (const [source, expected] of [
+      ['export interface N extends M { n: string }', [`2: ${message('B')}`]],
+      ['type N = M & Plain', [`2: ${message('B')}`]],
+      ['type N = { f: string | (And & Plain)[] }', [`2: ${message('B')}`]],
+      [
+        'type P = M\ninterface Q { q: string }\ninterface N extends Q, P {}',
+        [`4: ${message('B')}`],
+      ],
+      // (fine: reached through an exported type's field, a reference, a copy)
+      ['type N = Uses & Plain', []],
+      ['interface N { m: M, a: And[], c: Copy | null }', []],
+      ['type N = M', []],
+      // (the generated JS reaches `H` through the field `Uses.h`)
+      ['interface N extends G { n: string }', []],
+    ] as const) {
+      expect(await errorsOf({ 'a.as': base, 'b.as': imp + source }), source).toEqual(expected)
+    }
+  })
+
+  it('names the file, also through one in between', async () => {
+    const files = {
+      'a.as': base,
+      'b.as': "import { M } from './a'\nexport interface N extends M { n: string }",
+      'c.as': "import { N } from './b'\nexport interface O extends N { o: string }",
+    }
+    expect(await errorsOf(files)).toEqual([`2: ${message('B')}`, `2: ${message('B')}`])
+    // (the generated module fails with the same)
+    const { repo } = await repoOf(files)
+    await expect(repo.generate({ format: 'js' })).rejects.toThrow('is not exported but is required')
+    expect(
+      await errorsOf({ ...files, 'a.as': base.replace('interface B', 'export interface B') })
+    ).toEqual([])
+  })
+})

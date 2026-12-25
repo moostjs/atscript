@@ -1,5 +1,7 @@
-import type { AtscriptDoc, SemanticNode, TMessages } from '@atscript/core'
+import type { AtscriptDoc, SemanticNode, TMessages, Token } from '@atscript/core'
 import { isAnnotate, isArray, isGroup, isInterface, isRef, isStructure } from '@atscript/core'
+
+import { unexportedMessage, unexportedTypeOf } from './codegen'
 
 /** The words a generated module (strict code) cannot name a class. */
 const RESERVED_WORDS = new Set(
@@ -46,7 +48,89 @@ export function typeDiagnostics(doc: AtscriptDoc): TMessages {
       error(prop, `"${prop.id!}" is a name every object inherits: a prop cannot have it`)
     }
   }
+  messages.push(...unexportedMessages(doc))
   return messages
+}
+
+/**
+ * The error of a type `doc` extends or combines whose fields come, in part, from a type its file
+ * does not export: the generated JS has no name for that one. Whether the JS needs it is read from
+ * the JS itself, rendered only when such a type is there.
+ */
+function unexportedMessages(doc: AtscriptDoc): TMessages {
+  const places: Array<{ token: Token; hidden: Set<SemanticNode> }> = []
+  for (const node of doc.nodes) {
+    for (const token of combined(node)) {
+      const hidden = new Set<SemanticNode>()
+      for (const [decl, owner] of contributors(token.text, doc)) {
+        if (owner !== doc && !owner.isExported(decl)) {
+          hidden.add(decl)
+        }
+      }
+      if (hidden.size > 0) {
+        places.push({ token, hidden })
+      }
+    }
+  }
+  const decl = places.length > 0 ? unexportedTypeOf(doc) : undefined
+  if (!decl) {
+    return []
+  }
+  const { token } = places.find(p => p.hidden.has(decl.node)) ?? places[0]
+  return [{ severity: 1, message: unexportedMessage(decl, doc), range: token.range }] // Error
+}
+
+/** The types declaration `node` takes fields from, at any depth: its `extends`, operands of `&`. */
+function* combined(node: SemanticNode): Generator<Token> {
+  if (isInterface(node)) {
+    yield* node.extendsTokens
+  }
+  if (!isAnnotate(node)) {
+    yield* references(node.getDefinition(), false)
+  }
+}
+
+/**
+ * The names of the types written in `def`: `merged`, all outside of objects; else the operands of
+ * intersections, in objects too.
+ */
+function* references(def: SemanticNode | undefined, merged: boolean): Generator<Token> {
+  if (isStructure(def)) {
+    for (const prop of merged ? [] : def.props.values()) {
+      yield* references(prop.getDefinition(), false)
+    }
+  } else if (isGroup(def)) {
+    for (const item of def.unwrap()) {
+      yield* references(item, merged || def.op === '&')
+    }
+  } else if (isArray(def)) {
+    yield* references(def.getDefinition(), merged)
+  } else if (merged && isRef(def)) {
+    yield def.token('identifier')!
+  }
+}
+
+/** The declarations type `name` of `doc` has its fields from (itself too), with their documents. */
+function contributors(
+  name: string,
+  doc: AtscriptDoc,
+  out = new Map<SemanticNode, AtscriptDoc>()
+): Map<SemanticNode, AtscriptDoc> {
+  const owner = doc.getDeclarationOwnerNode(name)
+  const node = owner?.node
+  if (!node || out.has(node)) {
+    return out
+  }
+  out.set(node, owner.doc)
+  const names = isAnnotate(node)
+    ? [node.targetName]
+    : isInterface(node)
+      ? node.extendsTokens.map(t => t.text)
+      : Array.from(references(node.getDefinition(), true), t => t.text)
+  for (const next of names) {
+    contributors(next, owner.doc, out)
+  }
+  return out
 }
 
 /**

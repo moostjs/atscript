@@ -4509,7 +4509,7 @@ function readableId(id: string): string {
 }
 
 /** `to`'s path relative to `from` (`./b.as`), or its id when not a file. */
-function relDocPath(from: string, to: string): string {
+export function relDocPath(from: string, to: string): string {
   try {
     return `${getRelPath(from, to)}.as`
   } catch {

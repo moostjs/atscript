@@ -132,7 +132,7 @@ export interface Tagged {
 
 **`merge too complex: split it with named types`.** One file may need at most 200 different combined types, and one combination of unions at most 16,384 types. Give the parts names, `type AB = A & B`, and use the names.
 
-**`Type "Base" (declared in …) is not exported but is required here — export it`.** `Order` takes fields from a type `Base` of its own file, with `extends` or `&`. If a second file extends `Order` or combines it with `&`, `Base` needs the word `export`, because its fields are put into the second type too.
+**`Type "Base" (declared in …) is not exported but is required here — export it`.** `Order` takes fields from a type `Base` of its own file, with `extends` or `&`. If a second file extends `Order` or combines it with `&`, `Base` needs the word `export`, because its fields are put into the second type too. The error stands in the second file.
 
 ## Annotations {#annotations}
 
