@@ -89,11 +89,14 @@ function parseExprExpression(ni: NodeIterator, sourceToken: Token): SemanticExpr
   return node
 }
 
-function isPunct(t: TLexicalToken | undefined, chars: string): t is TLexicalToken {
+function isPunct(
+  t: TLexicalToken | undefined,
+  chars: string
+): t is TLexicalToken & { type: 'punctuation' } {
   return t?.type === 'punctuation' && t.text.length === 1 && chars.includes(t.text)
 }
 
-function isParenBlock(t: TLexicalToken | undefined): t is TLexicalToken {
+function isParenBlock(t: TLexicalToken | undefined): t is TLexicalToken & { type: 'block' } {
   return t?.type === 'block' && t.text === '('
 }
 

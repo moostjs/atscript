@@ -4,11 +4,6 @@
     "rootDir": "./packages",
     "outDir": ".types"
   },
-  "include": [
-    "packages/*/src/**/*.ts",
-    "packages/*/server/**/*.ts",
-    "packages/*/client/**/*.ts",
-    "packages/typescript/test/global.d.ts"
-  ],
+  "include": ["packages/*/src/**/*.ts", "packages/*/server/**/*.ts", "packages/*/client/**/*.ts"],
   "exclude": ["**/*.spec.ts", "__snapshots__"]
 }

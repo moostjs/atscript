@@ -158,19 +158,19 @@ function isResolvableFrom(specifier: string, from: string): boolean {
 }
 
 /** Minimal structural view of a Vite module graph (an environment's, or the legacy mixed one). */
-interface TViteModuleGraph {
-  getModulesByFile: (file: string) => Set<unknown> | undefined
-  invalidateModule: (
-    mod: never,
-    seen?: Set<unknown>,
+interface TViteModuleGraph<M = unknown> {
+  getModulesByFile(file: string): Set<M> | undefined
+  invalidateModule(
+    mod: M,
+    seen?: Set<M>,
     timestamp?: number,
     isHmr?: boolean,
     softInvalidate?: boolean
-  ) => void
+  ): void
 }
 
 /** Minimal structural view of the Vite dev server (`configureServer`). */
-interface TViteDevServer {
+interface TViteDevServer<M = unknown> {
   /** The resolved config. */
   config: { root: string }
   /** The file watcher (see `watchModuleFile`). */
@@ -179,7 +179,7 @@ interface TViteDevServer {
   /** Vite 6+: one module graph per environment (client, SSR, …). */
   environments?: Record<string, { moduleGraph: TViteModuleGraph }>
   /** Vite 5: the module graph of both client and SSR modules. */
-  moduleGraph: TViteModuleGraph
+  moduleGraph: TViteModuleGraph<M>
   /** Vite 5: the HMR channel to the clients. */
   ws?: { send: (payload: { type: 'full-reload' }) => void }
 }
@@ -199,8 +199,8 @@ function watchModuleFile(server: TViteDevServer, file: string): void {
 }
 
 /** The modules of `files` in `graph`. */
-function modulesOf(graph: TViteModuleGraph, files: Iterable<string>): unknown[] {
-  const out: unknown[] = []
+function modulesOf<M>(graph: TViteModuleGraph<M>, files: Iterable<string>): M[] {
+  const out: M[] = []
   for (const file of files) {
     out.push(...(graph.getModulesByFile(file) ?? []))
   }
@@ -219,7 +219,7 @@ function invalidateFiles(server: TViteDevServer, files: Set<string>): void {
   const timestamp = Date.now()
   for (const graph of graphs) {
     for (const mod of modulesOf(graph, files)) {
-      graph.invalidateModule(mod as never, new Set(), timestamp, false, false)
+      graph.invalidateModule(mod, new Set(), timestamp, false, false)
     }
   }
 }
@@ -377,15 +377,16 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
    * the next one after a failure.
    */
   const whenStarted = () => {
-    if (!started) {
-      const own = begin(start())
-      own.catch(() => {
-        if (started === own) {
-          started = undefined
-        }
-      })
+    if (started) {
+      return started
     }
-    return started
+    const own = begin(start())
+    own.catch(() => {
+      if (started === own) {
+        started = undefined
+      }
+    })
+    return own
   }
   /** A failed start is reported by `buildStart` and `load`, not by `resolveId`. */
   const ignore = () => undefined
@@ -727,15 +728,15 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
        * Adds to a hot update of a changed `.as` file the modules whose generated code depends on
        * it (see `watchChange`, which re-transforms them), so the update reaches them too.
        */
-      hotUpdate(
+      hotUpdate<M>(
         this: {
           environment: {
-            moduleGraph: TViteModuleGraph
+            moduleGraph: TViteModuleGraph<M>
             hot?: { send: (payload: { type: 'full-reload' }) => void }
           }
         },
-        options: { file: string; modules: unknown[] }
-      ) {
+        options: { file: string; modules: M[] }
+      ): M[] | undefined {
         if (reload.has(options.file)) {
           // (a change to a module with blocks reloads the page in full)
           this.environment.hot?.send({ type: 'full-reload' })
@@ -748,7 +749,11 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
       },
 
       /** {@link hotUpdate} of Vite before its environment API (Vite 5). */
-      handleHotUpdate(ctx: { file: string; modules: unknown[]; server: TViteDevServer }) {
+      handleHotUpdate<M>(ctx: {
+        file: string
+        modules: M[]
+        server: TViteDevServer<M>
+      }): M[] | undefined {
         if (!ctx.server.environments && reload.has(ctx.file)) {
           ctx.server.ws?.send({ type: 'full-reload' })
           return []
@@ -781,7 +786,7 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
       return running?.then(ignore, ignore)
     },
 
-    async buildStart(this: { meta?: { watchMode?: boolean } }) {
+    async buildStart(this: UnpluginBuildContext & { meta?: { watchMode?: boolean } }) {
       // (Vite reports its command in `configResolved`; Rollup / Rolldown: not watching = a build;
       // the other bundlers do not say — see `loadCheck`)
       if (detects) {

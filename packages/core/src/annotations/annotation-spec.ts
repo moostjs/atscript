@@ -678,7 +678,7 @@ function matchesDefType(
  * The `defType` vocabulary name of a literal's value (`'a'` → `string`, `1` → `number`; atscript
  * literals are strings and numbers).
  */
-function literalType(def: SemanticNode): SemanticPrimitiveNode['type'] {
+function literalType(def: SemanticNode): 'number' | 'string' {
   return def.token('identifier')?.type === 'number' ? 'number' : 'string'
 }
 
