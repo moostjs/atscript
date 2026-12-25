@@ -35,6 +35,7 @@ npx asc --noEmit
 ```ts
 // Runtime validation
 import { buildJsonSchema } from '@atscript/typescript/utils'
+
 import { User } from './schema/user.as'
 
 User.validator().validate(inputData) // throws on failure

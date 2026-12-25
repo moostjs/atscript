@@ -182,7 +182,7 @@ function caseLiteral(ch: string, raw: string, unicode: boolean): string {
 /** The ranges of a sorted list of code points, as class members. */
 function classRanges(points: number[], unicode: boolean): string {
   let out = ''
-  for (let k = 0; k < points.length; ) {
+  for (let k = 0; k < points.length;) {
     let end = k
     while (end + 1 < points.length && points[end + 1] === points[end] + 1) {
       end++

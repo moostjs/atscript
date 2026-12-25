@@ -53,7 +53,10 @@ function child(n: TNode, s: string): TNode | undefined {
     return t.items?.[Number(s.slice(1))]
   }
   // (a prop pattern `[*]` / `[/re/f]`: named `*` / `/re/f`, as the structure model names it)
-  return t.props?.get(s) ?? t.propsPatterns?.find((p: { pattern: RegExp; def: TNode }) => patternStep(p.pattern) === s)?.def
+  return (
+    t.props?.get(s) ??
+    t.propsPatterns?.find((p: { pattern: RegExp; def: TNode }) => patternStep(p.pattern) === s)?.def
+  )
 }
 
 /** The step naming prop pattern `re` (`*` is `/./`). */

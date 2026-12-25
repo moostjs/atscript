@@ -51,9 +51,7 @@ describe('annotate-block annotations on grandparent (3-level cross-file extends)
         type: { props: Map<string, { metadata: Map<string, unknown> }> }
       }
     }
-    const grand = (await import(
-      '../test/fixtures/annotate-grand-grandparent.as.js'
-    )) as {
+    const grand = (await import('../test/fixtures/annotate-grand-grandparent.as.js')) as {
       AnnotateGrandGrandparent: {
         type: { props: Map<string, { metadata: Map<string, unknown> }> }
       }
@@ -62,8 +60,7 @@ describe('annotate-block annotations on grandparent (3-level cross-file extends)
     // Annotate-block @meta.id (targeting grandparent, from child's file) must reach the child's flat view
     expect(childUsername.metadata.get('meta.id')).toBe(true)
     // The grandparent's own prop also receives the runtime mutation
-    const grandUsername =
-      grand.AnnotateGrandGrandparent.type.props.get('username')!
+    const grandUsername = grand.AnnotateGrandGrandparent.type.props.get('username')!
     expect(grandUsername.metadata.get('meta.id')).toBe(true)
   })
 })

@@ -27,8 +27,8 @@ Peer dependencies: `moost`, `@moostjs/event-http`, `@atscript/core`, `@atscript/
 ## Quick Start
 
 ```ts
-import { Moost } from 'moost'
 import { validatorPipe, validationErrorTransform } from '@atscript/moost-validator'
+import { Moost } from 'moost'
 
 const app = new Moost()
 app.applyGlobalPipes(validatorPipe())

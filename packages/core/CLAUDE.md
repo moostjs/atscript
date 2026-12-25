@@ -60,20 +60,20 @@ Plugins implement the `TAtscriptPlugin` interface with these hooks (all optional
 
 `TNodeEntity` values and their semantic node classes:
 
-| Entity      | Class                   | Description                                                            |
+| Entity | Class | Description |
 | ----------- | ----------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
-| `interface` | `SemanticInterfaceNode` | `interface Name { ... }` declaration                                   |
-| `type`      | `SemanticTypeNode`      | `type Name = ...` declaration                                          |
-| `ref`       | `SemanticRefNode`       | Reference to an identifier, with optional `.chain`                     |
-| `prop`      | `SemanticPropNode`      | Property within an interface/structure (`name?: Type`)                 |
+| `interface` | `SemanticInterfaceNode` | `interface Name { ... }` declaration |
+| `type` | `SemanticTypeNode` | `type Name = ...` declaration |
+| `ref` | `SemanticRefNode` | Reference to an identifier, with optional `.chain` |
+| `prop` | `SemanticPropNode` | Property within an interface/structure (`name?: Type`) |
 | `structure` | `SemanticStructureNode` | Inline object type `{ ... }`, extends `SemanticGroup`; has `props` map |
-| `group`     | `SemanticGroup`         | Union (`                                                               | `) or intersection (`&`) group of nodes |
-| `tuple`     | `SemanticTupleNode`     | Tuple type `[A, B]`                                                    |
-| `array`     | `SemanticArrayNode`     | Array type `Type[]`                                                    |
-| `const`     | `SemanticConstNode`     | Literal constant (`'text'`, `42`)                                      |
-| `import`    | `SemanticImportNode`    | `import { ... } from '...'` statement                                  |
-| `primitive` | `SemanticPrimitiveNode` | Built-in primitive type with config (extensions, expect rules)         |
-| `annotate`  | `SemanticAnnotateNode`  | `annotate Target { ... }` or `annotate Target as Alias { ... }` block  |
+| `group` | `SemanticGroup` | Union (`                                                              |`) or intersection (`&`) group of nodes |
+| `tuple` | `SemanticTupleNode` | Tuple type `[A, B]` |
+| `array` | `SemanticArrayNode` | Array type `Type[]` |
+| `const` | `SemanticConstNode` | Literal constant (`'text'`, `42`) |
+| `import` | `SemanticImportNode` | `import { ... } from '...'` statement |
+| `primitive` | `SemanticPrimitiveNode` | Built-in primitive type with config (extensions, expect rules) |
+| `annotate` | `SemanticAnnotateNode` | `annotate Target { ... }` or `annotate Target as Alias { ... }` block |
 
 ## Key commands
 

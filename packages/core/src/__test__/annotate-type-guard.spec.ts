@@ -253,9 +253,7 @@ annotate Foo {
   combo.b
 }
 `)
-      expect(
-        typeGuardErrors(doc).some(m => /got "number"/.test(m.message))
-      ).toBe(true)
+      expect(typeGuardErrors(doc).some(m => /got "number"/.test(m.message))).toBe(true)
     })
 
     it('does NOT error on a chain entry resolving through an intersection to a string leaf', () => {

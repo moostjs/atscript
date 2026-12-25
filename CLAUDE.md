@@ -100,11 +100,11 @@ Both `.as.js` and `.as.d.ts` for fixtures are gitignored (`*.as.js`, `*.as.d.ts`
 
 Packages in this repo:
 
-| Category               | Pattern          | Examples                              |
-| ---------------------- | ---------------- | ------------------------------------- |
-| **Moost integrations** | `moost-*`        | `moost-validator`                     |
-| **Build integration**  | `unplugin-*`     | `unplugin-atscript`                   |
-| **Core/language**      | descriptive name | `core`, `typescript`, `vscode`        |
+| Category               | Pattern          | Examples                       |
+| ---------------------- | ---------------- | ------------------------------ |
+| **Moost integrations** | `moost-*`        | `moost-validator`              |
+| **Build integration**  | `unplugin-*`     | `unplugin-atscript`            |
+| **Core/language**      | descriptive name | `core`, `typescript`, `vscode` |
 
 Key rules:
 
@@ -126,8 +126,8 @@ Each package that reads annotation metadata has a generated `atscript.d.ts` decl
 **Do:**
 
 ```typescript
-const label = metadata.get('meta.label')   // string | undefined — correctly typed
-const isId = metadata.get('meta.id')        // boolean — true if this node is a @meta.id member
+const label = metadata.get('meta.label') // string | undefined — correctly typed
+const isId = metadata.get('meta.id') // boolean — true if this node is a @meta.id member
 ```
 
 **Don't:**

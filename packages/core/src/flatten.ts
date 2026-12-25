@@ -91,7 +91,7 @@ export function flatDefinitions(
       found = at > 0 ? memo.get(path.slice(0, at)) : undefined
     }
     let defs: Array<{ def: SemanticNode; doc: AtscriptDoc }> = found ?? (root ? [root] : [])
-    for (let start = at + 1; start <= path.length; ) {
+    for (let start = at + 1; start <= path.length;) {
       const dot = path.indexOf('.', start)
       const end = dot < 0 ? path.length : dot
       const step = propsNamed(defs, path.slice(start, end))
@@ -129,7 +129,7 @@ function resolveDefinition(
   doc: AtscriptDoc,
   def: SemanticNode
 ): { def: SemanticNode; doc: AtscriptDoc } | undefined {
-  for (const seen = new Set<SemanticNode>(); !seen.has(def); ) {
+  for (const seen = new Set<SemanticNode>(); !seen.has(def);) {
     seen.add(def)
     if (isRef(def)) {
       const target = doc.declRef(def)

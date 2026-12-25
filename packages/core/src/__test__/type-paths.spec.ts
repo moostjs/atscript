@@ -1193,9 +1193,12 @@ interface I1 { h: H0 }`
     const lazy = createDoc(source)
     expect(lazy.unwindRef(refAt(lazy, 'U2.work.h.x'))?.fields?.length).toBe(2)
     const l = lazy.componentStructure()
-    expect(l.typePathPositions(l.decls.find(d => d.name === 'U2')!, ['work', 'h', 'x'])).toEqual(
-      positions
-    )
+    expect(
+      l.typePathPositions(
+        l.decls.find(d => d.name === 'U2')!,
+        ['work', 'h', 'x']
+      )
+    ).toEqual(positions)
   })
 
   it("a chain ref into a merged field: each contributor's blocks over its own annotations, later first (review 35 aliasblk)", () => {
@@ -1336,7 +1339,12 @@ interface P { z?: U.h }`)
     const types = m.typePathTypes(d, ['h'])!
     expect([types[0] === types[1], types[0] === types[2]]).toEqual([true, false])
     // (`Z & H`: H's merge with each type — two branches, not one per field)
-    expect(m.shapeAt(m.decls.find(x => x.name === 'ZH')!, [])).toMatchObject({ k: 'uni', n: 2 })
+    expect(
+      m.shapeAt(
+        m.decls.find(x => x.name === 'ZH')!,
+        []
+      )
+    ).toMatchObject({ k: 'uni', n: 2 })
   })
 
   it('a merge with a type path split by a block reads the declared field, as without the block (STRUCT-N3-META)', () => {
@@ -1387,7 +1395,11 @@ annotate I2 {
 describe('type paths: review 37 (fix 18k)', () => {
   const typeLabels = (doc: AtscriptDoc, name: string) =>
     doc
-      .evalAnnotationsForNode(doc.nodes.find(n => n.id === name)!, undefined, true)
+      .evalAnnotationsForNode(
+        doc.nodes.find(n => n.id === name)!,
+        undefined,
+        true
+      )
       ?.filter(a => a.name === 'meta.label')
       .map(a => a.args[0]?.text) ?? []
 

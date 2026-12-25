@@ -428,7 +428,7 @@ function externalCheck(node: TAtscriptAnnotatedType, env: TCompiledEnv): TCompil
 function templateOf(node: TAtscriptAnnotatedType): TCompiledEntry | undefined {
   let ref = node.ref
   // (through aliases however many; a cycle of them — a compile error — ends where it closes)
-  for (const seen = new Set<unknown>(); ref !== undefined && ref.field === '' && !seen.has(ref); ) {
+  for (const seen = new Set<unknown>(); ref !== undefined && ref.field === '' && !seen.has(ref);) {
     seen.add(ref)
     let target: TAtscriptAnnotatedType
     try {
