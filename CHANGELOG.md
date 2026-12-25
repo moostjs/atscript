@@ -1,3 +1,9 @@
+## [0.2.60](https://github.com/moostjs/atscript/compare/v0.2.59...v0.2.60) (2026-12-25)
+
+
+### Bug Fixes
+
+* **moost-validator:** validatorPipe leaves a parameter alone that its decorator has checked ([e9e0e4b](https://github.com/moostjs/atscript/commit/e9e0e4b3c5a9291014fb5586444de3f3904b0f05))
 ## [0.2.59](https://github.com/moostjs/atscript/compare/v0.2.58...v0.2.59) (2026-12-25)
 
 
