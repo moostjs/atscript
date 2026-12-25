@@ -1,3 +1,19 @@
+## [0.2.61](https://github.com/moostjs/atscript/compare/v0.2.60...v0.2.61) (2026-12-25)
+
+
+### Bug Fixes
+
+* **core:** a warning for unknown primitives in the model of a package ([654c89f](https://github.com/moostjs/atscript/commit/654c89fef990b44af215c68620a44aeadcdb698e))
+* **typescript:** a plain validator text for a never type ([c989094](https://github.com/moostjs/atscript/commit/c9890945ffcad16c2d5a96b71ffffb62777f0c0a))
+* **typescript:** a type that must be exported for another file is a diagnostic with a position ([ab0f752](https://github.com/moostjs/atscript/commit/ab0f7529c73b3db74292fa57270ea4ebd565a17a))
+* **typescript:** an alias of an [@emit](https://github.com/emit).jsonSchema type is not marked deprecated in the .d.ts ([462cb7d](https://github.com/moostjs/atscript/commit/462cb7dc04ec8958d3d38026ff46a2f8f2dc3b95))
+* **typescript:** the text of a union error names the allowed values, or the one rule broken ([a2a4f65](https://github.com/moostjs/atscript/commit/a2a4f651405b4cb7a77cc75f728e8ada1b6ead87))
+* **typescript:** the validator says 'got null' for null, not 'got object' ([7a956b7](https://github.com/moostjs/atscript/commit/7a956b7960d9a39869a941b02eca515c6b5bab46))
+
+
+### Features
+
+* **core:** a warning where a type path drops the [@meta](https://github.com/meta).required of string.required ([ac1842a](https://github.com/moostjs/atscript/commit/ac1842aefa497030f62c16e6ad6aac46c9dce073))
 ## [0.2.60](https://github.com/moostjs/atscript/compare/v0.2.59...v0.2.60) (2026-12-25)
 
 
