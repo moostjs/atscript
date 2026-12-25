@@ -55,7 +55,7 @@ Then create an [`atscript.config.js`](/packages/typescript/configuration). If yo
 
 - **`moduleResolution: "bundler"`** lets TypeScript find the types of `./order.as`.
 - **With `nodenext`**, for code that Node.js runs without a bundler, import `./order.as.js` instead, and set [`moduleExtension: '.as.js'`](/packages/typescript/plugin-options#moduleextension).
-- **`include`** must cover the generated `.d.ts` files, also `atscript.d.ts`.
+- **`include`** must cover the generated `.d.ts` files, also `atscript.d.ts`. Without that file TypeScript reports `Cannot find name 'AtscriptMetadata'`.
 
 ## Editor {#vscode-extension-recommended}
 
