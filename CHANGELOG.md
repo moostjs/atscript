@@ -1,3 +1,9 @@
+## [0.2.59](https://github.com/moostjs/atscript/compare/v0.2.58...v0.2.59) (2026-12-25)
+
+
+### Bug Fixes
+
+* **typescript:** asc db sync exits 1 without models, and refuses --out without --format ([83ce617](https://github.com/moostjs/atscript/commit/83ce617457aa1c4566f1340640434ad9158c4a0d))
 ## [0.2.58](https://github.com/moostjs/atscript/compare/v0.2.57...v0.2.58) (2026-12-24)
 
 
