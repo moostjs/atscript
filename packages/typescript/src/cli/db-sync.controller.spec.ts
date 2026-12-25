@@ -1,8 +1,11 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { PassThrough } from 'node:stream'
 
 import type { TSyncResult } from '@atscript/db/sync'
 import { SyncEntry } from '@atscript/db/sync'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DbSyncPrinter } from './db-sync-printer'
 import { DbSyncController } from './db-sync.controller'
@@ -99,6 +102,59 @@ describe('DbSyncController.runSync', () => {
       ])
     }
   )
+})
+
+describe('asc db sync, before anything is planned', () => {
+  const errors: string[] = []
+  let dir: string
+
+  function sync(...args: Parameters<DbSyncController['dbSync']>) {
+    vi.spyOn(process, 'exit').mockImplementation(code => {
+      throw new Error(`exit ${code}`)
+    })
+    const logger = { log: () => {}, warn: () => {}, error: (m: string) => errors.push(m) }
+    return new DbSyncController(logger as never).dbSync(...args)
+  }
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'asc-db-sync-'))
+    writeFileSync(
+      path.join(dir, 'atscript.config.mjs'),
+      `export default { rootDir: ${JSON.stringify(dir)}, include: ['nowhere/*.as'], db: () => { throw new Error('opened') } }`
+    )
+  })
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true })
+    errors.length = 0
+    vi.restoreAllMocks()
+  })
+
+  it.each([false, true])(
+    'exits 1 when no model is found, so a wrong `include` does not pass a gate (--check: %s)',
+    async check => {
+      const config = path.join(dir, 'atscript.config.mjs')
+      await expect(sync(config, undefined, undefined, undefined, undefined, check)).rejects.toThrow(
+        'exit 1'
+      )
+      expect(errors.join('\n')).toContain('No types with @db.table')
+      expect(errors.join('\n')).toContain('Check rootDir, include and exclude')
+    }
+  )
+
+  it('refuses --out without --format instead of syncing', async () => {
+    const all = [
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ] as const
+    await expect(sync(...all, 'plan.md')).rejects.toThrow('exit 1')
+    expect(errors.join('\n')).toContain('--out needs --format')
+  })
 })
 
 describe('DbSyncController.confirm', () => {

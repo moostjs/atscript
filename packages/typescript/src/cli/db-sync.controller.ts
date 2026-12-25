@@ -108,6 +108,9 @@ export class DbSyncController {
     if (format && format !== 'json' && format !== 'markdown') {
       this.fail(`Unknown --format "${format}". Use "json" or "markdown".`)
     }
+    if (out && !format) {
+      this.fail('--out needs --format json or --format markdown. Nothing was applied.')
+    }
     // Structured output on stdout must stay parseable — mute decorative logs
     this.quiet = Boolean(format) && !out
     this.printer.muted = this.quiet
@@ -126,8 +129,10 @@ export class DbSyncController {
     const dbTypes = await this.loadTypes(config)
 
     if (dbTypes.length === 0) {
-      this.info(`No types with @db.table, @db.view or @db.view.for found. Nothing to sync.`)
-      return
+      this.fail(
+        'No types with @db.table, @db.view or @db.view.for found. Nothing was synced.',
+        'Check rootDir, include and exclude in the atscript config.'
+      )
     }
 
     this.printer.typeCount(dbTypes.length)
