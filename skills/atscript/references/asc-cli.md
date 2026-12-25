@@ -30,15 +30,15 @@ In `package.json`:
 
 ## Flags
 
-| Flag           | Shape                         | Effect                                                                                                                                  |
-| -------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `-c <path>`    | path                          | Use a specific config (relative to CWD, or absolute). Default: walk up from CWD. The config's `rootDir` is relative to the config file. |
-| `-f <format>`  | `dts` / `js` / plugin-defined | Output format. Omit → `DEFAULT_FORMAT` (each plugin emits its primary output; TS plugin emits `.d.ts`). Pass `-f js` for runtime `.js`, `-f dts,js` for both in one run. |
-| `--noEmit`     | flag                          | Parse + diagnose, write nothing. Exit code mirrors diagnostic severity. Use in CI.                                                      |
-| `--skipDiag`   | flag                          | Skip diagnostics, always emit.                                                                                                          |
-| `--help`, `-h` | flag                          | Usage.                                                                                                                                  |
+| Flag                      | Shape                         | Effect                                                                                                                                                                                                                                                                                               |
+| ------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-c`, `--config <path>`   | path                          | Use a specific config (relative to CWD, or absolute; missing file → exit `1`). Default: walk up from CWD; none found → defaults with `ts()`. The config's `rootDir` is relative to the config file.                                                                                                  |
+| `-f`, `--format <format>` | `dts` / `js` / plugin-defined | Output format; wins over `format` of the config. Neither set → `DEFAULT_FORMAT` (each plugin emits its primary output; TS plugin emits `.d.ts`). A format no plugin renders → warning `Nothing written for format "xyz"`, exit `0`. Pass `-f js` for runtime `.js`, `-f dts,js` for both in one run. |
+| `--noEmit`                | flag                          | Parse + diagnose, write nothing. Exit `1` on errors; warnings do not count. Use in CI.                                                                                                                                                                                                               |
+| `--skipDiag`              | flag                          | No diagnostics pass first: writes every file it can, names the others (`not written: <file>: <error>`; an older output of theirs may remain) and exits `1` if there are any, else `0`.                                                                                                               |
+| `--help`                  | flag                          | Usage. No short form: **`asc -h` runs a build**. Unknown options are ignored silently.                                                                                                                                                                                                               |
 
-**Errors ⇒ nothing is emitted**. Any error-severity diagnostic blocks the whole write — previous outputs stay untouched — and `asc` prints `Nothing emitted — previous outputs were left untouched. Fix the errors above, or pass --skipDiag to emit anyway.` before exiting `1`. `--skipDiag` forces the emit; warnings never block. Writes are atomic (temp file + rename), so a watcher never sees a half-written output.
+**Errors ⇒ nothing is emitted**. Any error-severity diagnostic blocks the whole write — previous outputs stay untouched — and `asc` prints `Nothing emitted — previous outputs were left untouched. Fix the errors above, or pass --skipDiag to emit anyway.` before exiting `1`. Warnings never block. Writes are atomic (temp file + rename), so a watcher never sees a half-written output.
 
 ## `db sync` subcommand
 
@@ -46,12 +46,12 @@ In `package.json`:
 
 CI-grade plan output (all plan-only — never apply):
 
-| Flag                    | Effect                                                                                                                                                                                             |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--check`               | Exit `0` up-to-date, `1` changes needed, `2` destructive changes present. Gate builds / require approval on `2`. (`--dry-run` also never applies but always exits `0` — human preview vs CI gate.) |
-| `-f, --format json`     | Structured plan (`status`, `schemaHash`, `destructive`/`hasChanges`/`hasErrors`/`refused`, every `SyncEntry` field per entry + `kind`/`pending`) on stdout; decorative logs muted.                 |
-| `-f, --format markdown` | Same plan rendered for PR comments.                                                                                                                                                                |
-| `--out <file>`          | Write `--format` output to a file (console output stays intact). Composable: `--check --format json --out plan.json`.                                                                              |
+| Flag                    | Effect                                                                                                                                                                                                                                                                                         |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--check`               | Exit `0` up-to-date, `1` changes needed, `2` destructive changes present. Gate builds / require approval on `2`. Errors or refusals in the plan → `1`. (`--dry-run` also never applies; it exits `0` when changes are needed, `1` only for plan errors / refusals — human preview vs CI gate.) |
+| `-f, --format json`     | Structured plan (`status`, `schemaHash`, `destructive`/`hasChanges`/`hasErrors`/`refused`, every `SyncEntry` field per entry + `kind`/`pending`) on stdout; decorative logs muted.                                                                                                             |
+| `-f, --format markdown` | Same plan rendered for PR comments.                                                                                                                                                                                                                                                            |
+| `--out <file>`          | Write `--format` output to a file (console output stays intact). Composable: `--check --format json --out plan.json`.                                                                                                                                                                          |
 
 **Complete inventory or abort**. A model that fails to load looks like a deleted table, so the CLI never plans from a partial set:
 
@@ -62,13 +62,13 @@ CI-grade plan output (all plan-only — never apply):
 - `config.models` (see [config.md](config.md)) adds package-shipped models to the inventory; `Loaded N packaged model(s) from config.models`. A throwing callback exits `1`.
 - The inventory is every export carrying `@db.table`, `@db.view` or `@db.view.for` — a `@db.view.for`-only view is a managed view (same rule as `DbSpace.get()`). Nothing found → `No types with @db.table, @db.view or @db.view.for found. Nothing to sync.`
 
-**Refused runs**. `SchemaSync.run()` may return `status: "refused"`: pre-flight found a change that cannot be applied safely, so nothing ran (no DDL, tracking/hash untouched). The CLI prints `Schema sync refused — nothing was applied.` followed by the refused entries (`✖ refused: <name>` + reasons — the same lines `--dry-run`/`--check`/`--format` show; `"refused": true` in `--format json`), never `Schema synced successfully.`, then `Schema sync refused — nothing was applied. Fix the issues above and re-run.` → exit `1`. A plan that contains a refusal exits `1` with `Schema sync would be refused — nothing would be applied. Fix the issues above.`
+**Refused runs** (a change that cannot be applied safely): nothing runs, nothing is stored; the plan shows `✖ refused: <name>` + reasons (`"refused": true` in JSON), exit `1` — with `--dry-run` / `--check` / `--format` too. Never `Schema synced successfully.`
 
-**Failed runs**. A run that was applied but left entries with errors (a statement the database rejected; `status: "failed"`) prints every entry, the failed ones as `✗ <name> — error` + errors, under `Schema sync failed for N entries — the schema hash was not stored.` (never `Schema synced successfully.` or a hash), then `Schema sync failed for N entries — see above; the schema hash was not stored.` → exit `1`. The next run plans the remaining changes again. Exception: an errored external view alone is advisory — hash stored, both messages end at `N entries.` / `see above.`, still exit `1`.
+**Failed runs** (applied, but the database rejected a statement; `status: "failed"`): failed entries as `✗ <name> — error`, the schema hash is not stored → exit `1`, the next run plans the rest again. An errored external view alone: hash stored, still exit `1`.
 
-**Safe-mode pending work**. `--safe` skips some changes (`— skipped (safe mode)`); they stay pending, so the run prints `Schema synced — work skipped in safe mode is still pending; a run without --safe applies it.` instead of the success line and hash → exit `0`. Apply them without `--safe`; until then a `--safe` run applies nothing and answers `Nothing to do — work skipped in safe mode is still pending; …`. A removed TABLE/VIEW kept by `--safe` is dropped by the next schema change or `--force`, not by a plain run without `--safe` (`Nothing to do — the tables and views to drop were kept by --safe; …`).
+**Safe-mode pending work**. What `--safe` skipped (`— skipped (safe mode)`) stays pending, exit `0`; a run without `--safe` applies it. A removed TABLE / VIEW kept by `--safe` is dropped only by the next schema change or `--force`.
 
-Full sync semantics → https://db.atscript.dev/sync/. Don't document DB-schema behavior here — it lives in the `atscript-db` skill/docs.
+Full sync semantics → https://db.atscript.dev/sync/cli and the `atscript-db` skill.
 
 ## Outputs
 
@@ -77,7 +77,7 @@ Per `foo.as`:
 - **`foo.as.d.ts`** — TS types. `declare class Foo` with static `type`, `metadata`, `validator()` (plus a `declare namespace Foo` for type-aliases). JSDoc headers are generated (entity name + `@see`); source comments are not preserved.
 - **`foo.as.js`** — runtime metadata (`defineAnnotatedType()` chains). What `import { Foo } from './foo.as'` evaluates to.
 
-Project root (or config-specified location):
+In `rootDir` (also with `outDir`):
 
 - **`atscript.d.ts`** — global ambient decls. `AtscriptMetadata` (return types for `metadata.get(...)`) + `AtscriptPrimitiveTags` (TS shape per primitive). Emitted from each plugin's `buildEnd` — one per config, not per `.as`.
 
@@ -88,19 +88,19 @@ Project root (or config-specified location):
 `asc` has no built-in watcher. Options:
 
 - Bundler — `unplugin-atscript` (Vite/Webpack/Rolldown/…) regenerates on demand with HMR. See [unplugin.md](unplugin.md).
-- Editor — VSCode extension runs the parser in-process via LSP; optionally regenerates on save. See [vscode.md](vscode.md).
+- Editor — VSCode extension runs the parser in-process via LSP; writes `.as.d.ts` on save. See [vscode.md](vscode.md).
 - File-watcher script — wrap `asc` in `chokidar-cli` / `nodemon` / `watchexec`.
 
 ## Exit codes
 
-- `0` — success or warnings only.
-- `1` — errors (unless `--skipDiag`, where errors are reported but exit code is unchanged). Nothing is written on `1`.
-- `db sync`: `1` also covers error diagnostics, unloadable model modules, a throwing `config.models`, a refused run or plan, and an applied run that left entries with errors (`status: "failed"`; the schema hash is not stored); `--check` adds `2` for destructive changes.
+- `0` — success or warnings only; also when no plugin renders the format.
+- `1` — errors (nothing written), a missing `-c` file, a config that fails to load, or `--skipDiag` with files it could not write (the rest is written).
+- `db sync`: `1` also covers error diagnostics, unloadable model modules, a throwing `config.models`, no `db` config, no answer on stdin, a refused run or plan, and an applied run that left entries with errors (`status: "failed"`; the schema hash is not stored); `--check` adds `2` for destructive changes.
 
 ## Troubleshooting
 
 - **No output.** Config has zero plugins. Add `ts()` at least.
-- **`Cannot find atscript.config.*`.** Pass `-c <path>` or run from a subdirectory of the project root.
+- **`No atscript config file found`** (then builds the CWD with defaults; valid plugin annotations become `Unknown annotation`). Pass `-c <path>` or run from the project root or below.
 - **`atscript.d.ts` missing annotation keys.** Rerun `asc -f dts` — rewritten from currently-registered specs.
 - **Diagnostics on a line you didn't edit.** Usually a transitively-imported broken `.as`. Read full output; `TMessages` includes file paths.
 
@@ -108,6 +108,7 @@ Project root (or config-specified location):
 
 ```ts
 import { build } from '@atscript/core'
+import ts from '@atscript/typescript'
 
 // build() accepts Partial<TAtscriptConfigInput> — same shape as defineConfig().
 const result = await build({

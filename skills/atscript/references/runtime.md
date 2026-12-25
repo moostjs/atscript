@@ -2,15 +2,15 @@
 
 What the generated `.as.js` exports at runtime, and how consumers use it.
 
-All APIs live in `@atscript/typescript/utils`. The main entry `@atscript/typescript` exports only the build-time `tsPlugin`.
+All APIs live in `@atscript/typescript/utils`. The main entry `@atscript/typescript` is build-time (`tsPlugin`, `withLoadCheck`; contains the compiler): never import it in app code.
 
 ## Contents
 
 - [`TAtscriptAnnotatedType`](#tatscriptannotatedtype) — core shape
 - [Runtime vs serialized form](#runtime-vs-serialized-form)
 - [`defineAnnotatedType`](#defineannotatedtype) — builder used by generated code
-- [`TAtscriptDataType<T>`](#tatscriptdatatype-t) — extract TS data shape
-- [`forAnnotatedType`](#foranotatedtype) — kind-dispatched walker
+- [`TAtscriptDataType<T>`](#tatscriptdatatypet) — extract TS data shape
+- [`forAnnotatedType`](#forannotatedtype) — kind-dispatched walker
 - [`serializeAnnotatedType` / `deserializeAnnotatedType`](#serializeannotatedtype--deserializeannotatedtype) — JSON round-trip, `SERIALIZE_VERSION`, `refDepth` shallow FK targets, annotation filtering
 - [`createDataFromAnnotatedType`](#createdatafromannotatedtype) — build empty/default/example data objects from a type
 - [Metadata access](#metadata-access) — typed `metadata.get(...)` via `AtscriptMetadata`; [layers + runtime writes](#metadata-layers--runtime-writes) (`metadata.set` is local, `delete` own-only, arrays read may be stored or shared: never mutate; same field? `isSameProp`, not `===`)
@@ -20,18 +20,18 @@ All APIs live in `@atscript/typescript/utils`. The main entry `@atscript/typescr
 
 Every generated `.as` export conforms to this shape (type importable from `@atscript/typescript/utils`):
 
-| Field                                | Use                                                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `__is_atscript_annotated_type: true` | Brand — what `isAnnotatedType()` checks                                                                                                                                                                                                                                                                                                                                      |
-| `type`                               | Type tree node — dispatch on `type.kind` (see below)                                                                                                                                                                                                                                                                                                                         |
-| `metadata`                           | Typed `Map` — `metadata.get('meta.label')` returns the type declared in global `AtscriptMetadata` (see [codegen.md](codegen.md))                                                                                                                                                                                                                                             |
-| `id?`                                | Stable type name; used by `buildJsonSchema()` for `$defs`/`$ref`                                                                                                                                                                                                                                                                                                             |
-| `optional?`                          | Set when the node is an optional object prop                                                                                                                                                                                                                                                                                                                                 |
+| Field                                | Use                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `__is_atscript_annotated_type: true` | Brand — what `isAnnotatedType()` checks                                                                                                                                                                                                                                                                                                                       |
+| `type`                               | Type tree node — dispatch on `type.kind` (see below)                                                                                                                                                                                                                                                                                                          |
+| `metadata`                           | Typed `Map` — `metadata.get('meta.label')` returns the type declared in global `AtscriptMetadata` (see [codegen.md](codegen.md))                                                                                                                                                                                                                              |
+| `id?`                                | Stable type name; used by `buildJsonSchema()` for `$defs`/`$ref`                                                                                                                                                                                                                                                                                              |
+| `optional?`                          | Set when the node is an optional object prop                                                                                                                                                                                                                                                                                                                  |
 | `ref?`                               | Present only when authored as a reference to another type: `{ type, field }` — `type` is a **lazy function** resolving the target; `field` is a dot-joined chain into it, or `''` for a plain ref (`customer: Customer`, `@meta.x '…' type X = Y`, `annotate Y as X`). A bare `type X = Y` IS `Y` (same object). Set for same-file and imported targets alike |
-| `validator(opts?)`                   | Constructs `new Validator(this, opts)`. **Not cached.**                                                                                                                                                                                                                                                                                                                      |
+| `validator(opts?)`                   | Constructs `new Validator(this, opts)`. **Not cached.**                                                                                                                                                                                                                                                                                                       |
 
 - `type.kind` is one of `'' | 'object' | 'array' | 'union' | 'intersection' | 'tuple'`. There is **no `'ref'` kind at runtime** — refs are carried via the sibling `ref?` field. `'$ref'` only appears in the _serialized_ form.
-- `'' (final)` — primitive/literal node. Has `designType`, optional `value`, `tags`.
+- `'' (final)` — primitive/literal node. Has `designType` (`'string'`, `'number'`, `'boolean'`, `'decimal'`, `'long'`, `'null'`, `'undefined'`, `'never'`, `'phantom'`, `'any'` = `unknown`), optional `value`, `tags`.
 - `'object'` — has `props: Map<string, TAtscriptAnnotatedType>`, `propsPatterns`, `tags`.
 - `'array'` — has `of: TAtscriptAnnotatedType`, `tags`.
 - `'union' | 'intersection' | 'tuple'` — has `items: TAtscriptAnnotatedType[]`, `tags`.
@@ -55,7 +55,7 @@ const _User = $('object', class User {})
   .id('User')
   .prop('id', $().designType('string').annotate('meta.id', true).$type)
   .prop('name', $().designType('string').annotate('meta.label', 'Full name').$type)
-  .annotate('meta.interface', 'user.User')
+  .annotate('meta.label', 'User')
 
 export const User = _User.$type
 ```
@@ -114,7 +114,9 @@ forAnnotatedType(User, {
 })
 ```
 
-Use for custom traversals (serializers, schema exporters, form generators). Don't reimplement kind-dispatch manually.
+Use for custom traversals (serializers, schema exporters, form generators). Don't reimplement kind-dispatch manually. It handles ONE node; recurse yourself and stop at types containing themselves.
+
+Every field at any depth → `flattenAnnotatedType(T, { excludePhantomTypes?, stopAt?(path, type), onField? })`: `Map<path, node>` (`''` = the type itself, list items without index: `lines.product`; union members' fields merged per path).
 
 ## `serializeAnnotatedType` / `deserializeAnnotatedType`
 
@@ -134,7 +136,7 @@ const restored = deserializeAnnotatedType(json)
 
 ### `SERIALIZE_VERSION`
 
-Bumped when the serialized JSON shape changes. Validate `json.$v === SERIALIZE_VERSION` before deserializing in another process — mismatch means regenerate + reship.
+Bumped when the serialized JSON shape changes. `deserializeAnnotatedType` throws `Unsupported serialized type version` on a mismatch — regenerate + reship; don't store the JSON for long.
 
 ### `refDepth` — shallow FK targets
 
@@ -196,7 +198,7 @@ Called with the owning node for every serialized metadata block (root, props, it
 import { User } from './user.as'
 
 const label = User.metadata.get('meta.label') // string | undefined (via AtscriptMetadata)
-const idFlag = User.metadata.get('meta.id') // boolean — true if this node is a @meta.id member
+const isId = User.type.props.get('id')?.metadata.get('meta.id') // true on a @meta.id prop
 
 forAnnotatedType(User, {
   object(node) {
@@ -220,8 +222,8 @@ A node's metadata = own values + bases it reads through (reference → target, p
 | L3  | Shared nodes: bare alias IS its target; inherited prop IS the parent's (a write through `Child` changes `Parent` + siblings); prop one merge member has IS that member's; `p?: T` is its own thin node over `T`; named merge = own class; same unnamed merge in two modules = two objects.                                                                                                                                                                                                                                                           |
 | L4  | `metadata.set` is LOW-LEVEL and LOCAL: writes only the held node; shows where that node object is and through every node reading through it. Prefer `annotate` blocks.                                                                                                                                                                                                                                                                                                                                                                               |
 | L5  | A block loaded later setting the same key overwrites a raw write → write only after all annotate modules have loaded.                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| L6  | `delete(key)` removes only the OWN value (a base's shows again). To hide, set another value.                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| L7  | An array read from metadata is never a copy: it may be the node's stored array, a base node's array shared through layers, or (an append key read through layers) a concatenation the node keeps and returns on every read until the next metadata write. Mutating it (`push`, `splice`, `sort`) changes other nodes or later reads. Never mutate; write with `set()`, append with `annotate(map, key, value, true)` (it writes the node's OWN list: for a list key that is not `append`, that list replaces the base's).                                                                                                                                |
+| L6  | `delete(key)` removes only the OWN value (a base's shows again). To hide, set another value. Ends an `@annotate.reset`.                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| L7  | An array read from metadata is never a copy: it may be the node's stored array, a base node's array shared through layers, or (an append key read through layers) a concatenation the node keeps and returns on every read until the next metadata write. Mutating it (`push`, `splice`, `sort`) changes other nodes or later reads. Never mutate; write with `set()`, append with `annotate(map, key, value, true)` (it writes the node's OWN list: for a list key that is not `append`, that list replaces the base's).                            |
 | L8  | `passedWhenReferred: false` keys (per spec, core + plugins) never pass a reference layer — raw writes of them included.                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | L9  | Who sees a write through `set`/`delete`/`clear`/`annotate()`/handle methods (metadata, and props added/removed via `type.props.set`/`delete`): validator (interpreted + compiled), `'lazy'` `toJsonSchema()`, `normalizeForType`, readers. NOT a `'bundle'` `toJsonSchema()` literal → use `buildJsonSchema(type)`. ONE rule, both engines: any other edit (`node.metadata = otherMap`, `node.optional = …`, a stored value changed in place) → call `invalidateCompiledValidators()` (layered reads are cached until a tracked write or that call). |
 | L10 | `deserializeAnnotatedType` → plain maps (effective entries), no layers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -239,17 +241,19 @@ User.validator().validate(data)
 User.type.kind // 'object' | 'array' | 'union' | …
 ```
 
-`.as` resolution: `unplugin-atscript` in bundlers, VSCode extension in editors, or pre-generated `.as.js` on disk (Node ESM with loader).
+`.as` resolution: `unplugin-atscript` in bundlers, VSCode extension in editors, or without a bundler `asc -f dts,js` + `import … from './user.as.js'` (models importing each other: `ts({ moduleExtension: '.as.js' })`, else Node: `Unknown file extension ".as"`).
 
 ## `createDataFromAnnotatedType`
 
 Builds a plain data object matching a type's shape. `opts.mode` (default `'empty'`):
 
-- `'empty'` — structural defaults (`''`, `0`, `false`, `[]`, `{}`); optional props skipped.
+- `'empty'` — structural defaults (`''`, `0`, `false`, `[]`, nested objects; a literal itself, a union's first member, `unknown` → `null`, `decimal` / `long` → `undefined`); optional props skipped.
 - `'default'` — values from `@meta.default`; optional props skipped unless annotated.
 - `'example'` — values from `@meta.example`; optional props always included; arrays get one sample item. This is what the generated `.toExampleData()` calls when `exampleData: true` is set in the TS plugin config.
 - `'db'` — `@db.default` / `@db.default.increment|uuid|now` (DB layer — see https://db.atscript.dev).
-- a `TValueResolver` — `(prop, path) => value` for full control.
+- a `TValueResolver` — `(prop, path) => value` for full control (`undefined` = empty value).
+
+A default / example / resolver value the field's type or rules refuse is ignored silently. Result type is `unknown`, not necessarily valid.
 
 Recursive types stop where they would repeat (an optional prop leading back is omitted even in `'example'` mode, an array of it is `[]`, a union takes a branch that ends); an intersection of objects gets every member's props.
 
@@ -259,7 +263,7 @@ const blank = createDataFromAnnotatedType(Product) // empty
 const sample = createDataFromAnnotatedType(Product, { mode: 'example' })
 ```
 
-Full reference: the docs `type-definitions` page.
+Full reference: https://atscript.dev/packages/typescript/create-data
 
 ## DB-oriented helpers (documented elsewhere)
 

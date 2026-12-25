@@ -5,30 +5,27 @@
 ## Install
 
 ```bash
-npm install @atscript/moost-validator @atscript/typescript @atscript/core moost
-# plus whichever adapter(s) you use
-npm install @moostjs/event-http     # HTTP
-npm install @moostjs/event-cli      # CLI
+npm install @atscript/moost-validator @atscript/typescript @atscript/core moost @moostjs/event-http
 ```
 
-Peer deps: `moost`, `@atscript/core`, `@atscript/typescript`. Adapter packages are independent.
+Peer deps: `moost`, `@moostjs/event-http` (required even in an app without HTTP), `@atscript/core`, `@atscript/typescript`.
 
 ## Three primitives
 
 1. **`coercionPipe(opts?)`** — Moost pipe at `TPipePriority.TRANSFORM` (runs before VALIDATE). Coerces string-transport input toward the param's declared type: annotated types via `coerceForType` (`@atscript/typescript/utils`), plain `Number`/`Boolean`/`Date` design types via direct parsing. Never throws, never validates — unparsable input passes through for the validator to report.
 2. **`validatorPipe(opts?)`** — Moost pipe at `TPipePriority.VALIDATE`. Per param, checks `isAnnotatedType(targetMeta.type)`; if yes, applies the type's `@normalize.*` normalizers (`normalizeForType(type, value, opts)` — union branches judged with the pipe's own options, every param source incl. `BODY`), validates the normalized value and **returns it** to the handler (a normalized copy; the same object when nothing changed; no coercion, no narrowing). Order with `coercionPipe`: coerce → normalize → validate. Otherwise passes through. Skips validation when the param is `@Optional()` and the value is `undefined` / `null`.
-3. **`validationErrorTransform()`** — Moost interceptor for **HTTP**. Catches `ValidatorError` from the pipe; raises an `HttpError` carrying the raw `error.errors` array as the 400 payload. Non-HTTP adapters write their own (see CLI example below).
+3. **`validationErrorTransform()`** — Moost interceptor for **HTTP**. Catches `ValidatorError` from the pipe; raises an `HttpError` carrying the raw `error.errors` array as the 400 payload. Without it wrong input is a 500. Leave it out in non-HTTP apps.
 
 ## Global setup
 
-`validatorPipe()` is the same pipe on every adapter. The error transform differs: `validationErrorTransform()` is HTTP-specific (raises `HttpError`); other adapters need a thin interceptor that maps `ValidatorError` to whatever shape that adapter expects.
+`validatorPipe()` is the same pipe on every adapter. `validationErrorTransform()` is HTTP-only. Without any transform a CLI command prints the first problem and exits `1`; a workflow's `start()` / `resume()` rejects with the `ValidatorError`.
 
 ### HTTP
 
 ```ts
-import { Moost } from 'moost'
-import { MoostHttp } from '@moostjs/event-http'
 import { coercionPipe, validatorPipe, validationErrorTransform } from '@atscript/moost-validator'
+import { MoostHttp } from '@moostjs/event-http'
+import { Moost } from 'moost'
 
 const app = new Moost()
 app.applyGlobalPipes(coercionPipe(), validatorPipe())
@@ -45,44 +42,41 @@ Every method coerces route/query strings, then validates every atscript-typed pa
 
 Enables `@Param('offset') offset: KafkaOffset` where `KafkaOffset` is `@expect.int @expect.min 0 → number` — no manual `Number.parseInt`.
 
-| #   | Rule                                                                                                                                             |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Gates on `paramSource`, not value shape. Default sources: `ROUTE` (`@Param`), `QUERY` (`@Query()`), `QUERY_ITEM` (`@Query('x')`). `BODY` excluded — coercing JSON bodies silently loosens the API. |
-| 2   | `coercionPipe({ sources: [...] })` **replaces** the default list (add `'BODY'` explicitly to opt in). Params with no `paramSource` (DI injections) are never touched. |
-| 3   | number ← trimmed non-empty string via `Number()`, finite only. boolean ← `"true"/"1"/"false"/"0"`. string/decimal/long never changed. Unions: declared order, first successful parse wins (literals must match exactly). Objects (`@Query()` DTOs): recurse into props, input never mutated. Arrays: per item. |
-| 4   | Coercion converts representation only — constraints (`@expect.*`) remain `validatorPipe`'s job. Unparsable input passes through unchanged so the validator reports the proper error. |
-| 5   | Adoption order: `coercionPipe()` globally is safe anywhere (never rejects); adding `validatorPipe()` globally to an existing app is behavior-tightening (newly enforces every annotated param) — roll it out per-controller or behind a smoke test. |
-| 6   | Use **value imports** for `.as` types in handler signatures — `import type` erases the runtime class and silently disables both pipes (watch `verbatimModuleSyntax`). |
-| 7   | tsc `emitDecoratorMetadata` collapses scalar aliases to `Number` — coercion still works (design-type fallback), constraints don't validate. Portable fix: group params into an `.as` interface DTO (`@Query()`); interfaces survive tsc. Bundler builds (Vite/rolldown, swc) preserve alias identity — both work. |
+| #   | Rule                                                                                                                                                                                                                                                                                                                                                                                             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Gates on `paramSource`, not value shape. Default sources: `ROUTE` (`@Param`), `QUERY` (`@Query()`), `QUERY_ITEM` (`@Query('x')`). `BODY` excluded — coercing JSON bodies silently loosens the API.                                                                                                                                                                                               |
+| 2   | `coercionPipe({ sources: [...] })` **replaces** the default list (add `'BODY'` explicitly to opt in). Params with no `paramSource` (DI injections) are never touched.                                                                                                                                                                                                                            |
+| 3   | number ← trimmed non-empty string via `Number()`, finite only. boolean ← `"true"/"1"/"false"/"0"`. string/decimal/long never changed. Unions: a scalar goes to the first member that takes it, an object to the best fit ([validation.md](validation.md#coercefortype--string-transport-coercion) rule 2). Objects (`@Query()` DTOs): recurse into props, input never mutated. Arrays: per item. |
+| 4   | Coercion converts representation only — constraints (`@expect.*`) remain `validatorPipe`'s job. Unparsable input passes through unchanged so the validator reports the proper error.                                                                                                                                                                                                             |
+| 5   | Adoption order: `coercionPipe()` globally is safe anywhere (never rejects); adding `validatorPipe()` globally to an existing app is behavior-tightening (newly enforces every annotated param) — roll it out per-controller or behind a smoke test.                                                                                                                                              |
+| 6   | Use **value imports** for `.as` types in handler signatures — `import type` erases the runtime class and silently disables both pipes (watch `verbatimModuleSyntax`).                                                                                                                                                                                                                            |
+| 7   | tsc `emitDecoratorMetadata` collapses scalar aliases to `Number` — coercion still works (design-type fallback), constraints don't validate. Portable fix: group params into an `.as` interface DTO (`@Query()`); interfaces survive tsc. Bundler builds (Vite/rolldown, swc) preserve alias identity — both work.                                                                                |
 
 `@UseCoercionPipe(opts?)` — per controller/method sugar, like `@UseValidatorPipe`.
 
-### CLI (or any non-HTTP adapter)
+### CLI: all errors in a format of your own
 
 ```ts
-import { CliApp } from '@moostjs/event-cli'
-import { Moost, defineErrorInterceptor } from 'moost'
-import { ValidatorError } from '@atscript/typescript/utils'
 import { validatorPipe } from '@atscript/moost-validator'
+import { ValidatorError } from '@atscript/typescript/utils'
+import { CliApp } from '@moostjs/event-cli'
+import { defineErrorInterceptor } from 'moost'
 
 const cliErrorTransform = () =>
   defineErrorInterceptor((err, reply) => {
     if (err instanceof ValidatorError) {
-      const msg = err.errors
-        .map(e => (e.path ? `${e.path}: ${e.message}` : e.message))
-        .join('\n')
+      const msg = err.errors.map(e => (e.path ? `${e.path}: ${e.message}` : e.message)).join('\n')
       reply(new Error(msg))
     }
   })
 
-const app = new Moost()
+const app = new CliApp()
 app.applyGlobalPipes(validatorPipe())
 app.applyGlobalInterceptors(cliErrorTransform())
-app.adapter(new CliApp())
-await app.init()
+app.controllers(DeployController).start()
 ```
 
-`defineErrorInterceptor`'s `reply()` **replaces** the error the adapter handles; it does **not** return a successful response. Pass an `Error` (or adapter-specific subclass like `HttpError`) — adapters read `.message` / `.statusCode` off the thrown value. Passing a plain string crashes adapters that property-access on the rejected value.
+`reply(new Error(…))` (HTTP: `HttpError`) replaces the error: the command still fails with exit `1`. `reply('text')` makes it a normal result: printed, exit `0`.
 
 ## Per-handler decorators
 
@@ -90,9 +84,10 @@ await app.init()
 - `@UseValidationErrorTransform()` — apply the error interceptor to a single handler.
 
 ```ts
-import { Controller } from 'moost'
-import { Post, Body } from '@moostjs/event-http'
 import { UseValidatorPipe } from '@atscript/moost-validator'
+import { Post, Body } from '@moostjs/event-http'
+import { Controller } from 'moost'
+
 import { User } from './models/user.as'
 
 @Controller('users')
@@ -118,7 +113,7 @@ validatorPipe({
 })
 ```
 
-Global opts cascade to every validated param; override per-handler with `@UseValidatorPipe({ … })`.
+Pipes add up: `@UseValidatorPipe({ partial: true })` does NOT relax a global `validatorPipe()` — both check the value. Different options per handler → no global validator pipe there.
 
 ## Error shape
 
@@ -131,7 +126,13 @@ The `HttpError(400)` body carries the raw `ValidatorError.errors` array under `e
   "error": "Bad Request",
   "errors": [
     { "path": "email", "message": "Invalid email format.", "code": "EMAIL", "params": {} },
-    { "path": "age", "message": "Too young", "code": "MIN", "params": { "min": 18, "actual": 3 }, "custom": true }
+    {
+      "path": "age",
+      "message": "Too young",
+      "code": "MIN",
+      "params": { "min": 18, "actual": 3 },
+      "custom": true
+    }
   ]
 }
 ```

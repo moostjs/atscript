@@ -40,7 +40,6 @@ export interface User {
   @expect.maxLength 200
   name: string
 
-  @expect.pattern '^[^@]+@[^@]+$'
   email: string.email
 
   age?: number.int.positive
@@ -60,7 +59,7 @@ Outputs next to `user.as`:
 
 - `user.as.d.ts` — TS types. `User` is a `declare class` with static `type`, `metadata`, `validator()`.
 - `user.as.js` — runtime tree (`defineAnnotatedType()` chains). Only on `-f js`.
-- `atscript.d.ts` at project root — global `AtscriptMetadata` + `AtscriptPrimitiveTags`. Emitted by the dts `buildEnd`.
+- `atscript.d.ts` in `rootDir` — global `AtscriptMetadata` + `AtscriptPrimitiveTags`. Emitted by the dts `buildEnd`.
 
 Typical: `asc -f dts` in `postinstall`; let `unplugin-atscript` produce `.js` inside the bundler. Run `-f js` only when runtime metadata is needed outside a bundler.
 
@@ -68,7 +67,7 @@ Typical: `asc -f dts` in `postinstall`; let `unplugin-atscript` produce `.js` in
 
 After every `.as` edit, the companion `.as.d.ts` must be regenerated for TS to see the change. This happens automatically in:
 
-- the [VSCode extension](vscode.md) on save,
+- the [VSCode extension](vscode.md) on save (not `atscript.d.ts`: after a config / annotation / primitive change run `npx asc -f dts`),
 - [`unplugin-atscript`](unplugin.md) at bundle / dev-server time (runtime `.js` only — `.d.ts` is **not** produced by the unplugin, see [unplugin.md](unplugin.md)).
 
 Run `npx asc -f dts` manually when you edit `.as` outside those environments — e.g. running `tsc` standalone, troubleshooting stale type errors on imports of new types, or in CI before type-check. A `"postinstall": "asc -f dts"` script keeps fresh clones / CI runs honest.
@@ -81,8 +80,8 @@ import { User } from './models/user.as'
 const u: User = { id: '...', name: 'Ada', email: 'ada@example.com' }
 
 const validator = User.validator()
-validator.validate(u)            // throws on failure
-const ok = validator.validate(u, true)  // safe mode → boolean
+validator.validate(u) // throws on failure
+const ok = validator.validate(u, true) // safe mode → boolean
 
 import { forAnnotatedType } from '@atscript/typescript/utils'
 forAnnotatedType(User, {
@@ -99,9 +98,9 @@ forAnnotatedType(User, {
 
 ## Troubleshooting
 
-- `Cannot find module '*.as'` — install the [VSCode extension](vscode.md); ensure `atscript.config.*` is discoverable.
+- `Cannot find module './x.as'` — no `.as.d.ts` yet: run `npx asc -f dts`; `moduleResolution` must be `bundler` (`nodenext`: import `./x.as.js`, set `ts({ moduleExtension: '.as.js' })`).
 - `atscript.d.ts` stale / `AtscriptMetadata` missing keys — rerun `npx asc -f dts`.
-- TS errors don't match source — ensure `.as.d.ts` / `atscript.d.ts` are up to date; rerun `asc` or your bundler.
+- TS errors don't match source — ensure `.as.d.ts` / `atscript.d.ts` are up to date; rerun `asc -f dts` (a bundler does not write them).
 
 ## Next
 

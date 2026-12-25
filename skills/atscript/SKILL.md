@@ -57,39 +57,49 @@ Full walkthrough with a first `.as` file, consume snippet, and troubleshooting �
 // Config
 import { defineConfig, AnnotationSpec } from '@atscript/core'
 import type { TAtscriptPlugin, TAtscriptConfig } from '@atscript/core'
-
-// Plugin factory (build-time only)
-import ts from '@atscript/typescript'
-
-// Runtime helpers (used by generated .as.js — also available to consumers)
-import {
-  defineAnnotatedType,             // fluent builder (in generated code)
-  forAnnotatedType,                // kind-dispatched walker
-  Validator, ValidatorError,
-  buildJsonSchema, fromJsonSchema, mergeJsonSchemas, detectDiscriminator,
-  OPENAI_STRICT, ANTHROPIC_STRICT,  // buildJsonSchema(T, { strict }) → strict LLM tool schema
-  dropOptionalNulls,               // strip OpenAI-strict null-for-omitted before validating model output
-  coerceForType, normalizeForType,  // input prep before validate(): coerce → normalize → validate
-  serializeAnnotatedType, deserializeAnnotatedType, SERIALIZE_VERSION,
-  isAnnotatedType, isAnnotatedTypeOfPrimitive,
-  isSameProp, propBase,            // same field through annotate-block overrides (never compare props with ===)
-  invalidateCompiledValidators,    // after raw writes to a type tree (either validator engine)
-  annotate,                        // low-level runtime write to a metadata map (append: annotate(map, key, v, true))
-  userTextOf, userTextKeys,        // metadata keys holding user-facing text (`userText` spec args), for translators
-  registerUserText,                // a plugin writing user-text metadata at runtime registers its keys
-  translateServed,                 // translate a serialized type per locale → { value, texts } (i18n)
-  translateUserText,               // translate one live metadata key's value, same rules (client i18n)
-} from '@atscript/typescript/utils'
-import type { TAtscriptAnnotatedType, TValidatorPlugin, TStrictProfile } from '@atscript/typescript/utils'
-
-// Test fixtures (compile .as at test-time, inject tsPlugin automatically)
-import { prepareFixtures } from '@atscript/typescript/test-utils'
-
 // Moost HTTP integration
 import { coercionPipe, validatorPipe, validationErrorTransform } from '@atscript/moost-validator'
-
+// Plugin factory (build-time only)
+import ts from '@atscript/typescript'
+// Test fixtures (compile .as at test-time, inject tsPlugin automatically)
+import { prepareFixtures } from '@atscript/typescript/test-utils'
+// Runtime helpers (used by generated .as.js — also available to consumers)
+import {
+  defineAnnotatedType, // fluent builder (in generated code)
+  forAnnotatedType, // kind-dispatched walker
+  Validator,
+  ValidatorError,
+  buildJsonSchema,
+  fromJsonSchema,
+  mergeJsonSchemas,
+  detectDiscriminator,
+  OPENAI_STRICT,
+  ANTHROPIC_STRICT, // buildJsonSchema(T, { strict }) → strict LLM tool schema
+  dropOptionalNulls, // strip OpenAI-strict null-for-omitted before validating model output
+  coerceForType,
+  normalizeForType, // input prep before validate(): coerce → normalize → validate
+  serializeAnnotatedType,
+  deserializeAnnotatedType,
+  SERIALIZE_VERSION,
+  isAnnotatedType,
+  isAnnotatedTypeOfPrimitive,
+  isSameProp,
+  propBase, // same field through annotate-block overrides (never compare props with ===)
+  invalidateCompiledValidators, // after raw writes to a type tree (either validator engine)
+  annotate, // low-level runtime write to a metadata map (append: annotate(map, key, v, true))
+  userTextOf,
+  userTextKeys, // metadata keys holding user-facing text (`userText` spec args), for translators
+  registerUserText, // a plugin writing user-text metadata at runtime registers its keys
+  translateServed, // translate a serialized type per locale → { value, texts } (i18n)
+  translateUserText, // translate one live metadata key's value, same rules (client i18n)
+} from '@atscript/typescript/utils'
+import type {
+  TAtscriptAnnotatedType,
+  TValidatorPlugin,
+  TStrictProfile,
+} from '@atscript/typescript/utils'
 // Bundler integration (pick one)
-import atscript from 'unplugin-atscript/vite'      // or /rollup /rolldown /webpack /esbuild /rspack /farm
+import atscript from 'unplugin-atscript/vite' // or /rollup /rolldown /webpack /esbuild /rspack /farm
 ```
 
 ## Invariants
@@ -124,21 +134,21 @@ npx skills add moostjs/atscript-ui   # UI layer
 
 ## References — load only what's needed
 
-| Domain            | File                                                      | When                                                                                        |
-| ----------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| First contact     | [getting-started.md](references/getting-started.md)       | Install, first `.as`, first codegen run, consume snippet, troubleshooting |
+| Domain            | File                                                      | When                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First contact     | [getting-started.md](references/getting-started.md)       | Install, first `.as`, first codegen run, consume snippet, troubleshooting                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `.as` syntax      | [as-syntax.md](references/as-syntax.md)                   | interface/type, unions, type paths (`T.a.b` through unions, "Circular chain reference", "can't cross the type path it splits"), intersections / `extends` merges (which prop wins, named merges, distribution), merge compile errors ("operand of its own merge", "union members are not supported in recursive merges", "merge too complex", "mutually recursive merges"), tuples, arrays, imports, pattern properties, `annotate` blocks (exact paths, self-collapse, same-key order, load timing, unreachable-block warning, `export annotate T {}` re-export, full reload in dev, ESM-only import cycles) |
-| Annotations       | [annotations.md](references/annotations.md)               | `@meta.*`, `@expect.*`, merge, custom `AnnotationSpec`, `query` / `expr` / `order` args (backtick expressions, arithmetic, orderings, operators inside parentheses, "Expected operator after field reference"), editor hooks on args (`fieldScope`, `refFilter` — completion/hover/F12 inside args) |
-| Primitives        | [primitives.md](references/primitives.md)                 | Built-ins, semantic extensions, decimal, long (int64 text), unknown, phantom, extending via config |
-| Config            | [config.md](references/config.md)                         | `atscript.config.*`, `defineConfig`, entries/globs, plugin wiring, output, `models` (packaged models for `db sync`, `models: () => import(...)`) |
-| `asc` CLI         | [asc-cli.md](references/asc-cli.md)                       | `asc`, `-f`, `-c`, `--noEmit`, `--skipDiag`, scripts, "Nothing emitted" / errors block the emit, atomic writes, `db sync` flags (`--check`, `--format`), complete-inventory rule ("Could not load N compiled model module(s)", `ERR_MODULE_NOT_FOUND`, nested `.as` imports) + pointer |
-| Codegen           | [codegen.md](references/codegen.md)                       | `.as` → `.d.ts`/`.js`, `atscript.d.ts` global `AtscriptMetadata`                            |
-| Runtime           | [runtime.md](references/runtime.md)                       | `defineAnnotatedType` (`.ref()`), `TAtscriptAnnotatedType`, `forAnnotatedType`, serialize, refDepth, metadata layers and runtime writes (`metadata.set` / `delete` / append arrays, what a write reaches) |
-| Validation        | [validation.md](references/validation.md)                 | `Validator`, `ValidatorError`, error codes / translating errors (`localizeErrors`), `coerceForType`, `normalizeForType`, JSON Schema helpers (options `closed` / `annotations` / `enums`; `strict` LLM tool schemas `OPENAI_STRICT` / `ANTHROPIC_STRICT` + `dropOptionalNulls`), plugins, compiled validators (`compileValidators`, which options/types stay interpreted, `invalidateCompiledValidators` after raw type mutations) |
-| Build integration | [unplugin.md](references/unplugin.md)                     | Vite/Rollup/Rolldown/Webpack/esbuild/Rspack/Farm, HMR, strict, `root`, `compileValidators` override (`ssr` = compile the Vite server build only) (config discovered from the wrong cwd, `pnpm -C`, unknown `@db.*`/`@ui.*` annotations), `optimizeDeps` prebundling of `@atscript/typescript/utils` ("optimized dependencies changed. reloading"), watch invalidation of imported `.as` files (`watchChange`), dts bundling of `.as` re-exports (tsdown/rolldown-plugin-dts) |
-| Moost integration | [moost-validator.md](references/moost-validator.md)       | Moost pipes (validation + param/query coercion), error transform (`errors` body, was `_body`) |
-| i18n              | [i18n.md](references/i18n.md)                             | Translating `.as` texts per locale: message ids, `translateServed`, `translateUserText` (compiled client types), `$i18n` on served types, `messagesTranslator` on the client, `userText: 'expression'` literals |
-| VSCode            | [vscode.md](references/vscode.md)                         | Extension, LSP features, config autodiscovery                                               |
-| Plugin authoring  | [plugin-development.md](references/plugin-development.md) | `TAtscriptPlugin`, `AnnotationSpec`, render/buildEnd, `buildStart` (generate `.as` files), `diagnostics` (warn on a field LACKING an annotation, cross-declaration checks) |
+| Annotations       | [annotations.md](references/annotations.md)               | `@meta.*`, `@expect.*`, merge, custom `AnnotationSpec`, `query` / `expr` / `order` args (backtick expressions, arithmetic, orderings, operators inside parentheses, "Expected operator after field reference"), editor hooks on args (`fieldScope`, `refFilter` — completion/hover/F12 inside args)                                                                                                                                                                                                                                                                                                           |
+| Primitives        | [primitives.md](references/primitives.md)                 | Built-ins, semantic extensions, decimal, long (int64 text), unknown, phantom, extending via config                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Config            | [config.md](references/config.md)                         | `atscript.config.*`, `defineConfig`, entries/globs, plugin wiring, output, `models` (packaged models for `db sync`, `models: () => import(...)`)                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `asc` CLI         | [asc-cli.md](references/asc-cli.md)                       | `asc`, `-f`, `-c`, `--noEmit`, `--skipDiag`, exit codes, scripts, "Nothing emitted" / errors block the emit, atomic writes, `db sync` flags (`--check`, `--format`), complete-inventory rule ("Could not load N compiled model module(s)", `ERR_MODULE_NOT_FOUND`, nested `.as` imports) + pointer                                                                                                                                                                                                                                                                                                            |
+| Codegen           | [codegen.md](references/codegen.md)                       | `.as` → `.d.ts`/`.js`, `atscript.d.ts` global `AtscriptMetadata`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Runtime           | [runtime.md](references/runtime.md)                       | `defineAnnotatedType` (`.ref()`), `TAtscriptAnnotatedType`, `forAnnotatedType`, serialize, refDepth, metadata layers and runtime writes (`metadata.set` / `delete` / append arrays, what a write reaches)                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Validation        | [validation.md](references/validation.md)                 | `Validator`, `ValidatorError`, error codes / translating errors (`localizeErrors`), `coerceForType`, `normalizeForType`, JSON Schema helpers (options `closed` / `annotations` / `enums`; `strict` LLM tool schemas `OPENAI_STRICT` / `ANTHROPIC_STRICT` + `dropOptionalNulls`), plugins, compiled validators (`compileValidators`, which options/types stay interpreted, `invalidateCompiledValidators` after raw type mutations)                                                                                                                                                                            |
+| Build integration | [unplugin.md](references/unplugin.md)                     | Vite/Rollup/Rolldown/Webpack/esbuild/Rspack/Farm, HMR, strict, `root`, `compileValidators` override (`ssr` = compile the Vite server build only) (config discovered from the wrong cwd, `pnpm -C`, unknown `@db.*`/`@ui.*` annotations), `optimizeDeps` prebundling of `@atscript/typescript/utils` ("optimized dependencies changed. reloading"), watch invalidation of imported `.as` files (`watchChange`), dts bundling of `.as` re-exports (tsdown/rolldown-plugin-dts)                                                                                                                                  |
+| Moost integration | [moost-validator.md](references/moost-validator.md)       | Moost pipes (validation + param/query coercion), error transform (`errors` body)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| i18n              | [i18n.md](references/i18n.md)                             | Translating `.as` texts per locale: message ids, `translateServed`, `translateUserText` (compiled client types), `$i18n` on served types, `messagesTranslator` on the client, `userText: 'expression'` literals                                                                                                                                                                                                                                                                                                                                                                                               |
+| VSCode            | [vscode.md](references/vscode.md)                         | Extension, LSP features, config autodiscovery                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Plugin authoring  | [plugin-development.md](references/plugin-development.md) | `TAtscriptPlugin`, `AnnotationSpec`, render/buildEnd, `buildStart` (generate `.as` files), `diagnostics` (warn on a field LACKING an annotation, cross-declaration checks)                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
-Full docs: https://atscript.dev. Language-neutral wire format of served types and `/meta` (for hosts and clients in other runtimes): https://atscript.dev/plugin-development/served-types-spec.
+Full docs: https://atscript.dev. Language-neutral wire format (for hosts and clients in other runtimes): served types https://atscript.dev/plugin-development/served-types-spec, the DB `/meta` envelope https://db.atscript.dev/http/meta-contract.

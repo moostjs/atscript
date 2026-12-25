@@ -4,7 +4,7 @@
 
 ## `defineConfig`
 
-Types the shape and merges plugin contributions via `defu` (deep merge).
+Identity function: types the shape, changes nothing.
 
 ```js
 import { defineConfig } from '@atscript/core'
@@ -22,19 +22,20 @@ TS configs (`.ts` / `.mts` / `.cts`) are bundled with rolldown before each load 
 
 ## Fields
 
-| Field         | Type                                | Notes                                                                                                |
-| ------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `rootDir`     | `string`                            | Base dir; `include`/`exclude`/`entries`/`outDir` resolve against it. Relative = relative to the config file's dir (CLI from any subfolder, bundler, editor alike). Default: the config file's dir; no config file → CLI cwd / bundler `root`. |
-| `include`     | `string[]`                          | Globs of `.as` to parse. Default: `['**/*.as']`.                                                     |
-| `exclude`     | `string[]`                          | Globs to skip. Default: `['**/node_modules/**']`; your list replaces it.                                                          |
-| `generated`   | `string[]`                          | Globs (relative to `rootDir`, or absolute) of `.as` files a tool/plugin writes. Their own uses of a type don't count for the unreachable-`annotate` warning (they can't import the app's block file); read from the block file's config (build = editor). App files using the type directly still warn; files reaching it only via generated types aren't checked → import the block file at startup. Entry = files (dir → `/**`); `**` skips dot files; never a negation (`!`/`#` literal). Plugins add entries via `config()` → `{ generated: [...] }` (concatenated with the user's, same resolution). |
-| `entries`     | `string[]`                          | Explicit entry files (relative to `rootDir`) — replaces glob discovery. Used by `prepareFixtures()`. |
-| `outDir`      | `string`                            | Where generated outputs go. Default: next to sources.                                                |
-| `format`      | `string`                            | Default format (`'dts'`, `'js'`, …). CLI `-f` overrides.                                             |
-| `plugins`     | `TAtscriptPlugin[]`                 | Ordered. Empty array parses but generates nothing.                                                   |
-| `primitives`  | nested object                       | Extend built-in primitives. See [primitives.md](primitives.md).                                      |
-| `annotations` | nested object                       | Register custom annotations. See [annotations.md](annotations.md).                                   |
-| `models`      | `() => unknown \| Promise<unknown>` | Extra models for `asc db sync` only. See below.                                                      |
+| Field               | Type                                | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rootDir`           | `string`                            | Base dir; `include`/`exclude`/`entries`/`outDir` resolve against it. Relative = relative to the config file's dir (CLI from any subfolder, bundler, editor alike). Default: the config file's dir; no config file → CLI cwd / bundler `root`.                                                                                                                                                                                                                                                                                                                                                             |
+| `include`           | `string[]`                          | Globs of `.as` files that `asc` compiles (folders a glob matches are skipped). Default: `['**/*.as']`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `exclude`           | `string[]`                          | Globs to skip. Default: `['**/node_modules/**']`; your list replaces it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `generated`         | `string[]`                          | Globs (relative to `rootDir`, or absolute) of `.as` files a tool/plugin writes. Their own uses of a type don't count for the unreachable-`annotate` warning (they can't import the app's block file); read from the block file's config (build = editor). App files using the type directly still warn; files reaching it only via generated types aren't checked → import the block file at startup. Entry = files (dir → `/**`); `**` skips dot files; never a negation (`!`/`#` literal). Plugins add entries via `config()` → `{ generated: [...] }` (concatenated with the user's, same resolution). |
+| `entries`           | `string[]`                          | Explicit entry files (relative to `rootDir`) — replaces glob discovery. Used by `prepareFixtures()`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `outDir`            | `string`                            | Where generated outputs go (folders below `rootDir` kept). Default: next to sources. `atscript.d.ts` always stays in `rootDir`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `format`            | `string`                            | What `asc` writes: `'dts'`, `'js'`, `'dts,js'`, a plugin's format. CLI `-f` wins; the editor and bundlers ignore it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `plugins`           | `TAtscriptPlugin[]`                 | Ordered. A config without plugins: `asc` writes nothing (warns, exit `0`); the bundler plugin falls back to `ts()`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `unknownAnnotation` | `'error' \| 'warn' \| 'allow'`      | Annotations nobody defined. Default `'error'`. See [annotations.md](annotations.md#backtick-argument-types).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `primitives`        | nested object                       | Extend built-in primitives. See [primitives.md](primitives.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `annotations`       | nested object                       | Register custom annotations. See [annotations.md](annotations.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `models`            | `() => unknown \| Promise<unknown>` | Extra models for `asc db sync` only. See below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ## `models` (packaged models for `db sync`)
 
@@ -51,19 +52,13 @@ Returns an array, a module namespace object, or a nested combination. Every expo
 
 ## Plugins
 
-Stack in order; `config()` contributions merge via `defu`. Later plugins can refine earlier ones.
-
-```js
-export default defineConfig({
-  plugins: [ts()],
-})
-```
+`config()` contributions merge key by key, at any depth. Same key set twice → the user's config file wins, then the plugin EARLIER in the list, then the defaults; arrays (`generated`, …) are joined. Plugin `name`s must be unique: a second plugin with the same name does not get its `config()` called.
 
 With the DB layer (separate repo):
 
 ```js
-import ts from '@atscript/typescript'
 import { dbPlugin } from '@atscript/db/plugin'
+import ts from '@atscript/typescript'
 
 export default defineConfig({
   plugins: [ts(), dbPlugin()],
@@ -74,35 +69,23 @@ export default defineConfig({
 
 Small extensions live in the config without a dedicated plugin.
 
-- Custom primitives → `primitives.<base>.extensions`. See [primitives.md](primitives.md#extending-primitives-via-config).
+- Custom primitives → `primitives.<base>.extensions`. See [primitives.md](primitives.md#extending-via-config).
 - Custom annotations → `AnnotationSpec` under `annotations`. See [annotations.md](annotations.md#custom-annotations).
-
-```js
-export default defineConfig({
-  plugins: [ts()],
-  primitives: {
-    /* … */
-  },
-  annotations: {
-    /* … */
-  },
-})
-```
 
 ## Discovery
 
-CLI + unplugin look for `atscript.config.{ts,mts,cts,js,mjs,cjs}` walking up from CWD (or the `.as` file). `asc -c <path>` overrides.
+Walks up from: `asc` → CWD (`-c <path>` names the file instead); bundler plugin → its `root`; editor → the `.as` file's folder.
 
-When multiple formats coexist in the same dir, JS variants (`.js` / `.mjs` / `.cjs`) are checked first, then TS variants (`.ts` / `.mts` / `.cts`).
+`include` / `exclude` / `entries` / `format` are for `asc`; a bundler compiles the `.as` files your code imports.
 
 - VSCode reloads LSP on `atscript.config.*` changes.
-- Unresolvable or throwing config → server falls back to defaults (parsing works, plugins contribute nothing).
+- Unloadable config → `asc` and the bundler stop with an error; the VSCode server falls back to defaults (plugins contribute nothing).
 
 ## Defaults (no config found)
 
 - Built-in primitives (`string`, `number`, `boolean`, …) with standard extensions.
-- Built-in annotation specs (`@meta.*`, `@expect.*`, `@emit.*`).
-- Zero plugins — nothing generated until a plugin is added (usually `ts()`).
+- Built-in annotation specs (`@meta.*`, `@expect.*`, `@normalize.*`, `@emit.*`).
+- `asc` and the bundler plugin use `ts()`; `asc` compiles the folder it runs in. The editor uses no plugin (nothing written on save).
 
 ## See also
 
