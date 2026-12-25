@@ -24,6 +24,8 @@ cache
 
 *.as.js
 *.as.d.ts
+# snapshots of the tests are part of the repository
+!**/__snapshots__/*.as.d.ts
 openspec
 # transient test projects (asc db sync model loading)
 .tmp-tests
