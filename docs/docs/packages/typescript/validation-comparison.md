@@ -219,9 +219,9 @@ The formats differ in details too. `string.isoDate` accepts a time zone such as 
 
 **Atscript** is the better choice when
 
-- the model is needed for more than validation: labels and hints for [forms](https://ui.atscript.dev), [database tables](https://db.atscript.dev), [JSON Schema](/packages/typescript/json-schema). Zod can hold such data with `.meta()`; in Atscript the compiler checks the annotations, and other tools read the same file;
+- the model is needed for more than validation: labels and hints for [forms](https://ui.atscript.dev/guide/what), [database tables](https://db.atscript.dev/guide/what), [JSON Schema](/packages/typescript/json-schema). Zod can hold such data with `.meta()`; in Atscript the compiler checks the annotations, and other tools read the same file;
 - a model should read like a TypeScript type, also for people who do not know the library;
-- server and client share one description, even if the server is written in [Java](https://java.atscript.dev).
+- server and client share one description, even if the server is written in [Java](https://java.atscript.dev/guide/).
 
 ## Performance
 

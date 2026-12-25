@@ -1,6 +1,6 @@
 # Generate `.as` Files
 
-A plugin can write `.as` files from another source: an OpenAPI document, a database schema, protobuf definitions. Atscript then compiles them like files that you wrote yourself, and your own models can import them.
+A plugin can write `.as` files from another source: an OpenAPI document, a database schema, protobuf definitions. Atscript then compiles them like files that you wrote yourself, and your own models can import them. The plugin of [Atscript OData](https://odata.atscript.dev/guide/generating-models) works this way: it makes models from the description of an OData service.
 
 Do this in the hook `buildStart()`. It runs at the start of a build, before Atscript looks for `.as` files.
 

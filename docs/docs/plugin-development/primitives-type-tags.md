@@ -236,7 +236,7 @@ export interface SignUp {
 
 In a code generator you leave these fields out of the data type yourself: `isPhantomNode(doc, type)` finds them. See [Write a Code Generator](./code-generation).
 
-[Atscript UI](https://ui.atscript.dev) brings such primitives for its forms and tables.
+Atscript UI brings [such primitives](https://ui.atscript.dev/forms/field-types#fields-without-data) for its forms.
 
 ## Next steps
 

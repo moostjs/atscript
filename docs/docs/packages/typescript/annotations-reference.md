@@ -87,8 +87,10 @@ They stand above an `interface`, a `type` or an `annotate` block.
 
 | Annotations | Where they are explained |
 |---|---|
-| `@db.*` | [Atscript DB](https://db.atscript.dev) |
-| `@ui.*` | [Atscript UI](https://ui.atscript.dev) |
+| `@db.*` | Atscript DB: [Annotation Reference](https://db.atscript.dev/adapters/annotations) |
+| `@ui.*` | Atscript UI: annotations for [forms](https://ui.atscript.dev/forms/annotations) and for [tables](https://ui.atscript.dev/tables/annotations) |
+| `@wf.*` | Atscript UI: [annotations for workflows](https://ui.atscript.dev/api/moost-wf#annotations) |
+| `@arbac.*` | Aooth: [roles and attributes of a user](https://aooth.moost.org/moost/atscript) |
 | your own | [Custom Annotations](/packages/typescript/custom-annotations) |
 
 An annotation that nobody defined is an error: `Unknown annotation "@meta.lable"`. The option [`unknownAnnotation`](/packages/typescript/custom-annotations#unknown) changes this.

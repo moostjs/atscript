@@ -59,10 +59,10 @@ To try it, follow the [Quick Start](/packages/typescript/quick-start).
 
 | Project | What it makes of a model |
 |---|---|
-| [Atscript DB](https://db.atscript.dev) | tables in SQLite, PostgreSQL, MySQL or MongoDB, and REST endpoints for them |
-| [Atscript UI](https://ui.atscript.dev) | forms and tables for Vue and React |
-| [Atscript for Java](https://java.atscript.dev) | Java records, validation and endpoints for Spring Boot |
-| [Atscript OData](https://odata.atscript.dev) | the other way round: it makes models from an existing OData service |
+| [Atscript DB](https://db.atscript.dev/guide/what) | tables in SQLite, PostgreSQL, MySQL or MongoDB, and REST endpoints for them |
+| [Atscript UI](https://ui.atscript.dev/guide/what) | forms and tables for Vue and React |
+| [Atscript for Java](https://java.atscript.dev/guide/) | Java records, validation and endpoints for Spring Boot |
+| [Atscript OData](https://odata.atscript.dev/guide/) | the other way round: it makes models from an existing OData service |
 | [Moost](https://moost.org/validation/) | a server framework that checks requests with your models |
 
 You need none of them to use Atscript.

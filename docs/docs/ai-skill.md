@@ -12,6 +12,6 @@ The command asks which agents you use, and installs the skill for them. Restart 
 
 You do not have to call the skill. The agent loads it when your task is about Atscript, and reads only the parts that this task needs.
 
-[Atscript DB](https://db.atscript.dev), [Atscript UI](https://ui.atscript.dev) and [Moost](https://moost.org) have skills of their own. Their sites say how to install them.
+[Atscript DB](https://db.atscript.dev), [Atscript UI](https://ui.atscript.dev/guide/ai-skill) and [Moost](https://moost.org/#ai-agent-skill) have skills of their own. Their sites say how to install them.
 
 For agents without skills there is the whole documentation as text: [llms.txt](https://atscript.dev/llms.txt) lists the pages, and [llms-full.txt](https://atscript.dev/llms-full.txt) has them in one file. More about skills is on [skills.sh](https://skills.sh).

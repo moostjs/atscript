@@ -76,7 +76,7 @@ Write an `@expect.message` for a field like `plan`. The default text names the v
 
 ## Show errors in a form
 
-Turn the list into one text per field:
+The forms of Atscript UI put each error at its field by themselves, also [those of your server](https://ui.atscript.dev/forms/errors). In a form of your own, turn the list into one text per field:
 
 ```ts
 // src/field-errors.ts

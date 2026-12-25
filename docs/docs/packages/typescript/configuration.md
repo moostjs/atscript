@@ -78,7 +78,7 @@ Without a configuration file, `asc` and the bundler plugin work with the default
 
 ## `generated`
 
-Some tools and plugins write `.as` files, for example from an OpenAPI or OData description. Name them here, so that Atscript knows that nobody edits them:
+Some tools and plugins write `.as` files, for example from an OpenAPI or [OData](https://odata.atscript.dev/guide/generating-models) description. Name them here, so that Atscript knows that nobody edits them:
 
 ```js
 generated: ['generated/**', 'orders.gen.as']

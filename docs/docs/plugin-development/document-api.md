@@ -203,7 +203,7 @@ A block with `as` declares a type: generate one for it. A block without `as` cha
 | `entryParts(entry)` | the path of an entry of an `annotate` block |
 | `annotatedValueKinds(token, doc)`, `numberLiteralIsText(kinds)` | for an argument of the type `value`: which kinds the annotated field holds, and whether a number has to be written as text because the field is a `decimal` or a `long` |
 | `resolveFieldRefsAt(token, doc)` | all fields that a path in an argument names. `resolveFieldRefAt(token, doc)` and `resolveQueryFieldRef(node, doc, scope)` give one, or `undefined` when there are several |
-| `NAV_PROP_ANNOTATIONS` | the annotations that make a field a relation: `db.rel.to`, `.from`, `.via`, `.store`. Also in `@atscript/core/nav`, which does not load the compiler and works in the browser |
+| `NAV_PROP_ANNOTATIONS` | the annotations that make a field a [relation](https://db.atscript.dev/relations/navigation) of Atscript DB: `db.rel.to`, `.from`, `.via`, `.store`. Also in `@atscript/core/nav`, which does not load the compiler and works in the browser |
 
 ## Next steps
 

@@ -61,7 +61,7 @@ For one controller or handler, use the decorator `@UseCoercionPipe()`.
 | `QUERY_ITEM` | `@Query('name')` | yes |
 | `BODY` | `@Body()` | no |
 
-Options of commands are not converted: the command line gives you numbers and booleans by its own rules.
+Options of commands are not converted: the command line gives you numbers and booleans [by its own rules](https://moost.org/cliapp/options#what-your-handler-receives).
 
 A JSON body has real numbers, so `"42"` for `42` is a mistake of the client that you want to see. For a body from an HTML form, where all values are text, add the source. Your list replaces the default one:
 
@@ -78,7 +78,7 @@ app.applyGlobalPipes(
 
 ## Lists in a query
 
-A list needs a name with `[]`, in the address and in the model:
+A [list in a query](https://moost.org/webapp/request#query) needs a name with `[]`, in the address and in the model:
 
 ```atscript
 export interface OrdersQuery {

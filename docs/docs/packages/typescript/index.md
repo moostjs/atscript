@@ -36,7 +36,7 @@ An annotation is a line that starts with `@` and adds a fact to the field or typ
 | `@expect.*` | rules for the validator |
 | `@normalize.*` | cleaning a text before the check |
 | `@emit.*` | what the compiler adds to the generated code |
-| `@db.*`, `@ui.*` | database and forms; they come with [Atscript DB](https://db.atscript.dev) and [Atscript UI](https://ui.atscript.dev) |
+| `@db.*`, `@ui.*` | database and forms; they come with [Atscript DB](https://db.atscript.dev/guide/what) and [Atscript UI](https://ui.atscript.dev/guide/what) |
 
 You can [define your own](/packages/typescript/custom-annotations). See [Annotations](/packages/typescript/annotations).
 

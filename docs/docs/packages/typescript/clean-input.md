@@ -90,7 +90,7 @@ If two types fit equally well, the first one in the model is taken. If none can 
 - If nothing changes, you get the same object back, not a copy.
 - `typeHasNormalizers(Search)` tells you whether a model has such annotations at all.
 
-A model that you [send to a client](/packages/typescript/serialization) keeps these annotations, so a form can clean its input in the same way.
+A model that you [send to a client](/packages/typescript/serialization) keeps these annotations, so a form can clean its input in the same way. The forms of Atscript UI [do this before they check](https://ui.atscript.dev/forms/validation#normalized-before-validation).
 
 ### Partial updates and unions
 
