@@ -11,7 +11,7 @@ import { buildJsonSchema } from '../runtime/json-schema'
 import { Validator, type TValidatorOptions } from '../runtime/validator'
 import { rng } from '../test-utils'
 import { schemaDisagreements } from './json-schema-oracle'
-import { placeholderReads, probedRefs } from './order-probe'
+import { probedReads, staleReads } from './order-probe'
 
 /*
  * Declaration order: a module's types do not depend on the order their declarations are written
@@ -22,7 +22,7 @@ import { placeholderReads, probedRefs } from './order-probe'
  * (import cycles included, loaded from either side) — every permutation of the declarations of
  * the permuted files generates modules whose types validate the same values the same way, build
  * the same JSON schemas (runtime and bundled), and declare the same `.d.ts`; and no generated
- * chain reads a class's type before its chain built it (see `order-probe.ts`).
+ * chain keeps a def its type no longer has (see `order-probe.ts`).
  *
  * `ATSCRIPT_LARGE_TESTS=1`: compiled checks too, and the larger families.
  *
@@ -404,12 +404,14 @@ async function observe(
         file.content.replaceAll('"@atscript/typescript/utils"', JSON.stringify(PROBE))
       )
     }
-    probedRefs.length = 0
+    probedReads.length = 0
     const modules: Record<string, Record<string, unknown>> = {}
     for (const file of first) {
       modules[file] = await import(path.join(ldir, `${file}.js`))
     }
-    out[`placeholders ${first}`] = placeholderReads()
+    // (every family has references: none recorded = the probe is not in use)
+    expect(probedReads.length).toBeGreaterThan(0)
+    out[`stale ${first}`] = staleReads()
     for (const [file, module] of Object.entries(modules)) {
       for (const [name, cls] of Object.entries(module) as Array<[string, any]>) {
         // (MODEL §11: in-place merge operands are extra module exports under a reserved `$`
@@ -504,7 +506,7 @@ export function describeOrder(part: number): void {
               )
               const where = family.permute.map((f, i) => `${f}: ${order[i].join(',')}`).join('; ')
               for (const [key, value] of Object.entries(seen)) {
-                if (key.startsWith('placeholders')) {
+                if (key.startsWith('stale')) {
                   expect([where, key, value]).toEqual([where, key, []])
                 }
               }
