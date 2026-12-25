@@ -3049,6 +3049,7 @@ export class AtscriptDoc {
             }
           }
         }
+        this._allMessages.push(...this.packagePrimitiveMessages())
         // Validate interface extends targets
         for (const node of this.nodes) {
           if (isInterface(node) && (node as SemanticInterfaceNode).hasExtends) {
@@ -3541,6 +3542,57 @@ export class AtscriptDoc {
       }
     }
     return messages
+  }
+
+  /**
+   * Warnings for the imports of files of other packages that use, themselves or through a file they
+   * import, a primitive this build does not define: a plugin of the package is missing here. (A
+   * file of this package reports its own as errors; the package's own build may know them.)
+   */
+  private packagePrimitiveMessages(): TMessages {
+    const messages: TMessages = []
+    let own: string | undefined
+    for (const [id, { from }] of this.imports) {
+      const imported = this.dependenciesMap.get(id)
+      if (!imported) {
+        continue
+      }
+      const unknown = new Set<string>()
+      for (const d of new Set([imported, ...imported.transitive('dependencies')])) {
+        const names = d.unknownPrimitives()
+        if (names.length > 0 && packageOfDoc(d)?.dir !== (own ??= packageOfDoc(this)?.dir)) {
+          names.forEach(name => unknown.add(name))
+        }
+      }
+      if (unknown.size > 0) {
+        messages.push({
+          severity: TSeverity.Warning,
+          message: `"${from.text}" uses types that this project does not define: ${[...unknown].join(', ')}. Add the plugin (or the config option "primitives") that defines them`,
+          range: from.range,
+        })
+      }
+    }
+    return messages
+  }
+
+  /** The types this document names that are neither declared or imported in it nor primitives. */
+  private unknownPrimitives(): string[] {
+    const out: string[] = []
+    for (const t of this.referred) {
+      const ref = t.parentNode
+      if (
+        t.annotationRef ||
+        !isRef(ref) ||
+        this.registry.definitions.has(t.text) ||
+        this.annotateBlockAt(t.range.start.line, t.range.start.character)
+      ) {
+        continue
+      }
+      if (!this.registry.globalTypes.has(t.text) || (ref.hasChain && !this.unwindRef(ref)?.def)) {
+        out.push([t.text, ...ref.chain.map(c => c.text)].join('.'))
+      }
+    }
+    return out
   }
 
   /**

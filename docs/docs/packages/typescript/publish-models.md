@@ -84,7 +84,7 @@ The app needs no settings for this. To change a label or add a rule to `Customer
 
 - **Only the `.as` files are published.** Atscript finds them even without `exports`, and a bundler compiles them. But TypeScript has no types for them. An interface that extends such a model then loses the inherited fields, and `skipLibCheck: true` hides the reason. Always publish the `.d.ts` files.
 - **`exports` with another extension.** `asc` writes `customer.as.js`, not `.as.mjs`.
-- **A custom primitive without its plugin.** If your models use a [primitive of your own](/packages/typescript/custom-primitives), such as `string.iban`, every app needs the plugin that defines it.
+- **A custom primitive without its plugin.** If your models use a [primitive of your own](/packages/typescript/custom-primitives), such as `string.iban`, every app needs the plugin that defines it. Without it, the compiler warns at the import: `"@my-org/models/customer" uses types that this project does not define: string.iban`.
 
 ## Next steps
 

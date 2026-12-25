@@ -207,3 +207,5 @@ Generated `atscript.d.ts` declares `AtscriptPrimitiveTags`, a **string union** o
 - [annotations.md](annotations.md) — `@meta.*` / `@expect.*` / `@emit.*`, authoring new ones.
 - [config.md](config.md) — where `primitives` lives.
 - [plugin-development.md](plugin-development.md) — contributing from a plugin.
+
+A model of another package that names a primitive the app does not define gets a warning at the import (`"lib/customer" uses types that this project does not define: string.iban`): add its plugin / `primitives` entry to the app. In a file of the same package the same name is an error.
