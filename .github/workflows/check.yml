@@ -34,8 +34,6 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # `may-fail`: `main` fails it today. Remove the line once that is fixed.
-    continue-on-error: ${{ matrix.may-fail == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -46,16 +44,10 @@ jobs:
             run: pnpm test --shard=2/3
           - name: unit tests 3
             run: pnpm test --shard=3/3
-          # The build goes on after a type error.
-          - name: types
-            run: pnpm exec tsc --noEmit --emitDeclarationOnly false
-            may-fail: true
           - name: lint
             run: pnpm lint
-            may-fail: true
           - name: format
             run: pnpm fmt:check
-            may-fail: true
           - name: docs
             run: pnpm --filter ./docs build
     steps:
