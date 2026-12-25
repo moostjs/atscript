@@ -278,9 +278,10 @@ For the keys of an object and for `@expect.array.key`, use the branch that passe
 }
 ```
 
-Codes, parameters and default texts MUST be those of the [table](/packages/typescript/validation-reference#error-codes): translations and clients rely on them. A default text is the template of its code, filled with the parameters. A list is joined with `, `. One default text shows something else than the parameter:
+Codes, parameters and default texts MUST be those of the [table](/packages/typescript/validation-reference#error-codes): translations and clients rely on them. A default text is the template of its code, filled with the parameters. A list is joined with `, `. Two default texts show something else than the parameters:
 
 - **`null`.** The `actual` of a `TYPE`, `TYPE_DECIMAL` or `TYPE_LONG` error is `object`, and the text says `null`: `Expected string, got null`.
+- **`UNION`.** If `details` has exactly one error that is not a type mismatch of the value itself, the text is the text of that error. A type mismatch is a `TYPE`, `TYPE_ARRAY`, `TYPE_OBJECT`, `TYPE_DECIMAL`, `TYPE_LONG` or `LITERAL` at the path of the union. The one error MUST be at that path too, without `custom`, and not a `UNION`. Otherwise the text is the template with the list of the branches: a literal string in double quotes, any other literal and `null` as they are, and the other branches as in `expected`. A branch that is a union of literals and `null` only adds each of its values. After ten entries the list ends with `, …`: `"free", "pro", [number(2)]`.
 
 ### The path {#path-tracking}
 

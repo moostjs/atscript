@@ -58,7 +58,8 @@ type TBuiltinCode = keyof typeof VALIDATOR_MESSAGES
 interface TBuiltinExtras {
   path?: string
   details?: TError[]
-  text?: Record<string, unknown>
+  /** Its default text, where that is not the code's template filled with the params. */
+  text?: string
 }
 
 /**
@@ -267,22 +268,16 @@ export class Validator<
     return false
   }
 
-  /**
-   * Reports built-in error `code` (see {@link fail}) at `path`, with `details` (a union's).
-   * `text`: the values its default text shows, where they differ from `params`.
-   */
+  /** Reports built-in error `code` (see {@link fail}) at `path`, with `details` (a union's). */
   private builtin(
     code: TBuiltinCode,
     params: Record<string, unknown>,
     custom: string | undefined,
-    { path, details, text = params }: TBuiltinExtras = {}
+    { path, details, text }: TBuiltinExtras = {}
   ): TError {
     return custom
       ? this.error(custom, path, details, { code, params, custom: true })
-      : this.error(formatValidatorMessage(VALIDATOR_MESSAGES[code], text), path, details, {
-          code,
-          params,
-        })
+      : this.error(text ?? defaultText(code, params), path, details, { code, params })
   }
 
   /** {@link fail} of a type mismatch of `def`: its `@expect.message` replaces the message. */
@@ -306,7 +301,7 @@ export class Validator<
   ): false {
     const actual = typeOf(value)
     const params = expected === undefined ? { actual } : { expected, actual }
-    const text = value === null ? { ...params, actual: 'null' } : params
+    const text = defaultText(code, value === null ? { ...params, actual: 'null' } : params)
     this.builtin(code, params, expectMessage(def), { text })
     return false
   }
@@ -693,15 +688,31 @@ export class Validator<
     return false
   }
 
-  /** Reports the error of union `def` no branch matched (`details`: the branches' errors). */
+  /**
+   * Reports the error of union `def` no branch matched (`details`: the branches' errors). Its
+   * text is that of the one rule the value broke, else it names what the union allows.
+   */
   private unionError(
     def: TAtscriptAnnotatedType<TAtscriptTypeComplex>,
     details: TError[] | undefined
   ): TError[] {
-    const expected = def.type.items
-      .map((item, i) => `[${item.type.kind || (item.type as TAtscriptTypeFinal).designType}(${i})]`)
-      .join(', ')
-    return [this.builtin('UNION', { expected }, expectMessage(def), { details })]
+    const expected = def.type.items.map(branchName).join(', ')
+    const text =
+      this.brokenRule(details) ?? defaultText('UNION', { expected: allowedText(def.type.items) })
+    return [this.builtin('UNION', { expected }, expectMessage(def), { details, text })]
+  }
+
+  /**
+   * The default text of the one rule a value broke in the only union branch of its type: every
+   * other error in `details` says that the value itself is of another type.
+   */
+  private brokenRule(details: TError[] | undefined): string | undefined {
+    const path = this.buildPath()
+    const rules = details?.filter(e => e.path !== path || !TYPE_MISMATCHES.has(e.code!)) ?? []
+    const [rule] = rules
+    return rules.length === 1 && rule.path === path && !rule.custom && rule.code !== 'UNION'
+      ? rule.message
+      : undefined
   }
 
   /**
@@ -1588,6 +1599,51 @@ function findDiscriminator(items: TAtscriptAnnotatedType[]): TValidatorDiscrimin
     branches.push([indexes[j], (prop.type as TAtscriptTypeFinal).value])
   }
   return { property, branches }
+}
+
+/** The codes that say a value is of another type (or not the literal). */
+const TYPE_MISMATCHES: ReadonlySet<string> = new Set([
+  'TYPE',
+  'TYPE_ARRAY',
+  'TYPE_OBJECT',
+  'TYPE_DECIMAL',
+  'TYPE_LONG',
+  'LITERAL',
+] satisfies TBuiltinCode[])
+
+/** The most branches the text of a union error names (then an ellipsis). */
+const MAX_NAMED = 10
+
+/**
+ * What a union allows, for the text of its error: a literal (also in a union of literals only) and
+ * `null` by value, another branch as in `params.expected`.
+ */
+function allowedText(items: TAtscriptAnnotatedType[]): string {
+  const names = items.flatMap((item, i) => literalTexts(item) ?? [branchName(item, i)])
+  return names.length > MAX_NAMED ? `${names.slice(0, MAX_NAMED).join(', ')}, …` : names.join(', ')
+}
+
+/** The values of a literal, of `null` or of a union of these; `undefined` for another type. */
+function literalTexts(item: TAtscriptAnnotatedType): string[] | undefined {
+  if (item.type.kind === 'union') {
+    const texts = (item.type as TAtscriptTypeComplex).items.map(literalTexts)
+    return texts.includes(undefined) ? undefined : (texts as string[][]).flat()
+  }
+  const { value, designType } = item.type as TAtscriptTypeFinal
+  if (value !== undefined) {
+    return [typeof value === 'string' ? `"${value}"` : String(value)]
+  }
+  return designType === 'null' ? ['null'] : undefined
+}
+
+/** Union branch `item` in `params.expected`: its kind and position. */
+function branchName(item: TAtscriptAnnotatedType, i: number): string {
+  return `[${item.type.kind || (item.type as TAtscriptTypeFinal).designType}(${i})]`
+}
+
+/** The template of `code` filled with `params`. */
+function defaultText(code: TBuiltinCode, params: Record<string, unknown>): string {
+  return formatValidatorMessage(VALIDATOR_MESSAGES[code], params)
 }
 
 /** The most characters of input copied into params (see {@link clip}). */

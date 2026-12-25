@@ -128,7 +128,7 @@ describe('union backtracking (round 24 part 3)', () => {
       expect(w.objects).toBeLessThan(1000)
       expect(w.errors).toHaveLength(1)
       expect(w.errors[0].message).toBe(
-        'Value does not match any of the allowed types: [object(0)], [object(1)], [object(2)], [object(3)], [object(4)], [object(5)], [string(6)]'
+        'Value does not match any of the allowed types: [object(0)], [object(1)], [object(2)], [object(3)], [object(4)], [object(5)], "end"'
       )
     }
   })
@@ -271,7 +271,7 @@ describe('union backtracking (round 24 part 3)', () => {
                   "path": "d",
                 },
               ],
-              "message": "Value does not match any of the allowed types: [object(0)], [object(1)], [string(2)]",
+              "message": "Value does not match any of the allowed types: [object(0)], [object(1)], "end"",
               "params": {
                 "expected": "[object(0)], [object(1)], [string(2)]",
               },
@@ -344,7 +344,7 @@ describe('union backtracking (round 24 part 3)', () => {
                   "path": "d",
                 },
               ],
-              "message": "Value does not match any of the allowed types: [object(0)], [object(1)], [string(2)]",
+              "message": "Value does not match any of the allowed types: [object(0)], [object(1)], "end"",
               "params": {
                 "expected": "[object(0)], [object(1)], [string(2)]",
               },
@@ -360,7 +360,7 @@ describe('union backtracking (round 24 part 3)', () => {
               "path": "",
             },
           ],
-          "message": "Value does not match any of the allowed types: [object(0)], [object(1)], [string(2)]",
+          "message": "Value does not match any of the allowed types: [object(0)], [object(1)], "end"",
           "params": {
             "expected": "[object(0)], [object(1)], [string(2)]",
           },

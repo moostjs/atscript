@@ -169,6 +169,8 @@ Every built-in error has one of these codes. `{…}` in the text is filled from 
 
 For `null`, the `actual` of the codes that start with `TYPE` is `'object'`, but the text says `got null`.
 
+In the text of `UNION`, fixed values and `null` stand as they are, at most ten: `… allowed types: "free", "pro"`. In `params.expected` they are `[string(0)], [string(1)]`. If the value fits one type of the union and breaks one rule there, the text is that of the rule. See [Errors of a union](/packages/typescript/validation-errors#errors-of-a-union).
+
 `NEVER` comes from a field of type `never`: the model combines two types that no value can match.
 
 From `@atscript/typescript/utils` you can import the table as `VALIDATOR_MESSAGES` (code → English text), the codes as `VALIDATOR_ERROR_CODES`, and the type `TValidatorErrorCode`.

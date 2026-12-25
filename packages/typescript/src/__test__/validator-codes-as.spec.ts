@@ -463,3 +463,36 @@ describe('@meta.required covers a missing value', () => {
     ).toEqual(['Expected type is (string | boolean), got "number"'])
   })
 })
+
+describe('the text of a union error', () => {
+  const types = 'Value does not match any of the allowed types: '
+  it.each([
+    // a literal by its value, also through a named union; `null` too
+    ["'free' | 'pro'", 'x', `${types}"free", "pro"`],
+    ['Plan | null', 'x', `${types}"free", "pro", null`],
+    ['1 | 2 | string', true, `${types}1, 2, [string(2)]`],
+    // the first ten
+    ['0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10', -1, `${types}0, 1, 2, 3, 4, 5, 6, 7, 8, 9, …`],
+    // the one rule broken, when the value fits one branch only
+    ['Short | string[]', 'long', 'Expected maximum length of 3 characters, got 4 characters'],
+    ['string.email | null', 'x', 'Invalid email format.'],
+    // (no one rule; the app's own text stays in `details`)
+    ['string.email | string.uuid', 'x', `${types}[string(0)], [string(1)]`],
+    ['Named | null', 'long', `${types}[string(0)], null`],
+    ['string[] | Pair', ['a', 1], `${types}[array(0)], [object(1)]`],
+  ])('%s', async (type, value, message) => {
+    const { T } = await load(`type Plan = 'free' | 'pro'
+@expect.maxLength 3
+type Short = string
+@expect.maxLength 3, 'Too long'
+type Named = string
+interface Pair { a: string }
+export interface T { f: ${type} }`)
+    const v = new Validator(T)
+    expect(v.validate({ f: value }, true)).toBe(false)
+    expect(v.errors).toMatchObject([{ path: 'f', code: 'UNION', message }])
+    // (the params stay: branch kinds and positions)
+    expect(v.errors[0].params!.expected).toMatch(/^\[\w+\(0\)\]/)
+    expect(v.errors[0].custom).toBeUndefined()
+  })
+})

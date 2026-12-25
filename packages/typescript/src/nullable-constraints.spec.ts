@@ -113,7 +113,7 @@ describe('union-level constraints on nullable fields', () => {
 
   it('keeps member-level constraints (number.int) on top of union-level ones', () => {
     expect(check(NullableConstraints, { ...validBase(), level: 1.5 })).toEqual([
-      expect.stringMatching(/^level: Value does not match any of the allowed types/),
+      'level: Expected integer, got 1.5',
     ])
   })
 
@@ -331,7 +331,7 @@ describe('errors inside a nullable object or array (`T | null`)', () => {
     expect(errorsOf({ ...valid(), name: 5 })).toEqual([
       {
         path: 'name',
-        message: 'Value does not match any of the allowed types: [string(0)], [null(1)]',
+        message: 'Value does not match any of the allowed types: [string(0)], null',
         code: 'UNION',
         params: { expected: '[string(0)], [null(1)]' },
         details: [
@@ -408,7 +408,7 @@ describe('errors inside a nullable object or array (`T | null`)', () => {
     expect(errorsOf({ list: null, name: null })).toEqual([
       {
         path: 'address',
-        message: 'Value does not match any of the allowed types: [object(0)], [null(1)]',
+        message: 'Value does not match any of the allowed types: [object(0)], null',
         code: 'UNION',
         params: { expected: '[object(0)], [null(1)]' },
         details: [
@@ -444,7 +444,7 @@ describe('built-in primitive extensions as union members / array elements', () =
     expect(check(InlinePrimitives, valid())).toEqual([])
     expect(check(InlinePrimitives, { ...valid(), contact: null })).toEqual([])
     expect(check(InlinePrimitives, { ...valid(), contact: 'nope' })).toEqual([
-      expect.stringMatching(/^contact: Value does not match any of the allowed types/),
+      'contact: Invalid email format.',
     ])
     expect(check(InlinePrimitives, { ...valid(), emails: ['nope'] })).toEqual([
       'emails.0: Invalid email format.',

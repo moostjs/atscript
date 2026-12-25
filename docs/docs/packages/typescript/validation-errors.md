@@ -69,7 +69,7 @@ A bare `@meta.required`, without a text, uses the text of `@expect.message` for 
 An error with your text keeps its `code` and `params`. Without `@expect.message`, a missing `zip` says `Expected string, got undefined`, so give every required field of a form one of the two annotations.
 
 ::: tip Lists of allowed values
-Always write an `@expect.message` for a field like `plan`. The default text, `Value does not match any of the allowed types: [string(0)], [string(1)]`, does not name the values.
+Write an `@expect.message` for a field like `plan`. The default text names the values, but it is not friendly: `Value does not match any of the allowed types: "free", "pro"`.
 :::
 
 `@expect.message` covers the codes that start with `TYPE`, `UNION` and `LITERAL`, and also `NOT_FINITE`, `DECIMAL_FORMAT`, `LONG_FORMAT` and `TUPLE_LENGTH`. On a field that holds an object or a list, it does not replace the texts of the errors inside.
@@ -113,6 +113,8 @@ For a value like `Card | Transfer` it is not always clear what was meant. The va
 | the same | an object with an unknown `kind`, or without it | `UNION_DISCRIMINATOR` at `payment.kind`; `params.allowed` lists the values |
 | one object type or list, or `null`: `Address \| null` | an object or a list | the errors of that type, for example at `address.zip` |
 | any other union, or a value of another kind | | `UNION` at the field; `details` has the errors of all alternatives |
+
+The text of a `UNION` error names what is allowed, or the one rule that the value broke: for `codes: Code | Code[]`, where `Code` is a `string` with `@expect.maxLength 3`, the value `'long'` gives `Expected maximum length of 3 characters, got 4 characters`.
 
 So give the types of a union such a field, and your users get errors they can act on:
 
