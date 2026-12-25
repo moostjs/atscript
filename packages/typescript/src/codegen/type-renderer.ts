@@ -272,7 +272,13 @@ export class TypeRenderer extends BaseRenderer {
 
   /** Whether `toJsonSchema()` of declaration `node` throws (as the generated JS has it). */
   private jsonSchemaDisabled(node?: SemanticNode): boolean {
-    return resolveJsonSchemaMode(this.opts) === false && !node?.countAnnotations('emit.jsonSchema')
+    if (resolveJsonSchemaMode(this.opts) !== false) {
+      return false
+    }
+    // (an alias without annotations of its own is its target in the generated JS)
+    const model = this.doc.componentStructure()
+    const decl = node && model.declOfNode(node)
+    return !(decl ? model.bareTarget(decl).node : node)?.countAnnotations('emit.jsonSchema')
   }
 
   private renderToJsonSchema(node: SemanticNode | undefined, keyword: 'static' | 'const') {

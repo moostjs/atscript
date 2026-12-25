@@ -127,7 +127,12 @@ export type OnType = string
 export annotate On as OffCopy { a }
 @emit.jsonSchema
 export annotate Off as OnCopy { a }
-export annotate Off as Same { a }`,
+export annotate Off as Same { a }
+export type OnAlias = On
+export type OnAgain = OnAlias
+@meta.label 'Own type'
+export type OnLabelled = On
+export type OffAlias = Off`,
   })
   const repo = await build({ rootDir: dir, entries: ['m.as'], plugins: [tsPlugin(), plugin] })
   const out = await repo.generate({ format: 'dts' })
@@ -141,6 +146,11 @@ export annotate Off as Same { a }`,
     ['OffCopy', true],
     ['OnCopy', false],
     ['Same', undefined],
+    // (an alias without annotations is its target, one with some a type of its own)
+    ['OnAlias', false],
+    ['OnAgain', false],
+    ['OnLabelled', true],
+    ['OffAlias', true],
   ])
   const globals = out.find(f => f.fileName === 'atscript.d.ts')!.content
   expect(globals).toMatch(
