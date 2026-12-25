@@ -135,6 +135,8 @@ export const ranges = PriceRange.validator({ plugins: [range] })
 
 Compare `type.type`, not `type`: this finds a `PriceRange` also where it is a field of another model, an item of a list or part of a union.
 
+For a form of Atscript UI, such a rule can [stand in the model](https://ui.atscript.dev/forms/validation#compare-two-fields). It runs in the browser only, so the server still needs the plugin.
+
 ## Pass a context
 
 The third argument of `validate()` reaches every plugin as `ctx.context`. Use it for what changes from call to call, such as the current user. The validator itself stays the same:

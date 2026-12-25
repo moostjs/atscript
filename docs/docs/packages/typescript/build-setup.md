@@ -169,6 +169,8 @@ So decide for all of it at once:
 | server or library | leave all of `@atscript/*` out of the bundle: `external: [/^@atscript\//]`. Naming only `@atscript/typescript` is not enough, because the runtime is in `@atscript/typescript/utils` |
 | browser | bundle everything |
 
+A [Moost](https://moost.org/moost/what) app that is built together with its front end is the exception: its server bundle contains everything, and no copy is left outside. See [Bundling](https://moost.org/webapp/bundling#the-rule) in the Moost docs.
+
 The same happens if one part of a program loads the package with `import` and another one with `require()`. Use one of the two everywhere. `npm ls @atscript/typescript` shows whether two versions are installed.
 
 ## While you develop

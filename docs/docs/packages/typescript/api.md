@@ -125,7 +125,7 @@ Person.validator().validate({ name: 'A' }, true) // false
 | `TAtscriptDataType<typeof Order>` | the data of a model |
 | `TAtscriptTypeDef`, `TAtscriptTypeObject`, `TAtscriptTypeArray`, `TAtscriptTypeComplex`, `TAtscriptTypeFinal` | what [`node.type`](/packages/typescript/type-definitions#kinds) can be |
 | `TMetadataMap` | the `Map` in `node.metadata` |
-| `FlatOf`, `OwnPropsOf`, `NavPropsOf`, `PrimaryKeyOf` | the [columns, relations and key of a database table](https://db.atscript.dev/api/tables) |
+| `FlatOf`, `OwnPropsOf`, `NavPropsOf`, `PrimaryKeyOf` | the [columns, relations and key of a database table](https://db.atscript.dev/api/generated-types) |
 | `AtscriptRef`, `AtscriptQueryNode`, `AtscriptQueryComparison`, `AtscriptQueryFieldRef`, `AtscriptExprNode`, `AtscriptOrderItem` | values of annotations with [conditions and calculations](/plugin-development/annotation-arguments#query) |
 | `decimal`, `long` | [global types](/packages/typescript/exact-numbers), without an import |
 

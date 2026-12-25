@@ -94,6 +94,8 @@ inputType(Order.type.props.get('customer')!) // 'email'
 
 `customer` is a `string.email`, so its tags are `'string'` and `'email'`. For a field with several types, such as `string | null`, look at the tags of each type in `field.type.items`.
 
+For whole forms and tables you do not have to do this yourself: [Atscript UI](https://ui.atscript.dev/guide/what) makes them from the model, with [an input for each type](https://ui.atscript.dev/forms/field-types).
+
 ## Read nested types
 
 Go down through the type of the field. The property depends on its [kind](/packages/typescript/type-definitions#kinds):

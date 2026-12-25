@@ -80,6 +80,8 @@ Customer.validator().validate({ email: 'ada@example.com' })
 
 The app needs no settings for this. To change a label or add a rule to `Customer`, the app can [annotate it from its own files](/packages/typescript/ad-hoc-annotations).
 
+If the models are tables of Atscript DB, the app also [names the package for the sync](https://db.atscript.dev/sync/configuration#packaged-models), which creates the tables.
+
 ## Common mistakes
 
 - **Only the `.as` files are published.** Atscript finds them even without `exports`, and a bundler compiles them. But TypeScript has no types for them. An interface that extends such a model then loses the inherited fields, and `skipLibCheck: true` hides the reason. Always publish the `.d.ts` files.

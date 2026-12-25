@@ -83,7 +83,7 @@ JSON has no dates, so a model holds them as text or as a number:
 |---|---|
 | `string.isoDate` | date, time and time zone: `2026-03-01T09:30:00Z` or `…+01:00` |
 | `string.date` | a date without time: `2026-03-01`, `03/01/2026`, `01-03-2026` or `1 March 2026` |
-| `number.timestamp` | a whole number. Whether it counts seconds or milliseconds is up to you |
+| `number.timestamp` | a whole number. Count milliseconds, as `Date.now()` does: Atscript DB and Atscript UI read it like that. The validator does not check it |
 
 `number.timestamp.created` and `number.timestamp.updated` are timestamps too. [Atscript DB](https://db.atscript.dev/api/defaults) fills them in when a row is created or changed. It does so only for a field that is typed with them directly or through a named `type`, not through [the field of another type](/packages/typescript/type-paths).
 
@@ -102,7 +102,7 @@ Every value passes, also `null`, and nothing inside it is checked. Only a missin
 
 ## `phantom`
 
-A field of type `phantom` holds no data. It is not in the TypeScript type, and it is neither checked nor part of a JSON Schema. Tools that walk through a model can see it: [Atscript UI](https://ui.atscript.dev) uses such fields for buttons in a form. You will hardly need it otherwise.
+A field of type `phantom` holds no data. It is not in the TypeScript type, and it is neither checked nor part of a JSON Schema. Tools that walk through a model can see it: Atscript UI uses [such fields](https://ui.atscript.dev/forms/field-types#fields-without-data) for buttons and texts in a form. You will hardly need it otherwise.
 
 ## Common mistakes
 

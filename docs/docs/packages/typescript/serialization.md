@@ -1,6 +1,6 @@
 # Send Types to a Client
 
-A server can send a model to the browser as JSON. The browser turns it back into a type, with validator, labels and rules, and does not need the `.as` file. This is how one general form or table can show any model that the server knows.
+A server can send a model to the browser as JSON. The browser turns it back into a type, with validator, labels and rules, and does not need the `.as` file. This is how one general form or table can show any model that the server knows. Atscript DB does it for every table that it serves: see [its `/meta` answer](https://db.atscript.dev/http/meta).
 
 ```atscript
 // src/order.as
@@ -123,7 +123,7 @@ A value of `undefined` removes the annotation. The model itself does not change.
 
 ## Send the types that a field refers to
 
-`customerId: Customer.id` is a text, but the model also knows that it refers to `Customer`. A client can use this, for example to offer a list of customers. It is not sent unless you set `refDepth`:
+`customerId: Customer.id` is a text, but the model also knows that it refers to `Customer`. A client can use this, for example to offer a list of customers, as the [pickers of Atscript UI](https://ui.atscript.dev/forms/references) do. It is not sent unless you set `refDepth`:
 
 | `refDepth` | For `customerId`, the client gets |
 |---|---|
@@ -154,5 +154,5 @@ If the argument of an annotation is a type, the client gets the name of that typ
 ## Next steps
 
 - [Translate Texts](/packages/typescript/i18n): send labels in the language of the user
-- [Atscript UI](https://ui.atscript.dev): forms and tables that work with such types
+- [Atscript UI](https://ui.atscript.dev/guide/what): forms and tables that work with such types
 - [Served Types Specification](/plugin-development/served-types-spec): the JSON format in detail, for clients in other languages

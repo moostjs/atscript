@@ -46,7 +46,7 @@ The generated types call the fields `decimal` and `long`. Both are strings: you 
 const wrong: Order = { id: 1, total: 19.99 } // Type 'number' is not assignable to type 'long'
 ```
 
-[Atscript DB](https://db.atscript.dev) can tell them from a plain `string`: its typed queries let you sum a `decimal` or a `long`, but not a `string`.
+[Atscript DB](https://db.atscript.dev/api/exact-numbers#totals) can tell them from a plain `string`: its typed queries let you sum a `decimal` or a `long`, but not a `string`.
 
 You need no import for the two names. Every generated `.d.ts` file brings them along as global types.
 
@@ -72,7 +72,7 @@ const next = BigInt(order.id) + 1n
 const isNewer = BigInt(order.id) > BigInt('9007199254740000')
 ```
 
-For a `decimal`, use a library for decimal numbers. Do not use `Number(order.id)`: it rounds.
+For a `decimal`, use a library for decimal numbers. Do not use `Number(order.id)`: it rounds. If you only compare, and have Atscript DB in your project, its [`compareExact()`](https://db.atscript.dev/api/exact-numbers#exact-helpers) takes both types.
 
 ## Together with `number`
 

@@ -33,9 +33,13 @@ bun add -D @atscript/core
 | Package | What it does |
 |---|---|
 | `@atscript/typescript` | the output for TypeScript, the compiler `asc`, and the code that your app uses at runtime |
-| `@atscript/core` | reads `.as` files; needed only while you develop and build |
+| `@atscript/core` | reads `.as` files. The generated code does not need it, so it is a dev dependency. See the exception below |
 | [`unplugin-atscript`](/packages/typescript/build-setup) | lets Vite, webpack, Rollup, esbuild and other bundlers import `.as` files |
-| [`@atscript/moost-validator`](/packages/moost-validator/) | checks the requests of a [Moost](https://moost.org) app |
+| [`@atscript/moost-validator`](/packages/moost-validator/) | checks the requests of a [Moost](https://moost.org/moost/what) app |
+
+::: warning When `@atscript/core` is needed at runtime
+[Atscript DB](https://db.atscript.dev/guide/setup) and `@atscript/moost-wf` of [Atscript UI](https://ui.atscript.dev/api/moost-wf) load a small part of it, and so does your own code if it imports from `@atscript/typescript` instead of `@atscript/typescript/utils`. Install it without `-D` then. Otherwise it is missing in production, and the app stops with `Cannot find package '@atscript/core'`.
+:::
 
 Then create an [`atscript.config.js`](/packages/typescript/configuration). If you use a bundler, [set it up](/packages/typescript/build-setup) too.
 

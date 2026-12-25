@@ -29,15 +29,15 @@ For one controller or handler, use the decorator `@UseValidationErrorTransform()
 
 - `message` is the first error, with its path.
 - `errors` has all errors, at most 10 unless you set `errorLimit`. The fields are explained in [Errors and Messages](/packages/typescript/validation-errors#what-an-error-contains).
-- The [database controllers](https://db.atscript.dev) of `@atscript/moost-db` answer in the same form.
+- The database controllers of `@atscript/moost-db` [answer in the same form](https://db.atscript.dev/http/errors).
 
-With translations registered in Moost, all messages are in the language of the request; `code` and `params` stay the same. See [Translations](https://moost.org/moost/i18n).
+With translations registered in Moost, all messages are in the language of the request; `code` and `params` stay the same. See [Error messages](https://moost.org/moost/i18n#error-messages) in the Moost docs.
 
 The transform also catches a `ValidatorError` from your own code, for example from `Order.validator().validate(data)` in a service.
 
 ## Your own form of the answer
 
-Use an interceptor of your own instead of `validationErrorTransform()`:
+Use an [interceptor of your own](https://moost.org/moost/interceptor-hooks#give-all-errors-one-format) instead of `validationErrorTransform()`:
 
 ```ts
 // src/validation-errors.ts
@@ -77,4 +77,4 @@ A request with a wrong `customer` now gets status 422 and `"fields": [{ "path": 
 ## Next steps
 
 - [Errors and Messages](/packages/typescript/validation-errors): your own texts in the model
-- [Interceptors](https://moost.org/moost/interceptors) on moost.org
+- [Interceptors](https://moost.org/moost/interceptors) on moost.org: what they are, and in which order they run

@@ -70,7 +70,7 @@ All of them are a `number` in TypeScript.
 | `number.timestamp.created` | whole numbers | `@db.default.now` |
 | `number.timestamp.updated` | whole numbers | `@db.default.now` and `@db.onUpdate.now` |
 
-A timestamp may count seconds or milliseconds; that is up to you. The `@db.*` annotations are for a database layer such as [Atscript DB](https://db.atscript.dev/api/defaults), which fills these fields in. The validator does not use them.
+The validator does not know whether a timestamp counts seconds or milliseconds. Use milliseconds with [Atscript DB](https://db.atscript.dev/api/filter-values) and [Atscript UI](https://ui.atscript.dev/forms/field-types#single-values), which read it like that. The `@db.*` annotations are for a database layer such as [Atscript DB](https://db.atscript.dev/api/defaults), which fills these fields in. The validator does not use them.
 
 ## Booleans {#booleans}
 

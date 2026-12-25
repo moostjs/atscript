@@ -75,7 +75,7 @@ An `interface` becomes a class, so that `Product` is a type and an object at onc
 | `Customer.address`, anything else | `TAtscriptField<Customer, "address">`. This is `Customer['address']`, but it also works through `null` and [unions](/packages/typescript/merge-rules#type-paths) |
 | a type that your file does not import, but gets through a parent | `import("./tables.as").Status` |
 
-With [Atscript DB](https://db.atscript.dev), a table gets more members, such as `__flat` and `__pk`. They exist only for TypeScript: see [What the Generated Class Tells TypeScript](https://db.atscript.dev/api/tables#generated-class).
+With Atscript DB, a table gets more members, such as `__flat` and `__pk`. They exist only for TypeScript: see [Types of a Table](https://db.atscript.dev/api/generated-types#generated-class).
 
 ::: warning TypeScript also finds types without `export`
 If a model file does not export a type, TypeScript may still let you import it: in a `.d.ts` file, it counts every declaration as exported. When the program runs, the import is missing. So if an import from an `.as` file is `undefined`, or your bundler does not find it, look for a missing `export` in the model.

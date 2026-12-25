@@ -96,7 +96,7 @@ export interface Settings {
 
 - **A value for a whole object or list is taken as it is.** Defaults of the fields inside it are then not used.
 - **A value that breaks a rule of the field is ignored without a message**, and the field gets its empty value; an object is then made from the defaults of its fields. So `@meta.default 'x'` on a field with `@expect.minLength 3` has no effect. If a default does not arrive, check this first.
-- **A default is never filled in during validation.** It is only used by this function, and by tools that call it, such as forms.
+- **A default is never filled in during validation.** It is only used by this function, and by tools that call it, such as the [forms of Atscript UI](https://ui.atscript.dev/forms/hello-world#start-values).
 
 ## Your own values
 

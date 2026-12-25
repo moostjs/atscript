@@ -2,7 +2,7 @@
 
 If the built-in annotations cannot say what you need, define your own. You do it once in `atscript.config.js`. Then the compiler checks every use, the editor completes it, and your code can read the value.
 
-Here, a table in an admin page needs to know which columns to hide and how wide they are:
+Here, a table in an admin page needs to know which columns to hide and how wide they are. (The tables of Atscript UI [have such annotations already](https://ui.atscript.dev/tables/annotations).)
 
 ```js
 // atscript.config.js

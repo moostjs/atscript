@@ -121,7 +121,7 @@ Set each annotation in one file only. If two blocks set the same one, a [fixed o
 
 ## Generated types {#enriching-generated-types}
 
-A generated `.as` file is written again each time, so your labels belong in a file of your own:
+A generated `.as` file is written again each time, such as the models that [Atscript OData](https://odata.atscript.dev/guide/generating-models#enrich-the-generated-types) makes from a service. So your labels belong in a file of your own:
 
 ```atscript
 // src/catalog.labels.as

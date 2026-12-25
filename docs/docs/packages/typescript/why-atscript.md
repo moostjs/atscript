@@ -12,7 +12,7 @@ export interface Customer {
 }
 ```
 
-The type, the check and the label come from these lines. If you use [Atscript DB](https://db.atscript.dev) and [Atscript UI](https://ui.atscript.dev), the column and the input do too.
+The type, the check and the label come from these lines. If you use [Atscript DB](https://db.atscript.dev/guide/what) and [Atscript UI](https://ui.atscript.dev/guide/what), the column and the input do too.
 
 ## What is different
 

@@ -167,7 +167,7 @@ Some annotations hold JavaScript as text. It is valid JSON and is sent unchanged
 | `actions[].disabled` in a `/meta` response | Which rows an action is not for, `(rows) => (boolean \| string)[]` | Use the `$actions` and `$disabledReasons` of each row |
 | `rule` of a password policy that `@aooth/user` sends to a login form | `(v) => …` | Skip it: the server checks every policy |
 
-The `ui.*` annotations belong to [Atscript UI](https://ui.atscript.dev), the last row to [Aooth](https://aooth.moost.org).
+The `ui.*` annotations belong to [Atscript UI](https://ui.atscript.dev/forms/dynamic-fields), the last row to [Aooth](https://aooth.moost.org/user/policy#transferable-policies).
 
 ## Next steps
 

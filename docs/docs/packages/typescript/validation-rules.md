@@ -103,7 +103,7 @@ If the field may be missing:
 | `name: string \| null` | error | passes | error |
 | `name?: string \| null` | passes | passes | error |
 
-The first row matters for forms: if a form sends `null` for an input that was cleared, leave the field out instead, or allow `null` in the model.
+The first row matters for forms: if a form sends `null` for an input that was cleared, leave the field out instead, or allow `null` in the model. The forms of Atscript UI [refuse to clear such a field](https://ui.atscript.dev/forms/optional-fields#optional-and-required).
 
 ::: warning `@meta.required` stays where you write it
 On a named type (`@meta.required` above `type Name = string`) it does not reach the fields that use the type. Make the type a `string.required` instead, or put the annotation on the field. A field that takes its type from another field (`ownerName: User.name`) does not get it either. See [Annotations](/packages/typescript/annotations#not-passed-on).
@@ -151,7 +151,7 @@ Two items are the same if
 
 The error is at the second of the two: `lines.1`. Only the first repeated item is reported.
 
-`@expect.array.key` alone checks nothing.
+`@expect.array.key` alone checks nothing. Atscript DB also uses these fields to find [the item that a patch changes](https://db.atscript.dev/api/array-patches#keyed-object-arrays).
 
 ## Number of keys
 

@@ -41,7 +41,7 @@ Order.type.props.get('quantity')?.metadata.get('meta.label') // 'Quantity'
 | `@expect.pattern '^[A-Z]{3}$'` | a regular expression that a text must match |
 | `@normalize.trim` | removes spaces around a text when you [clean the input](/packages/typescript/clean-input) |
 
-All others are in the [Annotations Reference](/packages/typescript/annotations-reference), and what each rule accepts is in [Validation Rules](/packages/typescript/validation-rules). Annotations with `@db.` and `@ui.` come with [Atscript DB](https://db.atscript.dev) and [Atscript UI](https://ui.atscript.dev).
+All others are in the [Annotations Reference](/packages/typescript/annotations-reference), and what each rule accepts is in [Validation Rules](/packages/typescript/validation-rules). Annotations with `@db.` come with [Atscript DB](https://db.atscript.dev/adapters/annotations), those with `@ui.` with Atscript UI, for [forms](https://ui.atscript.dev/forms/annotations) and [tables](https://ui.atscript.dev/tables/annotations).
 
 Many rules need no annotation, because a [semantic type](/packages/typescript/primitives) has them already: `string.email`, `number.int.positive`.
 

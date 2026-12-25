@@ -44,7 +44,7 @@ Import the model inside the test, with `await import()`. An `import` at the top 
 | `rootDir` | required | the folder with the models, as an absolute path |
 | `entries` | none | only these files, for example `['order.as']`. If you set it, `include` is not used |
 | `include` | `['**/*.as']` | patterns for the files to compile |
-| `plugins` | `[]` | more plugins, for example `dbPlugin()` from `@atscript/db/plugin`. The TypeScript plugin is always there, so do not add it |
+| `plugins` | `[]` | more plugins, for example `dbPlugin()` of [Atscript DB](https://db.atscript.dev/guide/setup), from `@atscript/db/plugin`. The TypeScript plugin is always there, so do not add it |
 | `tsPluginOptions` | none | the [options of the TypeScript plugin](/packages/typescript/plugin-options), for example `{ jsonSchema: 'lazy' }` |
 | `formats` | `['js', 'dts']` | what to write |
 
