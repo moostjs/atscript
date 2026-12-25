@@ -164,7 +164,7 @@ Every built-in error has one of these codes. `{…}` in the text is filled from 
 | `IPV4` | `Invalid IPv4 address.` | |
 | `IPV6` | `Invalid IPv6 address.` | |
 | `IP` | `Invalid IP address.` | |
-| `NEVER` | `This type is impossible, must be an internal problem` | |
+| `NEVER` | `No value is allowed here` | |
 | `CUSTOM` | the text of your [plugin](/packages/typescript/validator-plugins#report-your-own-error) | |
 
 For `null`, the `actual` of the codes that start with `TYPE` is `'object'`, but the text says `got null`.

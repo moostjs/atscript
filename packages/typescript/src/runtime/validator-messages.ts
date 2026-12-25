@@ -36,7 +36,7 @@ export const VALIDATOR_MESSAGES = Object.freeze({
     'Invalid long: "{value}" (an integer from -9223372036854775808 to 9223372036854775807, ' +
     'no "+" or leading zeros)',
   /** A `never` type. */
-  NEVER: 'This type is impossible, must be an internal problem',
+  NEVER: 'No value is allowed here',
   /** Not the literal value. `{ expected, actual }`: the literal, the value as text. */
   LITERAL: 'Expected {expected}, got {actual}',
   /** No union branch matches. `{ expected }`: the branch kinds (`[string(0)], [number(1)]`). */

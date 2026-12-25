@@ -22,7 +22,7 @@ exports[`validator error codes > the code → template table 1`] = `
   "MIN_ITEMS": "Expected minimum length of {min} items, got {actual} items",
   "MIN_KEYS": "Expected at least {min} properties, got {actual}",
   "MIN_LENGTH": "Expected minimum length of {min} characters, got {actual} characters",
-  "NEVER": "This type is impossible, must be an internal problem",
+  "NEVER": "No value is allowed here",
   "NOT_FINITE": "Expected finite number, got {actual}",
   "PATTERN": "Value is expected to match pattern "{pattern}"",
   "PHONE": "Invalid phone number format.",
