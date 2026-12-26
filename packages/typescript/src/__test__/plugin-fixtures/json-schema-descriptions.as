@@ -51,3 +51,47 @@ export interface Answers {
 
     second: Json
 }
+
+@meta.description 'An animal.'
+@app.ask 'Ask for the name first.'
+export interface Pet {
+    name: string
+}
+
+@app.ask 'One visit per call.'
+export interface Visit {
+    @app.ask 'The animal that is ill.'
+    ill: Pet
+
+    @app.ask 'The animal that came along.'
+    other: Pet
+
+    third: Pet
+
+    @app.ask 'Only if the owner says so.'
+    maybe?: Pet
+
+    pets: Pet[]
+
+    @meta.description 'Why they came.'
+    @app.ask 'Use the words of the owner.'
+    @ui.literalLabel 'check', 'Check', 'Nothing is wrong.'
+    reason: 'check' | 'ill'
+
+    @app.ask 'In kilograms.'
+    weight?: number
+
+    plain: string
+}
+
+export interface Questions {
+    @app.ask 'The first answer.'
+    first: Json
+
+    second: Json
+
+    @app.ask 'The first box.'
+    box: Shapes.box
+
+    other: Shapes.box
+}

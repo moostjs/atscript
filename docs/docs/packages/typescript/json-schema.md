@@ -50,6 +50,7 @@ export const schema = buildJsonSchema(Product)
 |---|---|---|
 | `closed` | `false` | with `true`, every object gets `additionalProperties: false`, so unknown keys are refused. This is what the validator does by default |
 | `annotations` | `true` | `@meta.label` becomes `title`, `@meta.description` becomes `description`, with a line for each [described value](/packages/typescript/json-schema-reference#described-values) |
+| `describe` | none | a function that adds a text of your own to a `description`: see [Texts only for the model](/packages/typescript/json-schema-llm#describe) |
 | `enums` | `true` | a union of literals becomes one `enum`. With `false` it is an `anyOf` with a `const` for each |
 | `strict` | none | a schema for a language model: see [Schemas for LLM Tools](/packages/typescript/json-schema-llm) |
 

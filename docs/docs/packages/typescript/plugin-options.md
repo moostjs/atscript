@@ -49,7 +49,7 @@ The options that `toJsonSchema()` uses, in all modes:
 ts({ jsonSchema: 'bundle', jsonSchemaOptions: { closed: true } })
 ```
 
-They are the [options of `buildJsonSchema()`](/packages/typescript/json-schema#options), without `strict`: [schemas for language models](/packages/typescript/json-schema-llm) are always made with the function.
+They are the [options of `buildJsonSchema()`](/packages/typescript/json-schema#options), without `strict` and `describe`: [schemas for language models](/packages/typescript/json-schema-llm) are always made with the function.
 
 ## `exampleData`
 

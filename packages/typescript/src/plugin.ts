@@ -28,7 +28,7 @@ export interface TTsPluginOptions {
    * `title` from `@meta.description` / `@meta.label`, default `true`), `enums` (a union of
    * literals as `enum`, default `true`).
    */
-  jsonSchemaOptions?: Omit<TJsonSchemaOptions, 'strict'>
+  jsonSchemaOptions?: Omit<TJsonSchemaOptions, 'strict' | 'describe'>
 
   /**
    * Example data support:

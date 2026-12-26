@@ -42,6 +42,61 @@ export const anthropicTool = {
 
 `@meta.description` matters here: the model reads it to understand what belongs in a field. For a union of literals, you can also [describe each value](/packages/typescript/json-schema-reference#described-values).
 
+## Texts only for the model {#describe}
+
+`@meta.description` is also shown to people, for example in a form. For a hint that only the language model should read, [declare an annotation of your own](/packages/typescript/custom-annotations):
+
+```ts
+// atscript.config.ts
+import { AnnotationSpec, defineConfig } from '@atscript/core'
+import ts from '@atscript/typescript'
+
+export default defineConfig({
+  plugins: [ts()],
+  annotations: {
+    shop: {
+      ask: new AnnotationSpec({
+        description: 'A hint for the language model',
+        argument: { name: 'text', type: 'string' },
+      }),
+    },
+  },
+})
+```
+
+```atscript
+// src/return.as
+export interface Return {
+    @meta.description 'Why the customer sends it back'
+    @shop.ask 'Use the words of the customer.'
+    reason: string
+
+    @shop.ask 'Ask for it if you do not know it. Never guess.'
+    orderId: string
+}
+```
+
+The option `describe` puts it into the schema. The function gets a type and returns its text, or `undefined`:
+
+```ts
+// src/return-tool.ts
+import { ANTHROPIC_STRICT, buildJsonSchema } from '@atscript/typescript/utils'
+import { Return } from './return.as'
+
+export const schema = buildJsonSchema(Return, {
+  strict: ANTHROPIC_STRICT,
+  describe: type => type.metadata.get('shop.ask'),
+})
+
+schema.properties.reason.description
+// 'Why the customer sends it back\nUse the words of the customer.'
+```
+
+- The text is a line of its own, after `@meta.description` and before the [described values](/packages/typescript/json-schema-reference#described-values). With `annotations: false` it stands alone.
+- The function is called for the model itself, for each field, and for each type inside a list or a union.
+- `metadata` has the annotations of the field together with those of its type, and the field wins. So two fields of the same type can have different texts.
+- TypeScript knows the type of `shop.ask` from the file `atscript.d.ts`. Run `npx asc -f dts` after you have declared it.
+
 ## Check the answer
 
 A strict schema cannot contain all your rules. So always validate what comes back:

@@ -37,6 +37,13 @@ export interface TJsonSchemaOptions {
    */
   annotations?: boolean
   /**
+   * A text of the app for the `description`, for example from an annotation of its own:
+   * `describe: type => type.metadata.get('app.ask')`. Called for the type itself, each field and
+   * each type inside a list or a union. The text is a line after `@meta.description` and before
+   * the lines of the values, also with `annotations: false`. Runtime only (not a plugin option).
+   */
+  describe?: (type: TAtscriptAnnotatedType) => string | undefined
+  /**
    * A union of literals (`'a' | 'b'`, also with `null`) → `{ type, enum }` instead of an
    * `anyOf` of `const` schemas. *(default: `true`)*
    */
@@ -94,6 +101,23 @@ export function buildJsonSchema(
   const closed = opts?.closed === true
   const annotations = opts?.annotations !== false
   const enums = opts?.enums !== false
+  const describe = opts?.describe
+  /**
+   * Writes the title and description of `def` onto `schema`, but not what `except` has too.
+   */
+  const applyNotes = (
+    schema: TJsonSchema,
+    def: TAtscriptAnnotatedType,
+    except?: TAtscriptAnnotatedType
+  ): void => {
+    const notes = notesOf(def, annotations, describe)
+    const known = except && notesOf(except, annotations, describe)
+    for (const [, keyword] of ANNOTATION_KEYWORDS) {
+      if (notes[keyword] !== undefined && notes[keyword] !== known?.[keyword]) {
+        schema[keyword] = notes[keyword]
+      }
+    }
+  }
   /**
    * `$defs` entries by type def (identity): named objects (always extracted) and types found
    * recursive (`type Json = string | Json[]`), with the name each asks for (its id). Names are
@@ -157,9 +181,7 @@ export function buildJsonSchema(
     keyCounts = false
   ): TJsonSchema => {
     const extra: TJsonSchema = {}
-    if (annotations) {
-      applyAnnotationKeywords(extra, def.metadata, own?.metadata)
-    }
+    applyNotes(extra, def, own)
     if (keyCounts) {
       applyKeyCounts(extra, def.metadata)
     }
@@ -264,14 +286,14 @@ export function buildJsonSchema(
     if (def.id && typeDef.kind === 'object' && !atRoot) {
       // (a use without a known declaration — no `ref`, e.g. of a deserialized type — keeps a
       // title / description that other uses do not have: it is the field's, not the type's)
-      const own = annotations ? ownOf(def) : undefined
+      const own = annotations || describe ? ownOf(def) : undefined
       if (!defs.has(typeDef)) {
         reserve(typeDef, def.id, true)
         const outer = building
         building = new Map()
         const entry = (yield buildObject(def)) as TJsonSchema
         if (own) {
-          applyAnnotationKeywords(entry, own.metadata)
+          applyNotes(entry, own)
         }
         defs.get(typeDef)!.schema = entry
         building = outer
@@ -322,12 +344,12 @@ export function buildJsonSchema(
     const own = ownOf(def)
     const same = def === own || sameConstraints(def, own)
     const entry = same ? { ...schema } : ((yield buildDef(own)) as TJsonSchema)
-    if (same && annotations) {
+    if (same) {
       // (this use's notes stay beside its reference)
       for (const [, keyword] of ANNOTATION_KEYWORDS) {
         delete entry[keyword]
       }
-      applyAnnotationKeywords(entry, own.metadata)
+      applyNotes(entry, own)
     }
     defs.get(typeDef)!.schema = entry
     return def === type || !same ? schema : useOf(ref(typeDef), def, own)
@@ -347,9 +369,7 @@ export function buildJsonSchema(
   /** The schema of `def`'s own type (see {@link build}), with its title / description. */
   function* buildDef(def: TAtscriptAnnotatedType): TWalk<TJsonSchema> {
     const schema = (yield buildBody(def)) as TJsonSchema
-    if (annotations) {
-      applyAnnotationKeywords(schema, def.metadata)
-    }
+    applyNotes(schema, def)
     return schema
   }
 
@@ -814,26 +834,25 @@ function applyKeyCounts(schema: TJsonSchema, meta: TMetadata): void {
 }
 
 /**
- * `@meta.label` → `title`, `@meta.description` and the lines of {@link literalLines} →
- * `description` (see `annotations`), but not what `except` has too.
+ * The title and description of a type: `@meta.label`, and `@meta.description`, the text of
+ * `describe` and the lines of {@link literalLines} below each other.
  */
-function applyAnnotationKeywords(schema: TJsonSchema, meta: TMetadata, except?: TMetadata): void {
-  if (metaEmpty(meta)) {
-    return
+function notesOf(
+  def: TAtscriptAnnotatedType,
+  annotations: boolean,
+  describe: TJsonSchemaOptions['describe']
+): { title?: string; description?: string } {
+  const text = describe?.(def)
+  if (!annotations || metaEmpty(def.metadata)) {
+    return { description: text || undefined }
   }
-  for (const [key, keyword] of ANNOTATION_KEYWORDS) {
-    const value = noteOf(meta, key)
-    if (value !== undefined && value !== (except && noteOf(except, key))) {
-      schema[keyword] = value
-    }
+  const description = def.metadata.get('meta.description')
+  const lines = [text, ...literalLines(def.metadata)].filter(Boolean)
+  return {
+    title: def.metadata.get('meta.label'),
+    description:
+      lines.length > 0 ? [description, ...lines].filter(Boolean).join('\n') : description,
   }
-}
-
-/** The text of an annotation keyword (see {@link applyAnnotationKeywords}). */
-function noteOf(meta: TMetadata, key: (typeof ANNOTATION_KEYWORDS)[number][0]) {
-  const value = meta.get(key)
-  const lines = key === 'meta.description' ? literalLines(meta) : []
-  return lines.length > 0 ? [value, ...lines].filter(Boolean).join('\n') : value
 }
 
 /**
