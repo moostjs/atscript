@@ -62,9 +62,41 @@ await http.listen(3000)
 - It checks only arguments whose type comes from an `.as` file. All others pass unchecked.
 - An argument with `@Optional()` is not checked when it is missing or `null`. Any other value is, also the empty text of `?email=`.
 - An argument that its decorator has checked already is left alone, for example `@WfInput()` in a [workflow step](https://ui.atscript.dev/workflows/form-input#ask-for-a-form). A [decorator of your own](https://moost.org/moost/custom-decorators#write-and-read-a-setting) says so with `getMoostMate().decorate('validated', true)`.
-- [Pipes](https://moost.org/moost/pipes/) add up. `@UseValidatorPipe({ partial: true })` does not switch off a `validatorPipe()` of the whole app: both check the value.
+- [Pipes](https://moost.org/moost/pipes/) add up. `@UseValidatorPipe({ partial: true })` does not switch off a `validatorPipe()` of the whole app: both check the value. For options of one argument, use [`@ValidateWith()`](#validate-with).
 - Without `validationErrorTransform()`, the client gets a 500 for wrong data.
 - The package needs `@moostjs/event-http` even in an app without HTTP. There, use only the pipes.
+
+## Other options for one argument {#validate-with}
+
+A request that changes something sends only the fields that change. The rules are those of the model, but every field may be missing. `@ValidateWith(options)` says so for one argument:
+
+```ts
+// src/orders.controller.ts
+import { ValidateWith } from '@atscript/moost-validator'
+import { Body, Param, Patch, Post } from '@moostjs/event-http'
+import { Controller } from 'moost'
+import { CreateOrder } from './create-order.as'
+
+@Controller('orders')
+export class OrdersController {
+  @Post('')
+  create(@Body() order: CreateOrder) {
+    return { created: order.product }
+  }
+
+  @Patch(':id')
+  change(@Param('id') id: string, @Body() @ValidateWith({ partial: true }) change: CreateOrder) {
+    return { id, changed: Object.keys(change) }
+  }
+}
+```
+
+`PATCH /orders/7` with `{ "quantity": 3 }` now passes. `{ "quantity": 0 }` is still refused, and so is `POST /orders` without a `product`.
+
+- It takes all [options of the validator](/packages/typescript/validation-reference#options). `partial: 'deep'` also lets fields of nested objects be missing.
+- Your options replace those of the pipe as a whole. If the app uses `validatorPipe({ unknownProps: 'strip' })`, write `@ValidateWith({ partial: true, unknownProps: 'strip' })` to keep both.
+- Every `validatorPipe()` that checks the argument uses them. Without such a pipe, nothing is checked.
+- Keep the model as the type of the argument. With `Partial<CreateOrder>` nothing is checked, because this type does not exist at runtime. So TypeScript does not warn you that a field of `change` may be missing: check it before you use it.
 
 ## A type for a single value
 

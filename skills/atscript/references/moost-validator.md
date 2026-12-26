@@ -81,6 +81,7 @@ app.controllers(DeployController).start()
 ## Per-handler decorators
 
 - `@UseValidatorPipe(opts?)` — apply `validatorPipe(opts)` to a controller / method / param.
+- `@ValidateWith(opts)` — options for ONE param, in place of the pipe's ([below](#options-for-one-param-validatewith)).
 - `@UseValidationErrorTransform()` — apply the error interceptor to a single handler.
 
 ```ts
@@ -113,7 +114,21 @@ validatorPipe({
 })
 ```
 
-Pipes add up: `@UseValidatorPipe({ partial: true })` does NOT relax a global `validatorPipe()` — both check the value. Different options per handler → no global validator pipe there.
+Pipes add up: `@UseValidatorPipe({ partial: true })` does NOT relax a global `validatorPipe()` — both check the value. Options for one param → `@ValidateWith`.
+
+## Options for one param (`@ValidateWith`)
+
+```ts
+import { ValidateWith } from '@atscript/moost-validator'
+
+@Patch(':id')
+change(@Param('id') id: string, @Body() @ValidateWith({ partial: true }) change: Partner) {}
+```
+
+- The param's options REPLACE the options of every `validatorPipe` that checks it (global, controller, handler) as a whole — no merge: global `{ unknownProps: 'strip' }` + partial → `@ValidateWith({ partial: true, unknownProps: 'strip' })`. Normalizers use them too.
+- Checks nothing by itself: needs a `validatorPipe` somewhere. Decorator order is free. Other params and handlers of the same type keep the pipe's options.
+- Type the param with the model, not `Partial<Model>` (erased at runtime → not validated); treat fields as possibly missing in the handler.
+- Metadata: `validateWith` on the param (type `TValidateWithMeta`).
 
 ## Error shape
 

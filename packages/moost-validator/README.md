@@ -41,6 +41,7 @@ Any handler parameter typed with an Atscript-compiled class is now automatically
 
 - **Automatic validation** — runs during the `VALIDATE` pipeline stage before business logic
 - **Composable** — apply globally or per-controller/handler via `@UseValidatorPipe()`
+- **Options for one parameter** — `@Body() @ValidateWith({ partial: true }) change: Partner`
 - **Clean error responses** — interceptor converts `ValidatorError` to `HttpError(400)`
 - **Validator options** — `partial`, `unknownProps`, `errorLimit`, `plugins`
 - **Zero runtime dependencies** — everything via peer deps

@@ -5,7 +5,13 @@ import {
   type TAtscriptAnnotatedType,
   type Validator,
 } from '@atscript/typescript/utils'
-import { definePipeFn, Pipe, TPipePriority } from 'moost'
+import { definePipeFn, getMoostMate, Pipe, type TEmpty, TPipePriority } from 'moost'
+
+/** What {@link ValidateWith} writes into the metadata of a parameter. */
+export interface TValidateWithMeta {
+  /** The options that {@link validatorPipe} uses for this parameter in place of its own. */
+  validateWith?: Partial<TValidatorOptions>
+}
 
 /**
  * **validatorPipe** ─ Creates a Moost *pipe* that runs atscript validation on
@@ -22,6 +28,8 @@ import { definePipeFn, Pipe, TPipePriority } from 'moost'
  * A parameter whose metadata has `validated: true` is left alone: a decorator that
  * resolves and checks the value itself sets it with
  * `getMoostMate().decorate('validated', true)`.
+ *
+ * A parameter with {@link ValidateWith} is cleaned and checked with the options given there.
  *
  * The pipe is registered at {@link TPipePriority.VALIDATE}, ensuring it fires
  * before any transformation pipes and long before business logic executes.
@@ -42,11 +50,14 @@ import { definePipeFn, Pipe, TPipePriority } from 'moost'
  * ```
  */
 export const validatorPipe = (opts?: Partial<TValidatorOptions>) => {
-  // One Validator per type for this pipe's options. `validate()` is synchronous and
-  // resets all per-call state (a fresh `errors` array each call), so a cached instance
-  // is safe to reuse across requests.
-  const validators = new WeakMap<TAtscriptAnnotatedType, Validator>()
-  return definePipeFn<any>((value, metas) => {
+  // One Validator per type and options (the pipe's, or those of `@ValidateWith`: one object
+  // per use). `validate()` is synchronous and resets all per-call state (a fresh `errors`
+  // array each call), so a cached instance is safe to reuse across requests.
+  const validators = new WeakMap<
+    TAtscriptAnnotatedType,
+    Map<Partial<TValidatorOptions> | undefined, Validator>
+  >()
+  return definePipeFn<TValidateWithMeta>((value, metas) => {
     if (metas?.targetMeta?.optional && (value === undefined || value === null)) {
       return value
     }
@@ -56,12 +67,18 @@ export const validatorPipe = (opts?: Partial<TValidatorOptions>) => {
     }
     const type = metas?.targetMeta?.type
     if (isAnnotatedType(type) && typeof type.validator === 'function') {
-      let validator = validators.get(type)
-      if (!validator) {
-        validator = type.validator(opts)
-        validators.set(type, validator)
+      const options = metas.targetMeta?.validateWith ?? opts
+      let byOptions = validators.get(type)
+      if (!byOptions) {
+        byOptions = new Map()
+        validators.set(type, byOptions)
       }
-      const normalized = normalizeForType(type, value, opts)
+      let validator = byOptions.get(options)
+      if (!validator) {
+        validator = type.validator(options)
+        byOptions.set(options, validator)
+      }
+      const normalized = normalizeForType(type, value, options)
       validator.validate(normalized)
       return normalized
     }
@@ -84,3 +101,22 @@ export const validatorPipe = (opts?: Partial<TValidatorOptions>) => {
  * ```
  */
 export const UseValidatorPipe = (opts?: Partial<TValidatorOptions>) => Pipe(validatorPipe(opts))
+
+/**
+ * Gives one parameter validator options of its own: every {@link validatorPipe} that checks
+ * the parameter uses them in place of its options (as a whole, nothing is merged). It does not
+ * check anything by itself: without a `validatorPipe` nothing happens.
+ *
+ * @param opts {@link TValidatorOptions}.
+ *
+ * @example
+ * ```ts
+ * // the rules of Partner, but every field may be missing
+ * ‎@Patch(':id')
+ * change(@Param('id') id: string, @Body() @ValidateWith({ partial: true }) change: Partner) {}
+ * ```
+ */
+export const ValidateWith = (
+  opts: Partial<TValidatorOptions>
+): ParameterDecorator & PropertyDecorator =>
+  getMoostMate<TEmpty, TValidateWithMeta, TValidateWithMeta>().decorate('validateWith', opts)

@@ -137,6 +137,8 @@ validator.validate({ address: { city: 'Rome' } }, true) // false: address.zip is
 
 `true` is only for the fields of the object itself. With `partial: 'deep'`, fields of nested objects may be missing too, so the last example passes. A [function](/packages/typescript/validation-reference#partial) can decide for each object.
 
+In a Moost handler, [`@ValidateWith({ partial: true })`](/packages/moost-validator/#validate-with) does this for one argument.
+
 TypeScript still narrows the data to a full `Order`. Give it the right type yourself: `validator.validate<Partial<Order>>(data, true)`.
 
 ## Check a list or a single value
