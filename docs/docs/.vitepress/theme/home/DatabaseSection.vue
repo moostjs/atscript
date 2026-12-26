@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import mongodb from '../icons/mongodb.svg'
+import mssql from '../icons/mssql.svg'
 import mysql from '../icons/mysql.svg'
 import postgres from '../icons/postgres.svg'
 import sqlite from '../icons/sqlite.svg'
@@ -9,6 +10,7 @@ import BookController from './snippets/controller.md'
 const DATABASES = [
   ['PostgreSQL', postgres, '#336791'],
   ['MySQL', mysql, '#00758f'],
+  ['SQL Server', mssql, '#a4262c'],
   ['SQLite', sqlite, '#0f80cc'],
   ['MongoDB', mongodb, '#0b8a3e'],
 ] as const
