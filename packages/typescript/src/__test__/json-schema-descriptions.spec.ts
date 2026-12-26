@@ -99,3 +99,22 @@ describe('a line per described value (`@ui.literalLabel` with a description)', (
     expect(buildJsonSchema(fromJsonSchema(schema)).properties.kind).toEqual(schema.properties.kind)
   })
 })
+
+describe('a shared definition', () => {
+  // WHY: `$defs` was built from the first use, so its description reached every other use.
+  it('does not have the description of one of its uses', () => {
+    const uses = buildJsonSchema(m.Uses)
+    expect(uses.$defs.first).not.toHaveProperty('description')
+    expect(uses.properties).toEqual({
+      first: { allOf: [{ $ref: '#/$defs/first' }], description: 'The first box.' },
+      second: { $ref: '#/$defs/first' },
+      third: { allOf: [{ $ref: '#/$defs/first' }], description: 'The third box.' },
+    })
+    const answers = buildJsonSchema(m.Answers)
+    expect(answers.$defs.Json).not.toHaveProperty('description')
+    expect(answers.properties).toEqual({
+      first: { allOf: [{ $ref: '#/$defs/Json' }], description: 'The first answer.' },
+      second: { $ref: '#/$defs/Json' },
+    })
+  })
+})

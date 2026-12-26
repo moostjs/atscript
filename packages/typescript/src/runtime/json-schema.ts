@@ -287,6 +287,8 @@ export function buildJsonSchema(
     // once, into $defs.
     const repeated = atRoot ? undefined : shared.get(typeDef)
     if (repeated && repeated.count > 1) {
+      // (the type's own constraints and notes, not those of its first use, where known)
+      repeated.first = ownDef(repeated.first, type) ?? repeated.first
       reserve(typeDef, repeated.key)
       const outer = building
       building = new Map()
@@ -319,7 +321,15 @@ export function buildJsonSchema(
     // this use's constraints differ); the root stays inline (like a named object).
     const own = ownOf(def)
     const same = def === own || sameConstraints(def, own)
-    defs.get(typeDef)!.schema = same ? schema : ((yield buildDef(own)) as TJsonSchema)
+    const entry = same ? { ...schema } : ((yield buildDef(own)) as TJsonSchema)
+    if (same && annotations) {
+      // (this use's notes stay beside its reference)
+      for (const [, keyword] of ANNOTATION_KEYWORDS) {
+        delete entry[keyword]
+      }
+      applyAnnotationKeywords(entry, own.metadata)
+    }
+    defs.get(typeDef)!.schema = entry
     return def === type || !same ? schema : useOf(ref(typeDef), def, own)
   }
 

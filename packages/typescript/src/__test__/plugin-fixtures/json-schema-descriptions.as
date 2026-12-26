@@ -28,3 +28,26 @@ export interface Paper {
     @ui.literalLabel 'true', 'Paid', 'The money is there.'
     paid: boolean
 }
+
+export interface Shapes {
+    box: { width: number }
+}
+
+export interface Uses {
+    @meta.description 'The first box.'
+    first: Shapes.box
+
+    second: Shapes.box
+
+    @meta.description 'The third box.'
+    third: Shapes.box
+}
+
+export type Json = string | Json[]
+
+export interface Answers {
+    @meta.description 'The first answer.'
+    first: Json
+
+    second: Json
+}
