@@ -1,3 +1,10 @@
+## [0.2.63](https://github.com/moostjs/atscript/compare/v0.2.62...v0.2.63) (2026-12-26)
+
+
+### Features
+
+* **typescript:** [@meta](https://github.com/meta).default is the default of the field in the JSON Schema ([fe5d1c5](https://github.com/moostjs/atscript/commit/fe5d1c5c5b690f2df018a2e7aea374aee772f0e9))
+* **typescript:** the types of a table name the fields of its owner (static __owner) ([e65df96](https://github.com/moostjs/atscript/commit/e65df969e722b26611a1ac96fc59d4889caa216b))
 ## [0.2.62](https://github.com/moostjs/atscript/compare/v0.2.61...v0.2.62) (2026-12-26)
 
 
