@@ -59,7 +59,7 @@ To try it, follow the [Quick Start](/packages/typescript/quick-start).
 
 | Project | What it makes of a model |
 |---|---|
-| [Atscript DB](https://db.atscript.dev/guide/what) | tables in SQLite, PostgreSQL, MySQL, SQL Server or MongoDB, and REST endpoints for them |
+| [Atscript DB](https://db.atscript.dev/guide/what) | tables in SQLite, PostgreSQL, MySQL, MariaDB, SQL Server or MongoDB, and REST endpoints for them |
 | [Atscript UI](https://ui.atscript.dev/guide/what) | forms and tables for Vue and React |
 | [Atscript for Java](https://java.atscript.dev/guide/) | Java records, validation and endpoints for Spring Boot |
 | [Atscript OData](https://odata.atscript.dev/guide/) | the other way round: it makes models from an existing OData service |
