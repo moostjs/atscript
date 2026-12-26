@@ -84,7 +84,7 @@ function resolveValue(
  * JSON reading does not fit is tried as the string itself (a `decimal` or `long` field,
  * `decimal | null`).
  */
-function validRawValue(
+export function validRawValue(
   raw: string | number | boolean,
   prop: TAtscriptAnnotatedType
 ): { value: unknown } | undefined {

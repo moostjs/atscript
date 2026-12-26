@@ -33,6 +33,7 @@ Tuples have the form of JSON Schema draft-07. A tool that accepts only draft 202
 |---|---|
 | `@meta.label` | `title` |
 | `@meta.description` | `description` |
+| `@meta.default` | `default`, as a value of the field: `@meta.default '20'` on a `number` gives `"default": 20` |
 | `@ui.literalLabel` with a description | [a line at the end of `description`](#described-values) |
 | `@meta.required`, or `string.required`, on a text | `"minLength": 1` and `"pattern": "\\S"`: at least one character that is not white space |
 | `@meta.required`, or `boolean.required`, on a boolean | `"const": true` |
@@ -44,7 +45,8 @@ Tuples have the form of JSON Schema draft-07. A tool that accepts only draft 202
 | `@expect.array.uniqueItems` | `"uniqueItems": true`, unless the items have [key fields](/packages/typescript/validation-rules) |
 
 - On a field that may be `null`, a rule goes to the member that it belongs to: `@expect.max 10` on `number | null` gives `{ "anyOf": [{ "type": "number", "maximum": 10 }, { "type": "null" }] }`. If this member has a limit of its own, the stricter one is written.
-- Other annotations, such as `@meta.default`, `@meta.example` or `@normalize.trim`, are not in the schema.
+- `default` tells the reader what a field that is left out stands for. [The validator](/packages/typescript/validation) does not fill it in: your code does. A text that is no value of the field is not written.
+- Other annotations, such as `@meta.example` or `@normalize.trim`, are not in the schema.
 
 ## Described values {#described-values}
 

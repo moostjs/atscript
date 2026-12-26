@@ -11,6 +11,7 @@ import {
   type TAtscriptTypeFinal,
   type TAtscriptTypeObject,
 } from './annotated-type'
+import { validRawValue } from './default-value'
 import { detectDiscriminator } from './discriminator'
 import { strictSchema, type TStrictProfile } from './json-schema-strict'
 import { metaEmpty } from './layers'
@@ -33,7 +34,8 @@ export interface TJsonSchemaOptions {
   /**
    * `@meta.description` → `description` and `@meta.label` → `title`, on the schema of the
    * type or field that carries them. The description ends with a line per value that
-   * `@ui.literalLabel` describes. *(default: `true`)*
+   * `@ui.literalLabel` describes. `@meta.default` → `default` of the field.
+   * *(default: `true`)*
    */
   annotations?: boolean
   /**
@@ -187,6 +189,17 @@ export function buildJsonSchema(
     }
     return Object.keys(extra).length > 0 ? { allOf: [schema], ...extra } : schema
   }
+  /** `schema` of the prop `def` with its `@meta.default`, unless that is no value of the prop. */
+  const withDefault = (schema: TJsonSchema, def: TAtscriptAnnotatedType): TJsonSchema => {
+    const raw = def.metadata.get('meta.default')
+    const known = raw === undefined ? undefined : validRawValue(raw, def)
+    if (!known) {
+      return schema
+    }
+    // (beside a reference in an `allOf`, as the notes of `useOf`)
+    const own = refSchemas.has(schema) ? { allOf: [schema] } : schema
+    return Object.assign(own, { default: known.value })
+  }
   /**
    * Non-primitive type defs being built: `true` once re-entered (recursive). A named object
    * starts afresh: recursion through it ends at its `$ref`.
@@ -243,14 +256,14 @@ export function buildJsonSchema(
       if (isPhantomType(val)) {
         continue
       }
-      if (val.optional) {
-        // (`@meta.required` on an optional prop: omitting it is fine, `null` is not)
-        const schema = (yield build(val)) as TJsonSchema
-        properties[key] = val.metadata.get('meta.required') ? schema : nullable(schema)
-      } else {
-        properties[key] = (yield build(val)) as TJsonSchema
+      let schema = (yield build(val)) as TJsonSchema
+      if (!val.optional) {
         required.push(key)
+      } else if (!val.metadata.get('meta.required')) {
+        // (`@meta.required` on an optional prop: omitting it is fine, `null` is not)
+        schema = nullable(schema)
       }
+      properties[key] = annotations ? withDefault(schema, val) : schema
     }
     const schema: TJsonSchema = { type: 'object', properties }
     if (required.length > 0) {

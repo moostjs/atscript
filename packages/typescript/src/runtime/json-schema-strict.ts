@@ -106,6 +106,7 @@ export const ANTHROPIC_STRICT: TStrictProfile = {
     allOf: true,
     pattern: value => simplePattern(value as string),
     format: value => FORMATS.has(value as string) || value === 'uri',
+    default: true,
     minItems: value => value === 0 || value === 1,
   },
   requireAll: false,
@@ -278,6 +279,9 @@ function describe(keyword: string, value: unknown): string {
     }
     case 'maxProperties': {
       return `At most ${count(value, 'property', 'properties')}.`
+    }
+    case 'default': {
+      return `If left out: ${JSON.stringify(value)}.`
     }
     default: {
       return `${keyword}: ${JSON.stringify(value)}.`

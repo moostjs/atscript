@@ -140,6 +140,7 @@ Both presets refuse unknown keys and write unions as `anyOf`. The rest depends o
 | `@expect.pattern` | kept, unless it uses lookaround, backreferences or the flag `m`. For the flag `i`, see [Flags](/packages/typescript/json-schema-reference#flags) | the same, and also without `\b`, `\B`, `\p{…}` and counts above 100 |
 | several patterns on one field | the first is kept | all are kept |
 | `@expect.array.uniqueItems`, `@expect.minKeys`, `@expect.maxKeys` | dropped | dropped |
+| `@meta.default` | in words: `If left out: 20.` | kept |
 | a type that contains itself | works | error |
 
 A dropped rule is added to the description in words, so that the model still knows it. `title` above gets the description `One sentence that says what is wrong`, followed by `At most 120 characters.`
