@@ -1,3 +1,19 @@
+## [0.2.62](https://github.com/moostjs/atscript/compare/v0.2.61...v0.2.62) (2026-12-26)
+
+
+### Bug Fixes
+
+* type errors in core and unplugin; an old ambient declaration no longer hides the exports of the typescript package ([2889c16](https://github.com/moostjs/atscript/commit/2889c16f272850f6a6a31c9846a7a2011b72c579))
+* **typescript:** JSON Schema: a field's description does not reach other uses of its type ([db8d73a](https://github.com/moostjs/atscript/commit/db8d73a5c0445c22c1d3d5b048f1ea1080b33b2d))
+
+
+### Features
+
+* **core:** string.day, a calendar day that exists ([72d9473](https://github.com/moostjs/atscript/commit/72d9473009aea9d32c4500ddca2083fd188252cf))
+* **moost-validator:** @ValidateWith, validator options for one parameter ([8e096b7](https://github.com/moostjs/atscript/commit/8e096b77dcdc79162ddf5e29e127bd20d14d13e2))
+* **moost-validator:** the options of @ValidateWith are added to those of the pipe ([e88280b](https://github.com/moostjs/atscript/commit/e88280b43fc8fd52491a35f6307853bed037939e))
+* **typescript:** buildJsonSchema option describe, a text of the app per type ([e9305f4](https://github.com/moostjs/atscript/commit/e9305f4a209a73b40327f656dfb98befd57e2024))
+* **typescript:** JSON Schema: a line per value that [@ui](https://github.com/ui).literalLabel describes ([2144a0e](https://github.com/moostjs/atscript/commit/2144a0ef268bc7ac012eb5e48ad3e978f2924287))
 ## [0.2.61](https://github.com/moostjs/atscript/compare/v0.2.60...v0.2.61) (2026-12-25)
 
 
