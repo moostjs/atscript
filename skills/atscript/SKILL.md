@@ -23,6 +23,21 @@ description: >-
 
 Language-agnostic. Core ships `@meta.*`, `@expect.*`, `@normalize.*`, `@emit.*`; `@db.*`, `@ui.*`, and custom namespaces come from plugins.
 
+## The idea: what goes where
+
+Everything that is true about a piece of data stands once, in its `.as` model; every layer (table, API, checks, form, list, access rights, AI tool) reads it. Before writing a type, check, label, list of choices, format or schema for a field by hand, ask: does Atscript say this already? If not, why not? Could it?
+
+| To say | Goes into |
+| --- | --- |
+| true about one field, in any app | a built-in annotation or primitive |
+| true about one field, only in this kind of app (tax number, octane rating) | the app's own primitive or annotation in `atscript.config.*` ([annotations.md](references/annotations.md#custom-annotations), [primitives.md](references/primitives.md)); worth it when something reads it |
+| a rule over several fields or rows | code, **on purpose**: `checkWrite` of the DB controller, custom code of the form |
+| a process, approvals | a workflow or a service |
+| the look | the app's components or the stock ones; the logic of forms and tables comes from the model (`atscript-ui`) |
+| a new way into the app | a Moost adapter |
+
+Signs of leaving the model: a label in two files, a TS list that repeats a union, a second type or schema for the same data, `/ 100` on an amount, a form with its own error list, a hand-written form or list "because the design is our own". Something missing: say so to the user, describe what the model should say, and take the smallest workaround in one place.
+
 ## Quick start
 
 ```bash

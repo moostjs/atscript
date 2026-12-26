@@ -19,6 +19,7 @@ export const sidebar: DefaultTheme.SidebarMulti = {
       'Getting Started',
       ts('What is Atscript', 'what'),
       ts('Why Atscript', 'why-atscript'),
+      ts('The Atscript Idea', 'idea'),
       ts('Quick Start', 'quick-start'),
       ts('Core Concepts')
     ),

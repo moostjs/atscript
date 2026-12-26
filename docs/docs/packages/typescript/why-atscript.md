@@ -42,5 +42,6 @@ The page [Atscript, Zod and class-validator](/packages/typescript/validation-com
 
 ## Next steps
 
+- [The Atscript Idea](/packages/typescript/idea): what goes into the model, and what does not
 - [Quick Start](/packages/typescript/quick-start): your first model, in five minutes
 - [Core Concepts](/packages/typescript/): the words that this documentation uses

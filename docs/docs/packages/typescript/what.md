@@ -40,7 +40,7 @@ export const label = Order.type.props.get('customer')?.metadata.get('meta.label'
 
 `Order` is a type and an object at the same time. TypeScript uses the type, and your running code uses the object.
 
-To try it, follow the [Quick Start](/packages/typescript/quick-start).
+To try it, follow the [Quick Start](/packages/typescript/quick-start). What belongs in a model, and what does not, is on one page: [The Atscript Idea](/packages/typescript/idea).
 
 ## What you get from a model
 

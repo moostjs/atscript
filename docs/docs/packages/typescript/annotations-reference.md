@@ -49,6 +49,7 @@ In the tables, an argument in square brackets is optional. The names of the argu
 
 - **They also fit a field that may be `null`**, such as `number | null`. `null` passes. On a union of different types, such as `number | string`, they are an error.
 - **They do not fit `decimal` and `long`**, which are strings.
+- **Each is about one field.** Where to write a rule that compares two: [Rules about several fields](/packages/typescript/validation-rules#rules-about-several-fields).
 - **`@expect.array.key`** needs a field of type `string`, `number` or `long` that is not optional. With several such fields, all of them together identify the item.
 - **`flags` of a pattern**: `i`, `m`, `s`, `u` and `y`, in this order. `g` is allowed but has no effect. For a message without flags, write `''`.
 

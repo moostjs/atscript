@@ -172,6 +172,18 @@ export interface OrderChanges {
 
 A key counts even if its value is `undefined`. The fields of the object are checked too, so their errors come in the same list.
 
+## Rules about several fields
+
+An annotation is about one field. There is none for "the end is not before the start" or "a reason is needed when the state is `rejected`": such a rule is code of your app. Write it where the data arrives:
+
+| Where | Write it in |
+|---|---|
+| a table, over HTTP | `checkWrite` of the controller: [A rule about several fields](https://db.atscript.dev/http/write-rules#cross-field-rule). It sees the whole row, also after a change of one field |
+| a form | `@ui.form.validate`: [Compare two fields](https://ui.atscript.dev/forms/validation#compare-two-fields). It runs in the browser only |
+| anywhere else | a plugin of the validator: [Compare two fields](/packages/typescript/validator-plugins#compare-two-fields) |
+
+When some fields belong to one value only, a [union](/packages/typescript/validation-errors#errors-of-a-union) says it without code: `{ state: 'approved' } | { state: 'rejected', reason: string }`.
+
 ## Order of the checks
 
 A value first needs the right type. Then its rules run, and the first one it breaks is reported. A list that breaks a rule of its own, such as `@expect.maxLength`, is not checked any further: errors inside its items appear only after that is repaired. For a list that may be `null` (`string[] | null`) it is the other way round: first the items, then the rules of the list. The full order, for tools that must give the same result, is in the [Validation Specification](/plugin-development/validation-spec#constraint-annotations).

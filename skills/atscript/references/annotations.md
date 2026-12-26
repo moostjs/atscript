@@ -96,6 +96,8 @@ Validation, translated to JSON Schema. Every `@expect.*` takes an **optional err
 
 `@expect.min` / `@expect.max` / `@expect.exclusiveMin` / `@expect.exclusiveMax` apply to `number` only — NOT `decimal` / `long` (compile error). `min`/`max` are inclusive (`number.positive` / `negative`: see [primitives.md](primitives.md)).
 
+Every annotation is about one field; there is none for a rule over several (`endsOn` not before `startsOn`, `reason` required when `state` is `rejected`). Write it as code: `checkWrite` of a DB controller (sees the stored row), `@ui.form.validate` in a form (browser only), a [validator plugin](validation.md#validator-plugins) elsewhere, or model it as a discriminated union.
+
 Nullable targets: every `defType`-guarded annotation (all `@expect.*` above + `@meta.required`) and `uniqueItems` also accept a union of the target with `null` / `undefined` — `number | null`, `string[] | null`, `number.int | null`, alias `type N = number | null`. `null` passes; other values are checked. Mixed unions (`number | string`) still error: `Expected type is (number), got union (number | string)`. Custom plugin hooks: `nonNullishMembers(def, doc)` from `@atscript/core` (see [plugin-development.md](plugin-development.md#type-guards)).
 
 Key + uniqueItems:
