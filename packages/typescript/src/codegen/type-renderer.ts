@@ -311,6 +311,7 @@ export class TypeRenderer extends BaseRenderer {
       const fields = this.entityFields(interfaceNode, this.doc.componentStructure().complete())
       this.renderPk(interfaceNode, fields)
       this.renderVersion(fields)
+      this.renderOwner(interfaceNode)
       this.renderDimMeasure(fields)
       this.renderWrite(interfaceNode)
     }
@@ -761,6 +762,20 @@ export class TypeRenderer extends BaseRenderer {
     if (version) {
       this.writeln()
       this.writeln(`static __version: "${escapeQuotes(version.name)}"`)
+    }
+  }
+
+  /**
+   * Renders the type-only `static __owner`: the names of the fields that say whose a row is
+   * (`@db.table.ownedBy`), a union of several.
+   */
+  private renderOwner(node: SemanticInterfaceNode) {
+    const names = (node.annotations ?? [])
+      .filter(a => a.name === 'db.table.ownedBy' && a.args[0]?.text)
+      .map(a => `"${escapeQuotes(a.args[0].text)}"`)
+    if (names.length > 0) {
+      this.writeln()
+      this.writeln(`static __owner: ${names.join(' | ')}`)
     }
   }
 

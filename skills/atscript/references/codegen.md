@@ -59,6 +59,8 @@ Nav props (`@db.rel.to` / `.from` / `.via`, and `.store`: a relation resolved by
 
 By field annotation (own, inherited or written by an `annotate` block in any file of the build; type-only, absent when no field has it): `static __pk` (type of the `@meta.id` field(s) and single-field `@db.index.unique` ones; `PrimaryKeyOf<T>` reads it), `static __version: "<prop>"` (`@db.column.version`), `static __dim` / `__measure` (prop names of `@db.column.dimension` / `.measure`).
 
+From the interface's own `@db.table.ownedBy '<prop>'` (type-only, not inherited): `static __owner: "<prop>"`, a union when it is repeated. The DB layer then refuses `getTable(X).findMany()` before `of(owner)` / `ofAll()`.
+
 A `@db.view.writable` view also gets `static __write: typeof <its @db.view.for table>` (type-only): the DB layer types writes through the view by that table.
 
 A type an inherited prop names (via `extends`) that is not in scope in the inheriting file — not imported there, imported but unused, or shadowed by a local declaration of that name — is reached through its file (a package's `.as` by the specifier it is imported by, `import("@acme/models/tables.as")`): `note: import("./tables.as").Status`, `"tags": import("./tables.as").Tags` in `__flat`, `TAtscriptField<import("./tables.as").Meta, "labels">`.
