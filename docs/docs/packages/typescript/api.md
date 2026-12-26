@@ -32,6 +32,7 @@ These are members of each generated type, such as `Order`:
 | `formatValidatorMessage(text, params): string` | fills `{name}` placeholders |
 | `VALIDATOR_MESSAGES` | the English message of each [error code](/packages/typescript/validation-reference#error-codes) |
 | `VALIDATOR_ERROR_CODES` | the codes as an object: `VALIDATOR_ERROR_CODES.MIN_LENGTH` |
+| `toStandardSchema(node, options?): TStandardSchema` | a [Standard Schema](/packages/typescript/standard-schema) for NestJS, tRPC, TanStack Form and other libraries. Types: `TStandardSchema`, `TStandardResult`, `TStandardIssue` |
 | `invalidateCompiledValidators()` | makes [compiled validators](/packages/typescript/compiled-validators#changing-types-at-runtime) read their types again. `@atscript/typescript` exports it too |
 
 Types: `TValidatorOptions`, `TError`, `TValidatorErrorCode`, `TValidatorTranslate`, and for [plugins](/packages/typescript/validator-plugins) `TValidatorPlugin`, `TValidatorPluginContext`, `TErrorInfo`.

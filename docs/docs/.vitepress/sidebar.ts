@@ -56,6 +56,7 @@ export const sidebar: DefaultTheme.SidebarMulti = {
       ts('Convert and Clean Input', 'clean-input'),
       ts('Validator Plugins', 'validator-plugins'),
       ts('Compiled Validators', 'compiled-validators'),
+      ts('Use a Model in Other Libraries', 'standard-schema'),
       mv('Validation in Moost')
     ),
     group(

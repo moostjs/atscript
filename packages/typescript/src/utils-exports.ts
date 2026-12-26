@@ -103,6 +103,9 @@ export {
 } from './runtime/validator-messages'
 export type { TError, TValidatorErrorCode, TValidatorTranslate } from './runtime/validator-messages'
 
+export { toStandardSchema } from './runtime/standard-schema'
+export type { TStandardIssue, TStandardResult, TStandardSchema } from './runtime/standard-schema'
+
 export { isLongText } from './runtime/validator-keys'
 
 export { coerceForType, coerceScalar } from './runtime/coerce'

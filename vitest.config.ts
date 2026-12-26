@@ -17,6 +17,7 @@ const VALIDATOR_SPECS = [
   'packages/typescript/src/__test__/date-primitives.spec.ts',
   'packages/typescript/src/__test__/annotate-reset.spec.ts',
   'packages/typescript/src/__test__/unknown-type.spec.ts',
+  'packages/typescript/src/__test__/standard-schema.spec.ts',
 ]
 
 export default defineConfig({

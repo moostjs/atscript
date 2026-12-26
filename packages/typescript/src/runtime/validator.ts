@@ -56,7 +56,6 @@ type TBuiltinCode = keyof typeof VALIDATOR_MESSAGES
 
 /** What a built-in error may have besides its code and params (see `Validator.builtin`). */
 interface TBuiltinExtras {
-  path?: string
   details?: TError[]
   /** Its default text, where that is not the code's template filled with the params. */
   text?: string
@@ -268,16 +267,16 @@ export class Validator<
     return false
   }
 
-  /** Reports built-in error `code` (see {@link fail}) at `path`, with `details` (a union's). */
+  /** Reports built-in error `code` (see {@link fail}), with `details` (a union's). */
   private builtin(
     code: TBuiltinCode,
     params: Record<string, unknown>,
     custom: string | undefined,
-    { path, details, text }: TBuiltinExtras = {}
+    { details, text }: TBuiltinExtras = {}
   ): TError {
     return custom
-      ? this.error(custom, path, details, { code, params, custom: true })
-      : this.error(text ?? defaultText(code, params), path, details, { code, params })
+      ? this.error(custom, undefined, details, { code, params, custom: true })
+      : this.error(text ?? defaultText(code, params), undefined, details, { code, params })
   }
 
   /** {@link fail} of a type mismatch of `def`: its `@expect.message` replaces the message. */
@@ -390,7 +389,7 @@ export class Validator<
     }
     if (this.strips.length > 0) {
       // 'strip' deletes only when the whole value passed
-      performStrips(this.strips, passed)
+      this.finishStrips(this.strips, passed)
     }
     if (!passed) {
       if (this.errors.length === 0) {
@@ -408,13 +407,18 @@ export class Validator<
     return true
   }
 
+  /** Ends the strips of a call (see `strips`): deletes the keys when it `passed`. */
+  protected finishStrips(strips: unknown[], passed: boolean) {
+    performStrips(strips, passed)
+  }
+
   /**
    * Plain `Validator` without plugins / `replace`: eligible for the allocation-free
    * shortcuts. Subclasses may override the protected `validate*` hooks, so they
    * always take the full walk. (A getter, not a constructor-set field: validators are
    * often built per call, so construction stays as cheap as before.)
    */
-  private get shortcuts(): boolean {
+  protected get shortcuts(): boolean {
     return this.constructor === Validator && !this.hasPlugins && !this.hasReplace
   }
 
@@ -746,8 +750,10 @@ export class Validator<
         allowed: disc.branches.map(([, literal]) => literal),
         actual: clip(printValue(tag)),
       }
-      const at = this.depth > 0 ? `${this.buildPath()}.${disc.property}` : disc.property
-      return [this.builtin('UNION_DISCRIMINATOR', params, expectMessage(def), { path: at })]
+      this.push(disc.property)
+      const error = this.builtin('UNION_DISCRIMINATOR', params, expectMessage(def))
+      this.pop(true)
+      return [error]
     }
     return this.branchErrors(details, starts, disc.branches[picked][0])
   }

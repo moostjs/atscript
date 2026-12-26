@@ -165,6 +165,25 @@ Applies `@normalize.*` ([annotations.md](annotations.md#normalize)). The validat
 | 4   | Unions normalize only when unambiguous: an object union with a discriminator uses the branch it names; otherwise every branch that can take the value must give the same result (a literal branch takes a string only if the normalized string equals the literal), if they differ, the branches whose own validator accepts their result decide: one agreed result is used, else the value is returned untouched. Branch validators take the 3rd arg `opts` (pass the options you validate with; default options when omitted; `unknownProps: 'strip'` judged as `'ignore'`; `partial: true` only for a union that is the value's own type; path-dependent options see paths from the union). `contact: Email \| Digits` with `' A@B.CO '` → `'a@b.co'` (only the `Email` result validates); `Email \| Code` where both results validate → untouched. Linear in the value's size (each object is normalized once per type, recursive unions included). |
 | 5   | Works on deserialized types (`normalize.*` metadata survives `serializeAnnotatedType`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
+## `toStandardSchema` — Standard Schema for other libraries
+
+```ts
+import { toStandardSchema } from '@atscript/typescript/utils'
+
+@Body({ schema: toStandardSchema(User) }) user: User      // NestJS 12 + StandardSchemaValidationPipe
+t.procedure.input(toStandardSchema(User))                 // tRPC
+validators: { onChange: toStandardSchema(User) }          // TanStack Form
+toStandardSchema<typeof User, Partial<User>>(User, { partial: true }) // state the type yourself
+```
+
+- `toStandardSchema(type, opts?)` → `{ '~standard': { version: 1, vendor: 'atscript', validate } }` ([standardschema.dev](https://standardschema.dev), v1). `opts` = `TValidatorOptions`. Input and output type = `TAtscriptDataType<typeof T>`.
+- `validate(value)` is synchronous: `normalizeForType` → validator → `{ value }` or `{ issues: [{ message, path }] }`. `path` = array of keys, list positions as numbers, keys with dots whole.
+- NEVER changes the input: `unknownProps: 'strip'` returns a copy without the keys (unlike `Validator`, which deletes in place). Nothing to clean → `value` is the same object.
+- Does not coerce (`'2'` for a number fails: query strings, paths) and fills in no `@meta.default`.
+- One issue per top-level error: union `details`, `code` and `params` are not in the issues. Own texts: annotation messages or `opts.translate`.
+- No `~standard.jsonSchema`: use `buildJsonSchema` for OpenAPI tools.
+- In Moost use `validatorPipe`, not this.
+
 ## `decimal` format
 
 `decimal` values are **strings** at runtime, validated against a strict canonical shape — `^[+-]?\d+(\.\d+)?$` — never JS number coercion:

@@ -168,6 +168,7 @@ For an item of a list, the path of the error starts with its position: `1.quanti
 - **The list ends after 10 errors.** For a long form, raise the limit: `Order.validator({ errorLimit: 100 })`.
 - **A server that checks a lot of data** gets faster with [compiled validators](/packages/typescript/compiled-validators). The results stay the same.
 - **In a Moost app** you do not call the validator yourself: [`@atscript/moost-validator`](/packages/moost-validator/) checks the arguments of your handlers.
+- **NestJS, tRPC, TanStack Form** and other libraries take a [Standard Schema](/packages/typescript/standard-schema). `toStandardSchema(Order)` makes one.
 
 ## Next steps
 

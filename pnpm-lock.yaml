@@ -161,6 +161,9 @@ importers:
       '@atscript/db':
         specifier: ^0.1.231
         version: 0.1.250(@atscript/core@packages+core)(@atscript/typescript@0.2.59)(@uniqu/core@0.6.1)
+      '@standard-schema/spec':
+        specifier: ^1.1.0
+        version: 1.1.0
       '@uniqu/core':
         specifier: ^0.6.0
         version: 0.6.1
