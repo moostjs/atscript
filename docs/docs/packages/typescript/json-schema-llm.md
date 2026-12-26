@@ -40,7 +40,7 @@ export const anthropicTool = {
 }
 ```
 
-`@meta.description` matters here: the model reads it to understand what belongs in a field.
+`@meta.description` matters here: the model reads it to understand what belongs in a field. For a union of literals, you can also [describe each value](/packages/typescript/json-schema-reference#described-values).
 
 ## Check the answer
 

@@ -32,7 +32,8 @@ export interface TJsonSchemaOptions {
   closed?: boolean
   /**
    * `@meta.description` → `description` and `@meta.label` → `title`, on the schema of the
-   * type or field that carries them. *(default: `true`)*
+   * type or field that carries them. The description ends with a line per value that
+   * `@ui.literalLabel` describes. *(default: `true`)*
    */
   annotations?: boolean
   /**
@@ -802,17 +803,45 @@ function applyKeyCounts(schema: TJsonSchema, meta: TMetadata): void {
   }
 }
 
-/** `@meta.label` → `title`, `@meta.description` → `description` (see `annotations`). */
+/**
+ * `@meta.label` → `title`, `@meta.description` and the lines of {@link literalLines} →
+ * `description` (see `annotations`), but not what `except` has too.
+ */
 function applyAnnotationKeywords(schema: TJsonSchema, meta: TMetadata, except?: TMetadata): void {
   if (metaEmpty(meta)) {
     return
   }
   for (const [key, keyword] of ANNOTATION_KEYWORDS) {
-    const value = meta.get(key)
-    if (value !== undefined && value !== except?.get(key)) {
+    const value = noteOf(meta, key)
+    if (value !== undefined && value !== (except && noteOf(except, key))) {
       schema[keyword] = value
     }
   }
+}
+
+/** The text of an annotation keyword (see {@link applyAnnotationKeywords}). */
+function noteOf(meta: TMetadata, key: (typeof ANNOTATION_KEYWORDS)[number][0]) {
+  const value = meta.get(key)
+  const lines = key === 'meta.description' ? literalLines(meta) : []
+  return lines.length > 0 ? [value, ...lines].filter(Boolean).join('\n') : value
+}
+
+/**
+ * A line per value that `@ui.literalLabel` (of the UI plugin) describes:
+ * `receipt: Receipt. Already paid.` The entries of the type come first in the metadata, then
+ * those of the field: they win per value, a description left out stays the type's.
+ */
+function literalLines(meta: TMetadata): string[] {
+  const entries = meta.get('ui.literalLabel') as
+    | Array<{ value: string; label: string; description?: string }>
+    | undefined
+  const lines = new Map<string, { label: string; description?: string }>()
+  for (const { value, label, description } of entries ?? []) {
+    lines.set(value, { label, description: description ?? lines.get(value)?.description })
+  }
+  return [...lines]
+    .filter(([, { description }]) => description)
+    .map(([value, { label, description }]) => `${value}: ${label}. ${description}`)
 }
 
 /**

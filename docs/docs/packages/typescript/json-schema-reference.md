@@ -33,6 +33,7 @@ Tuples have the form of JSON Schema draft-07. A tool that accepts only draft 202
 |---|---|
 | `@meta.label` | `title` |
 | `@meta.description` | `description` |
+| `@ui.literalLabel` with a description | [a line at the end of `description`](#described-values) |
 | `@meta.required`, or `string.required`, on a text | `"minLength": 1` and `"pattern": "\\S"`: at least one character that is not white space |
 | `@meta.required`, or `boolean.required`, on a boolean | `"const": true` |
 | `@expect.minLength`, `@expect.maxLength` | `minLength`, `maxLength` for a text; `minItems`, `maxItems` for a list |
@@ -44,6 +45,31 @@ Tuples have the form of JSON Schema draft-07. A tool that accepts only draft 202
 
 - On a field that may be `null`, a rule goes to the member that it belongs to: `@expect.max 10` on `number | null` gives `{ "anyOf": [{ "type": "number", "maximum": 10 }, { "type": "null" }] }`. If this member has a limit of its own, the stricter one is written.
 - Other annotations, such as `@meta.default`, `@meta.example` or `@normalize.trim`, are not in the schema.
+
+## Described values {#described-values}
+
+With [Atscript UI](https://ui.atscript.dev), `@ui.literalLabel` gives a value a label and, as a third argument, a description. Each value with a description becomes a line in the `description` of the field. So whoever reads the schema, such as a language model, knows what the values mean:
+
+```atscript
+export interface Paper {
+    @meta.description 'What was sent'
+    @ui.literalLabel 'invoice', 'Invoice', 'Still to be paid.'
+    @ui.literalLabel 'receipt', 'Receipt', 'Already paid, for example in a shop.'
+    kind: 'invoice' | 'receipt'
+}
+```
+
+```json
+{
+  "type": "string",
+  "enum": ["invoice", "receipt"],
+  "description": "What was sent\ninvoice: Invoice. Still to be paid.\nreceipt: Receipt. Already paid, for example in a shop."
+}
+```
+
+- A value that has only a label gets no line.
+- The annotation can also stand above the type: `type Kind = 'invoice' | 'receipt'`. If both the type and the field describe a value, the field wins. If the field gives only another label, the description of the type stays.
+- With `annotations: false` there are no lines.
 
 ## Where schema and validator differ
 
