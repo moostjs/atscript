@@ -189,7 +189,7 @@ The "Value" column shows what stands in the [metadata](/plugin-development/serve
 
 - **Several patterns:** all must match. The first that does not gives the error.
 - **Flags `g` and `y`** MUST NOT keep a state between two values. `g` changes nothing. `y` lets the pattern match only at the start of the value, also together with `m`. The same holds for [pattern properties](#pattern-properties). The compiler warns about both flags.
-- **Formats:** `string.email`, `.phone`, `.date`, `.isoDate`, `.uuid`, `.url`, `.ipv4`, `.ipv6` and `.ip` are patterns with a built-in message. When the message of the failed pattern is that built-in text, the code is `EMAIL`, `PHONE`, `DATE`, `ISO_DATE`, `UUID`, `URL`, `IPV4`, `IPV6` or `IP` instead of `PATTERN`, and there are no parameters.
+- **Formats:** `string.email`, `.phone`, `.date`, `.day`, `.isoDate`, `.uuid`, `.url`, `.ipv4`, `.ipv6` and `.ip` are patterns with a built-in message. When the message of the failed pattern is that built-in text, the code is `EMAIL`, `PHONE`, `DATE`, `DAY`, `ISO_DATE`, `UUID`, `URL`, `IPV4`, `IPV6` or `IP` instead of `PATTERN`, and there are no parameters.
 
 ### Numbers {#number-constraints}
 

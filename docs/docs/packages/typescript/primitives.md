@@ -8,7 +8,7 @@ export interface Customer {
     id: string.uuid
     name: string.required
     email: string.email
-    birthday?: string.date
+    birthday?: string.day
     age: number.int.positive
     acceptedTerms: boolean.required
 }
@@ -44,7 +44,7 @@ A few more, for rare cases, are in the [Primitives Reference](/packages/typescri
 | `string.trimmed` | any text; the spaces around it are removed when you [clean the input](/packages/typescript/clean-input) |
 
 ::: warning These types check the form, not the truth
-`string.email` accepts an address that nobody has. `string.date` accepts `99/99/9999`. If it matters, check it in your code.
+`string.email` accepts an address that nobody has. `string.date` accepts `99/99/9999`; for a day that exists, use [`string.day`](#dates-and-times). If it matters, check it in your code.
 :::
 
 ## Numbers
@@ -82,8 +82,11 @@ JSON has no dates, so a model holds them as text or as a number:
 | Type | Value |
 |---|---|
 | `string.isoDate` | date, time and time zone: `2026-03-01T09:30:00Z` or `…+01:00` |
-| `string.date` | a date without time: `2026-03-01`, `03/01/2026`, `01-03-2026` or `1 March 2026` |
+| `string.day` | a day without time, always as `2026-03-01`. The day must exist: `2026-02-31` is refused |
+| `string.date` | a date without time in one of four forms: `2026-03-01`, `03/01/2026`, `01-03-2026` or `1 March 2026`. Whether the day exists is not checked |
 | `number.timestamp` | a whole number. Count milliseconds, as `Date.now()` does: Atscript DB and Atscript UI read it like that. The validator does not check it |
+
+Take `string.day` for a birthday or the date of an invoice. All its values have the same form, so you can compare and sort them as texts. `string.date` is for texts that you get in one of the other forms.
 
 `number.timestamp.created` and `number.timestamp.updated` are timestamps too. [Atscript DB](https://db.atscript.dev/api/defaults) fills them in when a row is created or changed. It does so only for a field that is typed with them directly or through a named `type`, not through [the field of another type](/packages/typescript/type-paths).
 

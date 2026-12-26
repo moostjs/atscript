@@ -82,6 +82,8 @@ export const VALIDATOR_MESSAGES = Object.freeze({
   PHONE: 'Invalid phone number format.',
   /** `string.date`. */
   DATE: 'Invalid date format.',
+  /** `string.day`. */
+  DAY: 'Expected a real day such as 2026-12-31.',
   /** `string.isoDate`. */
   ISO_DATE: 'Invalid ISO date format.',
   /** `string.uuid`. */
@@ -114,7 +116,7 @@ export const VALIDATOR_ERROR_CODES = Object.freeze(
  * (the primitives' `@expect.pattern` message).
  */
 const FORMAT_CODES: ReadonlyMap<string, keyof typeof VALIDATOR_MESSAGES> = new Map(
-  (['EMAIL', 'PHONE', 'DATE', 'ISO_DATE', 'UUID', 'URL', 'IPV4', 'IPV6', 'IP'] as const).map(
+  (['EMAIL', 'PHONE', 'DATE', 'DAY', 'ISO_DATE', 'UUID', 'URL', 'IPV4', 'IPV6', 'IP'] as const).map(
     code => [VALIDATOR_MESSAGES[code], code]
   )
 )

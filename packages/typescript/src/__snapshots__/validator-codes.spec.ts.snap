@@ -3,6 +3,7 @@
 exports[`validator error codes > the code → template table 1`] = `
 {
   "DATE": "Invalid date format.",
+  "DAY": "Expected a real day such as 2026-12-31.",
   "DECIMAL_FORMAT": "Invalid decimal format: "{value}"",
   "EMAIL": "Invalid email format.",
   "EXCLUSIVE_MAX": "Expected less than {max}, got {actual}",

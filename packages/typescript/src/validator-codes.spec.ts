@@ -316,6 +316,7 @@ describe('validator error codes', () => {
       'EMAIL',
       'PHONE',
       'DATE',
+      'DAY',
       'ISO_DATE',
       'UUID',
       'URL',

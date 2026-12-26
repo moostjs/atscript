@@ -8,6 +8,12 @@ const IPV6_PATTERN =
   '(([0-9a-fA-F]{1,4}:){6}|([0-9a-fA-F]{1,4}:){5}:|([0-9a-fA-F]{1,4}:){4}(:[0-9a-fA-F]{1,4})?:|([0-9a-fA-F]{1,4}:){3}(:[0-9a-fA-F]{1,4}){0,2}:|([0-9a-fA-F]{1,4}:){2}(:[0-9a-fA-F]{1,4}){0,3}:|[0-9a-fA-F]{1,4}:(:[0-9a-fA-F]{1,4}){0,4}:|:(:[0-9a-fA-F]{1,4}){0,5}:)' +
   `${IPV4_PATTERN.slice(1, -1)})$`
 
+/** `yyyy-mm-dd`, only days of the Gregorian calendar: a regex that knows the leap years. */
+const DAY_PATTERN =
+  '^(?:\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|02-(?:0[1-9]|1\\d|2[0-8]))|' +
+  // (29 February: a year divisible by 4, a century by 400)
+  '(?:\\d{2}(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)-02-29)$'
+
 const positive: Partial<TPrimitiveConfig> = {
   documentation: 'Number that greater than or equal to zero.',
   annotations: { 'expect.min': 0 },
@@ -52,7 +58,9 @@ export const primitives: Record<string, TPrimitiveConfig> = {
         },
       },
       date: {
-        documentation: 'Represents a date string.',
+        documentation:
+          'Represents a date string: 2026-03-01, 03/01/2026, 01-03-2026 or 1 March 2026. ' +
+          'Whether the day exists is not checked: use `string.day` for that.',
         annotations: {
           // multiple expect.pattern entries are conjunctive (all must match),
           // so alternative formats live in a single alternation regex
@@ -61,6 +69,16 @@ export const primitives: Record<string, TPrimitiveConfig> = {
             pattern:
               '^(?:\\d{4}-\\d{2}-\\d{2}|\\d{2}/\\d{2}/\\d{4}|\\d{2}-\\d{2}-\\d{4}|\\d{1,2} [A-Za-z]+ \\d{4})$',
             message: 'Invalid date format.',
+          },
+        },
+      },
+      day: {
+        documentation:
+          'Represents a calendar day as `yyyy-mm-dd`. The day must exist: 2026-02-31 is refused.',
+        annotations: {
+          'expect.pattern': {
+            pattern: DAY_PATTERN,
+            message: 'Expected a real day such as 2026-12-31.',
           },
         },
       },

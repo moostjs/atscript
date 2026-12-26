@@ -26,7 +26,8 @@ Chained via dots. Each narrows the parent with annotation-based constraints; TS 
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `string.email`    | `expect.pattern` for email format.                                                                                                                             |
 | `string.phone`    | `expect.pattern` `^\+?[0-9\s-]{10,15}$`.                                                                                                                       |
-| `string.date`     | `expect.pattern` (single alternation): `YYYY-MM-DD` / `MM/DD/YYYY` / `DD-MM-YYYY` / `D Month YYYY`.                                                            |
+| `string.date`     | `expect.pattern` (single alternation): `YYYY-MM-DD` / `MM/DD/YYYY` / `DD-MM-YYYY` / `D Month YYYY`. Day not checked (`99/99/9999` passes).                                                         |
+| `string.day`      | `expect.pattern`: exactly `YYYY-MM-DD` and a day that exists (`2026-02-31`, `2025-02-29` refused; code `DAY`). Default choice for a plain day; sorts as text. No `format` in JSON Schema. |
 | `string.isoDate`  | `expect.pattern` (single alternation): ISO 8601, UTC `Z` or numeric offset.                                                                                    |
 | `string.uuid`     | `expect.pattern` UUID (any version, case-insensitive).                                                                                                         |
 | `string.url`      | `expect.pattern` `^https?:\/\/[^\s]+$`.                                                                                                                        |

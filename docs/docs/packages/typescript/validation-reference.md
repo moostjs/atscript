@@ -158,6 +158,7 @@ Every built-in error has one of these codes. `{…}` in the text is filled from 
 | `EMAIL` | `Invalid email format.` | |
 | `PHONE` | `Invalid phone number format.` | |
 | `DATE` | `Invalid date format.` | |
+| `DAY` | `Expected a real day such as 2026-12-31.` | |
 | `ISO_DATE` | `Invalid ISO date format.` | |
 | `UUID` | `Invalid UUID format.` | |
 | `URL` | `Invalid URL format.` | |

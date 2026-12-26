@@ -31,6 +31,7 @@ All of them are a `string` in TypeScript. The pattern has to match the whole tex
 | `string.uuid` | 8, 4, 4, 4 and 12 hexadecimal digits with `-` between them, in small or capital letters. The version is not checked | `Invalid UUID format.` |
 | `string.phone` | `\+?[0-9\s-]{10,15}` | `Invalid phone number format.` |
 | `string.date` | one of `2026-03-01`, `03/01/2026`, `01-03-2026`, `1 March 2026`. Whether the day exists is not checked | `Invalid date format.` |
+| `string.day` | `2026-03-01`: four digits for the year, two for the month and two for the day. The day must exist: `2024-02-29` passes, `2025-02-29` and `2026-02-31` do not | `Expected a real day such as 2026-12-31.` |
 | `string.isoDate` | `2026-03-01T09:30:00`, optionally with a fraction of a second, then `Z` or an offset such as `+01:00` | `Invalid ISO date format.` |
 | `string.ipv4` | four numbers from 0 to 255, without zeros in front | `Invalid IPv4 address.` |
 | `string.ipv6` | an IPv6 address, also a short one (`::1`) or one that ends in an IPv4 address (`::ffff:127.0.0.1`). Not with a zone, such as `fe80::1%eth0` | `Invalid IPv6 address.` |

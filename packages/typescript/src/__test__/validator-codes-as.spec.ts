@@ -229,6 +229,7 @@ describe('the format messages of the string primitives have codes', () => {
     email: ['EMAIL', 'nope'],
     phone: ['PHONE', 'x'],
     date: ['DATE', 'x'],
+    day: ['DAY', '2026-02-30'],
     isoDate: ['ISO_DATE', 'x'],
     uuid: ['UUID', 'x'],
     url: ['URL', 'x'],
