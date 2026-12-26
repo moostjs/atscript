@@ -80,7 +80,7 @@ function partners() {
 }
 
 describe('@ValidateWith', () => {
-  it('replaces the options of a global pipe for its parameter only', async () => {
+  it('changes the options of a global pipe for its parameter only', async () => {
     const send = await serve(validatorPipe())
     // the same model, both handlers, in any order
     expect(await send('PATCH', '', { name: ' Ann ' })).toEqual({ got: { name: 'Ann' } })
@@ -110,7 +110,12 @@ describe('@ValidateWith', () => {
     })
   })
 
-  it('replaces the options as a whole, in every pipe', async () => {
+  it('adds to the options of each pipe', async () => {
+    const send = await serve(validatorPipe({ unknownProps: 'strip' }))
+    expect(await send('PATCH', '', { name: 'Ann', other: 1 })).toEqual({ got: { name: 'Ann' } })
+  })
+
+  it('is used by every pipe', async () => {
     const send = await serve(validatorPipe({ unknownProps: 'ignore' }))
     expect(await send('PATCH', '/twice', { name: 'Ann' })).toEqual({
       got: { name: 'Ann' },

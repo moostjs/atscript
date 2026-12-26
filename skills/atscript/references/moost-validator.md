@@ -81,7 +81,7 @@ app.controllers(DeployController).start()
 ## Per-handler decorators
 
 - `@UseValidatorPipe(opts?)` — apply `validatorPipe(opts)` to a controller / method / param.
-- `@ValidateWith(opts)` — options for ONE param, in place of the pipe's ([below](#options-for-one-param-validatewith)).
+- `@ValidateWith(opts)` — options for ONE param, added to the pipe's ([below](#options-for-one-param-validatewith)).
 - `@UseValidationErrorTransform()` — apply the error interceptor to a single handler.
 
 ```ts
@@ -125,7 +125,7 @@ import { ValidateWith } from '@atscript/moost-validator'
 change(@Param('id') id: string, @Body() @ValidateWith({ partial: true }) change: Partner) {}
 ```
 
-- The param's options REPLACE the options of every `validatorPipe` that checks it (global, controller, handler) as a whole — no merge: global `{ unknownProps: 'strip' }` + partial → `@ValidateWith({ partial: true, unknownProps: 'strip' })`. Normalizers use them too.
+- The param's options are merged over the options of every `validatorPipe` that checks it (global, controller, handler); the param's win per option. Normalizers use them too.
 - Checks nothing by itself: needs a `validatorPipe` somewhere. Decorator order is free. Other params and handlers of the same type keep the pipe's options.
 - Type the param with the model, not `Partial<Model>` (erased at runtime → not validated); treat fields as possibly missing in the handler.
 - Metadata: `validateWith` on the param (type `TValidateWithMeta`).

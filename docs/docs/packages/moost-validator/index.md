@@ -94,7 +94,7 @@ export class OrdersController {
 `PATCH /orders/7` with `{ "quantity": 3 }` now passes. `{ "quantity": 0 }` is still refused, and so is `POST /orders` without a `product`.
 
 - It takes all [options of the validator](/packages/typescript/validation-reference#options). `partial: 'deep'` also lets fields of nested objects be missing.
-- Your options replace those of the pipe as a whole. If the app uses `validatorPipe({ unknownProps: 'strip' })`, write `@ValidateWith({ partial: true, unknownProps: 'strip' })` to keep both.
+- Your options are added to those of the pipe, and win over them. If the app uses `validatorPipe({ unknownProps: 'strip' })`, unknown fields are removed here too.
 - Every `validatorPipe()` that checks the argument uses them. Without such a pipe, nothing is checked.
 - Keep the model as the type of the argument. With `Partial<CreateOrder>` nothing is checked, because this type does not exist at runtime. So TypeScript does not warn you that a field of `change` may be missing: check it before you use it.
 

@@ -22,7 +22,7 @@ This is a very small, focused package (4 source files). All validation/coercion 
 - `UseCoercionPipe(opts?)` -- Decorator sugar for `@Pipe(coercionPipe(opts))`
 - `validatorPipe(opts?)` -- Factory returning a pipe that validates at `VALIDATE` priority
 - `UseValidatorPipe(opts?)` -- Decorator sugar for `@Pipe(validatorPipe(opts))`
-- `ValidateWith(opts)` -- Parameter decorator: its options (metadata `validateWith`) replace those of every `validatorPipe` for this parameter
+- `ValidateWith(opts)` -- Parameter decorator: its options (metadata `validateWith`) are added to those of every `validatorPipe` for this parameter, and win
 
 Recommended global pair: `app.applyGlobalPipes(coercionPipe(), validatorPipe())` — coerce first, then validate.
 

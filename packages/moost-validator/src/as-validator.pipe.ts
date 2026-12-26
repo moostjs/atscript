@@ -9,7 +9,7 @@ import { definePipeFn, getMoostMate, Pipe, type TEmpty, TPipePriority } from 'mo
 
 /** What {@link ValidateWith} writes into the metadata of a parameter. */
 export interface TValidateWithMeta {
-  /** The options that {@link validatorPipe} uses for this parameter in place of its own. */
+  /** For this parameter {@link validatorPipe} adds these options to its own. */
   validateWith?: Partial<TValidatorOptions>
 }
 
@@ -50,13 +50,11 @@ export interface TValidateWithMeta {
  * ```
  */
 export const validatorPipe = (opts?: Partial<TValidatorOptions>) => {
-  // One Validator per type and options (the pipe's, or those of `@ValidateWith`: one object
-  // per use). `validate()` is synchronous and resets all per-call state (a fresh `errors`
-  // array each call), so a cached instance is safe to reuse across requests.
-  const validators = new WeakMap<
-    TAtscriptAnnotatedType,
-    Map<Partial<TValidatorOptions> | undefined, Validator>
-  >()
+  // One Validator per type for the options of the pipe, and per use of `@ValidateWith` (its
+  // options are one object). `validate()` is synchronous and resets all per-call state (a fresh
+  // `errors` array each call), so a cached instance is safe to reuse across requests.
+  const validators = new WeakMap<object, WeakMap<TAtscriptAnnotatedType, Validator>>()
+  const ofPipe = {}
   return definePipeFn<TValidateWithMeta>((value, metas) => {
     if (metas?.targetMeta?.optional && (value === undefined || value === null)) {
       return value
@@ -67,16 +65,17 @@ export const validatorPipe = (opts?: Partial<TValidatorOptions>) => {
     }
     const type = metas?.targetMeta?.type
     if (isAnnotatedType(type) && typeof type.validator === 'function') {
-      const options = metas.targetMeta?.validateWith ?? opts
-      let byOptions = validators.get(type)
-      if (!byOptions) {
-        byOptions = new Map()
-        validators.set(type, byOptions)
+      const own = metas.targetMeta?.validateWith
+      const options = own ? { ...opts, ...own } : opts
+      let byType = validators.get(own ?? ofPipe)
+      if (!byType) {
+        byType = new WeakMap()
+        validators.set(own ?? ofPipe, byType)
       }
-      let validator = byOptions.get(options)
+      let validator = byType.get(type)
       if (!validator) {
         validator = type.validator(options)
-        byOptions.set(options, validator)
+        byType.set(type, validator)
       }
       const normalized = normalizeForType(type, value, options)
       validator.validate(normalized)
@@ -104,8 +103,8 @@ export const UseValidatorPipe = (opts?: Partial<TValidatorOptions>) => Pipe(vali
 
 /**
  * Gives one parameter validator options of its own: every {@link validatorPipe} that checks
- * the parameter uses them in place of its options (as a whole, nothing is merged). It does not
- * check anything by itself: without a `validatorPipe` nothing happens.
+ * the parameter adds them to its options, and they win. It does not check anything by itself:
+ * without a `validatorPipe` nothing happens.
  *
  * @param opts {@link TValidatorOptions}.
  *
