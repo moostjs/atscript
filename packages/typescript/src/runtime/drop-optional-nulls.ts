@@ -118,6 +118,7 @@ function dropNullsOfArray(leaves: TAtscriptAnnotatedType[], value: unknown[]): u
         declared.push((type as TAtscriptTypeComplex).items[i])
       }
     }
-    return dropNulls(declared, item)
+    // (nothing below it is known: the validator refuses it)
+    return declared.length === 0 ? item : dropNulls(declared, item)
   })
 }

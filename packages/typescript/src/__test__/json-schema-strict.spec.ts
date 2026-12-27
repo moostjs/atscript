@@ -127,6 +127,16 @@ describe('buildJsonSchema strict profiles', () => {
       expect(new Validator(m.Patch).validate(out, true)).toBe(true)
     })
 
+    it('leaves a value alone that the type has no place for, however deep it is', () => {
+      const value: Record<string, unknown> = { m: 1 }
+      for (let depth = 0; depth < 20_000; depth++) {
+        value.m = [value.m]
+      }
+      expect(dropOptionalNulls(m.AllOptional, value)).toBe(value)
+      const list = { optional: value.m }
+      expect(dropOptionalNulls(m.Bag, list)).toBe(list)
+    })
+
     it('does not mutate, works on frozen input, returns the same reference when nothing changes', () => {
       const value = deepFreeze({
         needed: [{ a: null, m: 'x' }],
