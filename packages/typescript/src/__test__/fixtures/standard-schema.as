@@ -68,3 +68,20 @@ export type Users = User[]
 export type Id = string | number
 
 export type TaggedOrLabeled = Tagged | Labeled
+
+@emit.jsonSchema
+export interface Described {
+    @meta.label 'Your name'
+    @expect.minLength 2
+    name: string
+
+    line?: Line
+
+    pair: [string, Line]
+
+    pet: Cat | Dog
+
+    // (names of schema keywords, as fields)
+    items: string[]
+    discriminator: string
+}

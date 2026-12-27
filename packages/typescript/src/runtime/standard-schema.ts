@@ -1,5 +1,6 @@
 import type { TAtscriptAnnotatedType, TAtscriptDataType } from './annotated-type'
 import { mapEntries, mapList } from './copy-on-change'
+import type { TJsonSchema } from './json-schema'
 import { normalizeForType } from './normalize'
 import { Validator, type TErrorInfo, type TValidatorOptions } from './validator'
 import type { TError } from './validator-messages'
@@ -18,12 +19,23 @@ export type TStandardResult<Data> =
   | { readonly value: Data; readonly issues?: undefined }
   | { readonly issues: readonly TStandardIssue[] }
 
+/** Makes the JSON Schema of the data; throws for a `target` other than the two drafts. */
+export interface TStandardJsonSchema {
+  readonly input: (options: { readonly target: string }) => TJsonSchema
+  readonly output: (options: { readonly target: string }) => TJsonSchema
+}
+
 /** A Standard Schema (version 1) whose input and output are `Data`. */
 export interface TStandardSchema<Data = unknown> {
   readonly '~standard': {
     readonly version: 1
     readonly vendor: 'atscript'
     readonly validate: (value: unknown) => TStandardResult<Data>
+    /**
+     * The type's own JSON Schema (`toJsonSchema()`). `undefined` where the build has none (the
+     * plugin option `jsonSchema`, `@emit.jsonSchema`) and with `partial`, `replace` or `skipList`.
+     */
+    readonly jsonSchema?: TStandardJsonSchema
     /** Only for type inference, never set. */
     readonly types?: { readonly input: Data; readonly output: Data }
   }
@@ -133,6 +145,7 @@ export function toStandardSchema<T extends TAtscriptAnnotatedType, Data = TAtscr
   options?: Partial<TValidatorOptions>
 ): TStandardSchema<Data> {
   const validator = new StandardValidator(type, options)
+  const sameFields = !options?.partial && !options?.replace && !options?.skipList
   return {
     '~standard': {
       version: 1,
@@ -143,8 +156,56 @@ export function toStandardSchema<T extends TAtscriptAnnotatedType, Data = TAtscr
           ? { value: validator.withoutStripped(cleaned) as Data }
           : { issues: validator.errors.map(error => issueOf(error, cleaned)) }
       },
+      // (read late: blocks of other modules may still change the type)
+      get jsonSchema() {
+        return sameFields && hasJsonSchema(type) ? jsonSchemaOf(type) : undefined
+      },
     },
   }
+}
+
+type TWithJsonSchema = { toJsonSchema: () => TJsonSchema }
+
+/** Whether the build gave `type` a JSON Schema: `toJsonSchema()` throws where it is switched off. */
+function hasJsonSchema(type: object): type is TWithJsonSchema {
+  try {
+    return !!(type as Partial<TWithJsonSchema>).toJsonSchema?.()
+  } catch {
+    return false
+  }
+}
+
+function jsonSchemaOf(type: TWithJsonSchema): TStandardJsonSchema {
+  const convert = ({ target }: { readonly target: string }) => {
+    if (target !== 'draft-07' && target !== 'draft-2020-12') {
+      throw new Error(`No JSON Schema for the target "${target}": use draft-07 or draft-2020-12`)
+    }
+    return forDraft(type.toJsonSchema(), target === 'draft-2020-12') as TJsonSchema
+  }
+  return { input: convert, output: convert }
+}
+
+/**
+ * A copy of `schema` in plain JSON Schema: without the `discriminator` of OpenAPI, and for draft
+ * 2020-12 (`prefix`) with the items of a tuple in `prefixItems`.
+ */
+function forDraft(schema: unknown, prefix: boolean): unknown {
+  if (Array.isArray(schema)) {
+    return schema.map(item => forDraft(item, prefix))
+  }
+  if (typeof schema !== 'object' || schema === null) {
+    return schema
+  }
+  const { ...copy } = schema as TJsonSchema
+  if (Array.isArray(copy.oneOf)) {
+    delete copy.discriminator
+  }
+  if (prefix && Array.isArray(copy.items) && copy.additionalItems === false) {
+    copy.prefixItems = copy.items
+    copy.items = false
+    delete copy.additionalItems
+  }
+  return mapEntries(copy, (_, value) => forDraft(value, prefix))
 }
 
 /** The issue of `error` in `value`: a key of an array is a number. */

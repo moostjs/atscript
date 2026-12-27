@@ -1,9 +1,12 @@
 import path from 'path'
 
-import type { StandardSchemaV1 } from '@standard-schema/spec'
+import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec'
+import Ajv from 'ajv'
+import Ajv2020 from 'ajv/dist/2020'
 import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 
+import { defineAnnotatedType } from '../runtime/annotated-type'
 import { toStandardSchema } from '../runtime/standard-schema'
 import type { TValidatorPlugin } from '../runtime/validator'
 import { deepFreeze, prepareFixtures } from '../test-utils'
@@ -221,6 +224,66 @@ describe('toStandardSchema', () => {
     expect(paths(() => 'prices.x')).toEqual([['prices', 'x']])
     const silent = issues('User', user(), { plugins: [() => false] })
     expect(silent).toEqual([[[], 'Invalid value']])
+  })
+
+  describe('JSON Schema', () => {
+    const jsonOf = (type: string, options?: any) =>
+      toStandardSchema(m[type], options)['~standard'].jsonSchema
+
+    const good = {
+      name: 'Ann',
+      line: null,
+      pair: ['x', { sku: 'a', qty: 1 }],
+      pet: { kind: 'cat', lives: 9 },
+      items: ['a'],
+      discriminator: 'x',
+    }
+
+    it.each([
+      ['draft-07', () => new Ajv()],
+      ['draft-2020-12', () => new Ajv2020()],
+    ])('is a valid schema of %s, by the rules of the model', (target, ajv) => {
+      const { input, output } = jsonOf('Described')!
+      const check = ajv().compile(input({ target }))
+      expect(check(good)).toBe(true)
+      const wrong = [
+        { name: 'A' },
+        { pair: ['x', { sku: 'a', qty: 0 }] },
+        { pair: ['x'] },
+        { pair: ['x', { sku: 'a', qty: 1 }, 1] },
+        { pet: { kind: 'cow' } },
+        { items: [1] },
+      ]
+      expect(wrong.filter(over => check({ ...good, ...over }))).toEqual([])
+      expect(output({ target })).toEqual(input({ target }))
+    })
+
+    it('has the titles, and leaves the schema of the type as it is', () => {
+      const before = structuredClone(m.Described.toJsonSchema())
+      const schema = jsonOf('Described')!.input({ target: 'draft-2020-12' })
+      expect(schema).toMatchObject({ properties: { name: { title: 'Your name' } } })
+      expect(m.Described.toJsonSchema()).toEqual(before)
+    })
+
+    it('refuses other targets, as the specification asks', () => {
+      expect(() => jsonOf('Described')!.input({ target: 'openapi-3.0' })).toThrow('openapi-3.0')
+    })
+
+    it('is missing where the type has none, or an option changes the fields', () => {
+      expect(jsonOf('User')).toBeUndefined()
+      expect(
+        toStandardSchema(defineAnnotatedType().designType('string').$type)['~standard'].jsonSchema
+      ).toBeUndefined()
+      expect(jsonOf('Described', { partial: true })).toBeUndefined()
+      expect(jsonOf('Described', { skipList: new Set(['name']) })).toBeUndefined()
+      expect(jsonOf('Described', { replace: (type: any) => type })).toBeUndefined()
+      expect(jsonOf('Described', { partial: false, unknownProps: 'strip' })).toBeDefined()
+    })
+
+    it('fits the official type', () => {
+      const json: StandardJSONSchemaV1.Converter = jsonOf('Described')!
+      expect(json.input).toBeTypeOf('function')
+    })
   })
 
   it('infers the data type of the model', () => {

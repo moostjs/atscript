@@ -181,7 +181,7 @@ toStandardSchema<typeof User, Partial<User>>(User, { partial: true }) // state t
 - NEVER changes the input: `unknownProps: 'strip'` returns a copy without the keys (unlike `Validator`, which deletes in place). Nothing to clean → `value` is the same object.
 - Does not coerce (`'2'` for a number fails: query strings, paths) and fills in no `@meta.default`.
 - One issue per top-level error: union `details`, `code` and `params` are not in the issues. Own texts: annotation messages or `opts.translate`.
-- No `~standard.jsonSchema`: use `buildJsonSchema` for OpenAPI tools.
+- `~standard.jsonSchema` (`input` / `output`, targets `draft-07` and `draft-2020-12`, others throw) = the type's `toJsonSchema()`: only with the plugin option `jsonSchema: 'lazy' | 'bundle'` or `@emit.jsonSchema` on the type, else `undefined`; also `undefined` with `partial`, `replace`, `skipList`. `@nestjs/swagger` shows the fields from it. Its type is optional, so a library that requires it needs a cast (`as StandardSchemaWithJSON<User>` for the MCP SDK; in Moost use `@moostjs/event-mcp`).
 - In Moost use `validatorPipe`, not this.
 
 ## `decimal` format

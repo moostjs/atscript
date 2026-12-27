@@ -68,6 +68,23 @@ await app.listen(3000)
 
 A wrong request gets a status 400 with messages such as `lines.0.quantity: Expected minimum 1, got 0`.
 
+### Show the fields in Swagger {#swagger}
+
+The pages of `@nestjs/swagger` show the fields and their rules when your types have a [JSON Schema](/packages/typescript/json-schema#a-method-on-the-type). Turn it on for the project:
+
+```ts
+// atscript.config.ts
+import { defineConfig } from '@atscript/core'
+import ts from '@atscript/typescript'
+
+export default defineConfig({
+  rootDir: 'src',
+  plugins: [ts({ jsonSchema: 'lazy' })],
+})
+```
+
+Or write `@emit.jsonSchema` above a single type. Without it, the request is checked all the same, but the page shows a body without fields.
+
 ## tRPC
 
 ```ts
@@ -117,7 +134,7 @@ Your data is never changed. If there is nothing to clean, `value` is the object 
 - **Texts are not converted.** `'2'` for a number is an error. This matters for a query string or a path.
 - **Default values are not filled in.** `@meta.default` is for [new objects](/packages/typescript/create-data).
 - **A union gives one issue** if it is not clear which type was meant. With a fixed field such as `kind: 'card'` you get the errors of that type.
-- **There is no JSON Schema in it.** Tools that make API documentation from a Standard Schema do not see the fields. Use [`buildJsonSchema()`](/packages/typescript/json-schema) there.
+- **It carries the JSON Schema of the type** for tools that make API documentation, if [the type has one](#swagger). The tool can ask for `draft-07` or `draft-2020-12`. With the options `partial`, `replace` and `skipList` it is left out, because it would describe other rules than the ones that are checked.
 
 ## Options
 
