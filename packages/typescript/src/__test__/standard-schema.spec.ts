@@ -185,6 +185,26 @@ describe('toStandardSchema', () => {
       expect(line.value.admin).toBeUndefined()
     })
 
+    it("'strip' gives the same with the pre-check and with the walk alone", () => {
+      // WHY: a plugin switches the pre-check off
+      const walk: TValidatorPlugin = () => undefined
+      const values: Array<[string, unknown]> = [
+        ['User', data()],
+        ['User', user({ shape: { side: 1, radius: 2, x: 3 }, pet: { kind: 'dog', a: 1 } })],
+        ['User', user({ shape: { side: 1, x: 3 }, pet: { kind: 'cat', lives: 1, a: 1 } })],
+        ['User', user({ prices: { a: 1 }, pair: ['x', 1], extra: { any: 1 } })],
+        ['Users', [data(), user(), { ...user(), a: 1 }]],
+        ['TaggedOrLabeled', { 'my.kind': 'b', 'b': 'x', 'a': 'y' }],
+        ['Line', { sku: 'a', qty: 0, a: 1 }],
+      ]
+      for (const [type, value] of values) {
+        const input = deepFreeze(value)
+        const fast = validate(type, input, { unknownProps: 'strip' })
+        const slow = validate(type, input, { unknownProps: 'strip', plugins: [walk] })
+        expect(fast).toEqual(slow)
+      }
+    })
+
     it('a failed call strips nothing from the next result', () => {
       const schema = toStandardSchema(m.Line, { unknownProps: 'strip' })['~standard']
       expect(schema.validate({ sku: 1, qty: 1, a: 1 }).issues).toHaveLength(1)

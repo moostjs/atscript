@@ -369,7 +369,14 @@ export class Validator<
       this.shortcuts &&
       !this.opts.skipList &&
       typeof this.opts.partial !== 'function' &&
-      fastCheckPasses(this.def, value, this.opts)
+      fastCheckPasses(
+        this.def,
+        value,
+        this.opts,
+        this.opts.unknownProps === 'strip'
+          ? (strips, passed) => this.finishStrips(strips, passed)
+          : undefined
+      )
     ) {
       return true
     }

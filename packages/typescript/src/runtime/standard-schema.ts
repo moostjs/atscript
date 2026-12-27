@@ -50,9 +50,9 @@ class StandardValidator extends Validator {
   /** The keys the last call would have deleted, by object. */
   private stripped = new Map<unknown, Set<unknown>>()
 
-  // (the pre-check deletes the unknown keys itself)
+  // (this subclass changes no result of the walk)
   protected get shortcuts(): boolean {
-    return this.opts.unknownProps !== 'strip' && !this.hasPlugins && !this.hasReplace
+    return !this.hasPlugins && !this.hasReplace
   }
 
   // oxlint-disable-next-line max-params

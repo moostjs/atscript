@@ -84,17 +84,18 @@ const pendingStrips: unknown[] = []
 
 /**
  * `true` only when the full walk over `value` is guaranteed to pass with no errors and
- * no side effects other than its 'strip' deletions, which are then performed here, as the
- * walk would. Any other outcome (including a throw) leaves `value` untouched and means
- * "run the walk".
+ * no side effects other than its 'strip' deletions, which are then performed here (by
+ * `finishStrips`), as the walk would. Any other outcome (including a throw) leaves `value`
+ * untouched and means "run the walk".
  */
 export function fastCheckPasses(
   def: TAtscriptAnnotatedType,
   value: unknown,
-  opts: TValidatorOptions
+  opts: TValidatorOptions,
+  finishStrips = performStrips
 ): boolean {
   if (opts.unknownProps === 'strip') {
-    return fastCheckStripping(def, value, opts)
+    return fastCheckStripping(def, value, opts, finishStrips)
   }
   // A new call: every plan re-verifies itself against the live type when first reached.
   stamp++
@@ -119,7 +120,8 @@ export function fastCheckPasses(
 function fastCheckStripping(
   def: TAtscriptAnnotatedType,
   value: unknown,
-  opts: TValidatorOptions
+  opts: TValidatorOptions,
+  finishStrips: typeof performStrips
 ): boolean {
   if (stripping) {
     // Re-entered mid-check (a getter / proxy validating): leave this one to the walk.
@@ -142,7 +144,7 @@ function fastCheckStripping(
     COMPILED_ENV.m = undefined
   }
   // Outside the try: a failing `delete` throws from the walk too, at the same key.
-  performStrips(pendingStrips, passed)
+  finishStrips(pendingStrips, passed)
   return passed
 }
 
