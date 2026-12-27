@@ -1,3 +1,9 @@
+## [0.2.65](https://github.com/moostjs/atscript/compare/v0.2.64...v0.2.65) (2026-12-27)
+
+
+### Features
+
+* optionalNull option of buildJsonSchema, dropNullsPipe for the input of tools ([f052294](https://github.com/moostjs/atscript/commit/f052294146f6543e4a8afc53ae7467c04fbc61ab))
 ## [0.2.64](https://github.com/moostjs/atscript/compare/v0.2.63...v0.2.64) (2026-12-27)
 
 
