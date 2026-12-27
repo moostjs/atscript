@@ -3621,7 +3621,10 @@ export class AtscriptDoc {
 
   /** The types this document names that are neither declared or imported in it nor primitives. */
   private unknownPrimitives(): string[] {
-    const out: string[] = []
+    if (this.unknownAt?.epoch === this._changedAt) {
+      return this.unknownAt.names
+    }
+    const names: string[] = []
     for (const t of this.referred) {
       const ref = t.parentNode
       if (
@@ -3633,11 +3636,18 @@ export class AtscriptDoc {
         continue
       }
       if (!this.registry.globalTypes.has(t.text) || (ref.hasChain && !this.unwindRef(ref)?.def)) {
-        out.push([t.text, ...ref.chain.map(c => c.text)].join('.'))
+        names.push([t.text, ...ref.chain.map(c => c.text)].join('.'))
       }
     }
-    return out
+    this.unknownAt = { epoch: this._changedAt, names }
+    return names
   }
+
+  /**
+   * {@link unknownPrimitives}, as of a change of this document (nothing else is read for them):
+   * each document that imports this one, directly or not, asks for them.
+   */
+  private unknownAt?: { epoch: number; names: string[] }
 
   /**
    * The documents using declaration `decl` (of this document) other than through mutating

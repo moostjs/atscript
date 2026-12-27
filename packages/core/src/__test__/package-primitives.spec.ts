@@ -14,15 +14,20 @@ afterAll(() => {
   }
 })
 
-/** The diagnostics of `files`, as `file:line [severity] message` (lines from 1). */
-async function diagnose(files: Record<string, string>, plugins: TAtscriptPlugin[] = []) {
+/** A build of `files`. */
+async function buildOf(files: Record<string, string>, plugins: TAtscriptPlugin[] = []) {
   const dir = mkdtempSync(path.join(tmpdir(), 'atscript-package-primitives-'))
   dirs.push(dir)
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(dir, name)), { recursive: true })
     writeFileSync(path.join(dir, name), content)
   }
-  const diagnostics = await (await build({ rootDir: dir, plugins })).diagnostics()
+  return build({ rootDir: dir, plugins })
+}
+
+/** The diagnostics of `files`, as `file:line [severity] message` (lines from 1). */
+async function diagnose(files: Record<string, string>, plugins?: TAtscriptPlugin[]) {
+  const diagnostics = await (await buildOf(files, plugins)).diagnostics()
   return [...diagnostics].flatMap(([id, messages]) =>
     messages.map(m => `${path.basename(id)}:${m.range.start.line + 1} [${m.severity}] ${m.message}`)
   )
@@ -75,5 +80,25 @@ export interface A { p: Plain, c: Customer }`,
         'b.as': 'export interface B { x: string.iban }',
       })
     ).toEqual(['b.as:1 [1] Unknown member "iban"'])
+  })
+
+  it('the warning follows the file of the package', async () => {
+    // WHY: the unknown types of a document are kept until it changes
+    const repo = await buildOf({
+      ...LIB,
+      'a.as': "import { Customer } from 'lib/customer'\nexport interface A { c: Customer }",
+    })
+    const [a] = (await repo.diagnostics()).keys()
+    const doc = repo.getDoc(a)!
+    const address = [...doc.transitive('dependencies')].find(d => d.id.endsWith('address.as'))!
+    const unknown = () => {
+      doc.clearMessages()
+      return doc.getDiagMessages().map(m => /define: (.*?)\. Add/.exec(m.message)?.[1])
+    }
+    expect(unknown()).toEqual(['string.iban, zipcode'])
+    await address.parse('export interface Address { zip: string }')
+    expect(unknown()).toEqual(['string.iban'])
+    await address.parse('export interface Address { zip: postcode }')
+    expect(unknown()).toEqual(['string.iban, postcode'])
   })
 })
