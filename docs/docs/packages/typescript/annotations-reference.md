@@ -43,11 +43,12 @@ In the tables, an argument in square brackets is optional. The names of the argu
 | `@expect.int` | `[message]` | number | be a whole number |
 | `@expect.minKeys` | `count, [message]` | object | have at least this many keys |
 | `@expect.maxKeys` | `count, [message]` | object | have at most this many keys |
+| `@expect.unknownProps` | `'error'`, `'ignore'` or `'strip'` | object | no rule: what happens to [fields that the object does not have](/packages/typescript/validation-rules#unknown-fields) |
 | `@expect.array.uniqueItems` | `[message]` | a field with a list | not contain an item twice |
 | `@expect.array.key` | `[message]` | a field of the items | no rule: the field [identifies the item](/packages/typescript/validation-rules#unique-items) |
 | `@expect.message` | `message` | field, type | no rule: [your text for a wrong type](/packages/typescript/validation-errors#write-your-own-message) |
 
-- **They also fit a field that may be `null`**, such as `number | null`. `null` passes. On a union of different types, such as `number | string`, they are an error.
+- **They also fit a field that may be `null`**, such as `number | null`. `null` passes. On a union of different types, such as `number | string`, they are an error. Only `@expect.unknownProps` does not fit a field that may be `null`: write it above the type of the object.
 - **They do not fit `decimal` and `long`**, which are strings.
 - **Each is about one field.** Where to write a rule that compares two: [Rules about several fields](/packages/typescript/validation-rules#rules-about-several-fields).
 - **`@expect.array.key`** needs a field of type `string`, `number` or `long` that is not optional. With several such fields, all of them together identify the item.

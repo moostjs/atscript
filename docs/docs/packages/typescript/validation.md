@@ -123,6 +123,8 @@ const validator = Order.validator({ unknownProps: 'strip' })
 It deletes the fields from the object you pass, at every level. It does so only when all of the data is valid: after a failed check the object is as before. Pass a copy (`structuredClone(data)`) if you still need the original.
 :::
 
+The option is for the whole model. When only one object may have extra fields, for example the data of another program, write it in the model: [`@expect.unknownProps`](/packages/typescript/validation-rules#unknown-fields).
+
 ## Check a partial update
 
 A request that changes one field has no other fields. With `partial`, a missing field is not an error:

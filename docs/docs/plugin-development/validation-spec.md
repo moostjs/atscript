@@ -214,7 +214,7 @@ The "Value" column shows what stands in the [metadata](/plugin-development/serve
 | `@expect.minKeys` | `{ count, message? }` | the object has fewer keys | `MIN_KEYS` |
 | `@expect.maxKeys` | `{ count, message? }` | the object has more keys | `MAX_KEYS` |
 
-Count the keys that the result keeps. With the [policy](#unknown-properties-policy) `'ignore'` that is every key. With `'strip'` and `'error'` it is the declared properties, without phantom ones, and the keys that match a pattern property.
+Count the keys that the result keeps. With the [policy](#unknown-properties-policy) `'ignore'` for the object (in a union: for the branch that matched) that is every key. With `'strip'` and `'error'` it is the declared properties, without phantom ones, and the keys that match a pattern property.
 
 ### Arrays {#array-constraints}
 
@@ -316,6 +316,8 @@ What happens to a key that the type does not declare and no pattern matches:
 | `'error'` (default) | `UNEXPECTED_PROPERTY` |
 | `'strip'` | the key is removed from the data |
 | `'ignore'` | the key stays and is not checked |
+
+`@expect.unknownProps` (`'error'`, `'strip'` or `'ignore'`) on the node of an object replaces the option for this object: also for the count of its keys, and in every state of the option. The objects below it use the option of the call again, not the value of the object that holds them. A value of the annotation on any other node has no effect. In a union, the branches are tried in their order as always, each object branch with its own annotation.
 
 `'strip'` MUST remove keys only when the whole value passed:
 

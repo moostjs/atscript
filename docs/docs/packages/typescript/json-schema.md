@@ -48,7 +48,7 @@ export const schema = buildJsonSchema(Product)
 
 | Option | Default | Meaning |
 |---|---|---|
-| `closed` | `false` | with `true`, every object gets `additionalProperties: false`, so unknown keys are refused. This is what the validator does by default |
+| `closed` | `false` | with `true`, every object gets `additionalProperties: false`, so unknown keys are refused. This is what the validator does by default. [`@expect.unknownProps`](/packages/typescript/json-schema-reference#unknown-fields) can change it for one object |
 | `annotations` | `true` | `@meta.label` becomes `title`, `@meta.default` becomes `default`, and `@meta.description` becomes `description`, with a line for each [described value](/packages/typescript/json-schema-reference#described-values) |
 | `describe` | none | a function that adds a text of your own to a `description`: see [Texts only for the model](/packages/typescript/json-schema-llm#describe) |
 | `enums` | `true` | a union of literals becomes one `enum`. With `false` it is an `anyOf` with a `const` for each |

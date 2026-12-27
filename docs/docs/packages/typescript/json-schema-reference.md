@@ -42,6 +42,7 @@ Tuples have the form of JSON Schema draft-07. A tool that accepts only draft 202
 | `@expect.exclusiveMin`, `@expect.exclusiveMax` | `exclusiveMinimum`, `exclusiveMaximum` |
 | `@expect.pattern` | `pattern`. Several of them become an `allOf` with one `pattern` each |
 | `@expect.minKeys`, `@expect.maxKeys` | `minProperties`, `maxProperties` |
+| `@expect.unknownProps` | [`additionalProperties`](#unknown-fields) |
 | `@expect.array.uniqueItems` | `"uniqueItems": true`, unless the items have [key fields](/packages/typescript/validation-rules) |
 
 - On a field that may be `null`, a rule goes to the member that it belongs to: `@expect.max 10` on `number | null` gives `{ "anyOf": [{ "type": "number", "maximum": 10 }, { "type": "null" }] }`. If this member has a limit of its own, the stricter one is written.
@@ -73,14 +74,28 @@ export interface Paper {
 - The annotation can also stand above the type: `type Kind = 'invoice' | 'receipt'`. If both the type and the field describe a value, the field wins. If the field gives only another label, the description of the type stays.
 - With `annotations: false` there are no lines.
 
+## Unknown fields {#unknown-fields}
+
+The option `closed` writes `additionalProperties: false` into every object. An object with [`@expect.unknownProps`](/packages/typescript/validation-rules#unknown-fields) can differ:
+
+| Annotation | without `closed` | with `closed: true` |
+|---|---|---|
+| none | open | closed |
+| `'error'` | closed | closed |
+| `'strip'` | open | closed |
+| `'ignore'` | open | open |
+
+So with `closed: true`, a client learns only the fields that you declared, also where the validator removes others without an error. A schema for a language model (`strict`) is closed everywhere.
+
 ## Where schema and validator differ
 
-A schema accepts the same data as the validator with `unknownProps: 'ignore'`. With the option `closed: true`, it accepts the same as with `unknownProps: 'error'`, the default of the validator. There are three exceptions:
+A schema accepts the same data as the validator with `unknownProps: 'ignore'`. With the option `closed: true`, it accepts the same as with `unknownProps: 'error'`, the default of the validator. There are four exceptions:
 
 | Case | Validator | Schema |
 |---|---|---|
 | `@expect.array.uniqueItems` with `@expect.array.key` on fields of the items | compares only the key fields | does not check that items are unique |
 | a dynamic key that matches several patterns | one of them must accept the value | all of them must accept it |
+| an unknown field in an object with `@expect.unknownProps 'strip'` | removed | refused with `closed: true` |
 | a `long` with 19 digits that is too large for 64 bits | refused | accepted |
 
 ## Flags of `@expect.pattern` {#flags}

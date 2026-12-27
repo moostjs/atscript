@@ -79,6 +79,8 @@ const validator = Order.validator({ partial: (type, path) => path === 'address' 
 
 In a union, `'strip'` deletes the fields that are unknown to the type that matched.
 
+An object with [`@expect.unknownProps`](/packages/typescript/validation-rules#unknown-fields) in the model does not follow the option.
+
 In a type made by [`fromJsonSchema()`](/packages/typescript/json-schema-import) from an `allOf`, each part is checked on its own. A field that only another part has is unknown to it, so `'error'` refuses it and `'strip'` deletes it. Use `'ignore'` for such types. An intersection in an `.as` file does not have this problem.
 
 ### `skipList`

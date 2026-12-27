@@ -26,7 +26,7 @@ Each of them takes your own error text as its last argument. A field can have se
 - The flag `g` has no effect, and `y` lets a pattern match only at the start of the text. The compiler warns about both.
 - `@expect.min` and `@expect.max` do not work on `decimal` and `long`, which are strings at runtime.
 
-Two more annotations belong to validation, but are no rules themselves: `@expect.message` is the [text for a wrong type](/packages/typescript/validation-errors#write-your-own-message), and `@expect.array.key` names the fields that identify [an item of a list](#unique-items).
+Three more annotations belong to validation, but are no rules themselves: `@expect.unknownProps` says what happens to [fields that an object does not have](#unknown-fields), `@expect.message` is the [text for a wrong type](/packages/typescript/validation-errors#write-your-own-message), and `@expect.array.key` names the fields that identify [an item of a list](#unique-items).
 
 Semantic types such as `string.email` or `number.int.uint8` carry rules of their own, also inside a union, a list or a tuple (`string.email[]`). They are listed in the [Primitives Reference](/packages/typescript/primitives-reference).
 
@@ -165,12 +165,43 @@ export interface OrderChanges {
 }
 ```
 
-| [`unknownProps`](/packages/typescript/validation-reference#unknownprops) | Which keys count |
+| `unknownProps` ([option](/packages/typescript/validation-reference#unknownprops) or [annotation](#unknown-fields)) | Which keys count |
 |---|---|
 | `'error'`, `'strip'` | those that the model has |
 | `'ignore'` | all keys of the object |
 
 A key counts even if its value is `undefined`. The fields of the object are checked too, so their errors come in the same list.
+
+## Unknown fields of one object {#unknown-fields}
+
+A field that the model does not have is an error. Sometimes one object comes from another program that adds fields as it likes, while the rest should stay strict. `@expect.unknownProps` decides it for this object:
+
+```atscript
+export interface Payment {
+    id: string
+    amount: number
+
+    // the provider adds fields to it at any time
+    @expect.unknownProps 'strip'
+    details: {
+        method: string
+        address: { city: string }
+    }
+}
+```
+
+| Value | A field that the object does not have |
+|---|---|
+| `'error'` | is an `UNEXPECTED_PROPERTY` error |
+| `'strip'` | is removed, once the whole value has passed |
+| `'ignore'` | stays, without an error |
+
+- It wins over the [option `unknownProps`](/packages/typescript/validation-reference#unknownprops) of the validator, but only for this object. For the objects inside it, such as `address`, the option decides again.
+- It can stand above an `interface`, or above a field whose type is an object. The field wins over the type.
+- Like other annotations above an interface, it is taken over by `A & B`, but not by an interface that `extends` it: write it there again.
+- For the objects of a list, or for an object that may be `null`, write it above the `interface` and use that type: `details: Details | null`, `lines: Line[]`.
+- In a union, the first type that accepts the value wins, and with `'strip'` or `'ignore'` a type accepts extra fields. So write such a type last, or give all types a field that tells them apart (`kind: 'card'`).
+- Like the option, `'strip'` changes your object. [`toStandardSchema()`](/packages/typescript/standard-schema) returns a copy instead.
 
 ## Rules about several fields
 
