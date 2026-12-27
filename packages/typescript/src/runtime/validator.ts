@@ -301,8 +301,10 @@ export class Validator<
   ): false {
     const actual = typeOf(value)
     const params = expected === undefined ? { actual } : { expected, actual }
-    const text = defaultText(code, value === null ? { ...params, actual: 'null' } : params)
-    this.builtin(code, params, expectMessage(def), { text })
+    const custom = expectMessage(def)
+    const text =
+      value === null && !custom ? defaultText(code, { ...params, actual: 'null' }) : undefined
+    this.builtin(code, params, custom, { text })
     return false
   }
 
@@ -708,10 +710,14 @@ export class Validator<
     def: TAtscriptAnnotatedType<TAtscriptTypeComplex>,
     details: TError[] | undefined
   ): TError[] {
-    const expected = def.type.items.map(branchName).join(', ')
-    const text =
-      this.brokenRule(details) ?? defaultText('UNION', { expected: allowedText(def.type.items) })
-    return [this.builtin('UNION', { expected }, expectMessage(def), { details, text })]
+    const names = def.type.items.map(branchName)
+    const params = { expected: names.join(', ') }
+    const custom = expectMessage(def)
+    const text = custom
+      ? undefined
+      : (this.brokenRule(details) ??
+        defaultText('UNION', { expected: allowedText(def.type.items, names) }))
+    return [this.builtin('UNION', params, custom, { details, text })]
   }
 
   /**
@@ -1654,11 +1660,14 @@ const MAX_NAMED = 10
 
 /**
  * What a union allows, for the text of its error: a literal (also in a union of literals only) and
- * `null` by value, another branch as in `params.expected`.
+ * `null` by value, another branch as in `params.expected` (`names`).
  */
-function allowedText(items: TAtscriptAnnotatedType[]): string {
-  const names = items.flatMap((item, i) => literalTexts(item) ?? [branchName(item, i)])
-  return names.length > MAX_NAMED ? `${names.slice(0, MAX_NAMED).join(', ')}, …` : names.join(', ')
+function allowedText(items: TAtscriptAnnotatedType[], names: string[]): string {
+  const texts: string[] = []
+  for (let i = 0; i < items.length && texts.length <= MAX_NAMED; i++) {
+    texts.push(...(literalTexts(items[i]) ?? [names[i]]))
+  }
+  return texts.length > MAX_NAMED ? `${texts.slice(0, MAX_NAMED).join(', ')}, …` : texts.join(', ')
 }
 
 /** The values of a literal, of `null` or of a union of these; `undefined` for another type. */
