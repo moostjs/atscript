@@ -11,7 +11,7 @@ import { ANTHROPIC_STRICT } from '../runtime/json-schema-strict'
 import { normalizeForType } from '../runtime/normalize'
 import { deserializeAnnotatedType, serializeAnnotatedType } from '../runtime/serialize'
 import { toStandardSchema } from '../runtime/standard-schema'
-import { Validator, type TValidatorOptions } from '../runtime/validator'
+import { CheckOnlyValidator, Validator, type TValidatorOptions } from '../runtime/validator'
 import { deepFreeze, prepareFixtures, rng, WalkValidator } from '../test-utils'
 
 /*
@@ -195,6 +195,9 @@ describe('@expect.unknownProps', () => {
         continue
       }
       const interpreted = deserializeAnnotatedType(serializeAnnotatedType(type))
+      const bare = deserializeAnnotatedType(
+        serializeAnnotatedType(type, { ignoreAnnotations: ['expect.unknownProps'] })
+      )
       bound += boundCheck(type) === null ? 0 : 1
       const props = [...type.type.props.keys()] as string[]
       for (let i = 0; i < 400; i++) {
@@ -226,13 +229,102 @@ describe('@expect.unknownProps', () => {
             passed += ok ? 1 : 0
             results.add(JSON.stringify([ok, data, validator.errors]))
           }
-          expect(results.size, `${name} ${JSON.stringify([opts, value])}`).toBe(1)
+          const at = `${name} ${JSON.stringify([opts, value])}`
+          expect(results.size, at).toBe(1)
+          // The option given: as a model without the annotation, not given: as the validator
+          const { unknownProps: _, ...rest } = opts
+          const frozen = deepFreeze(structuredClone(value))
+          for (const [askOpts, as] of [
+            [opts, bare],
+            [rest, interpreted],
+          ] as const) {
+            const answers = new Set<string>()
+            for (const validator of [
+              new WalkValidator(as, askOpts),
+              new CheckOnlyValidator(interpreted, askOpts),
+              new CheckOnlyValidator(type, askOpts),
+            ]) {
+              const data = validator instanceof WalkValidator ? structuredClone(value) : frozen
+              answers.add(JSON.stringify([validator.validate(data, true), validator.errors]))
+            }
+            expect(answers.size, at).toBe(1)
+          }
         }
       }
     }
     // (WHY: the comparison is worth something only when many values pass, and compiled checks run)
     expect(passed).toBeGreaterThan(5000)
     expect(bound).toBeGreaterThan(10)
+  })
+})
+
+describe('CheckOnlyValidator', () => {
+  /** Whether the frozen `value` passes, or the paths of its errors. */
+  const ask = (type: TAtscriptAnnotatedType, value: unknown, opts?: Partial<TValidatorOptions>) => {
+    const validator = new CheckOnlyValidator(type, opts)
+    return validator.validate(deepFreeze(structuredClone(value)), true)
+      ? true
+      : validator.errors.map(e => e.path)
+  }
+
+  it('never changes the value', () => {
+    expect(ask(m.Fields, { type: { a: 1, z: 1 }, list: [{ z: 1 }] })).toBe(true)
+    expect(ask(m.Fields, { plain: { z: 1 } }, { unknownProps: 'strip' })).toBe(true)
+    // (with a plugin: the walk)
+    expect(ask(m.Fields, { type: { z: 1 } }, { plugins: [() => undefined] })).toBe(true)
+  })
+
+  it('without the option, the annotation decides', () => {
+    expect(ask(m.Fields, { strip: { z: 1 }, open: { z: 1 } })).toBe(true)
+    expect(ask(m.Fields, { closed: { z: 1 }, plain: { z: 1 } })).toEqual(['closed.z', 'plain.z'])
+    expect(ask(m.Fields, { strip: { z: 1 } }, { partial: true, unknownProps: undefined })).toBe(
+      true
+    )
+  })
+
+  it('the option wins over the annotation, at any depth', () => {
+    const value = {
+      type: { z: 1, in: { z: 1 } },
+      closed: { z: 1, in: { z: 1 } },
+      other: { z: 1 },
+      list: [{ z: 1 }],
+      maybe: { z: 1 },
+    }
+    expect(ask(m.Fields, value, { unknownProps: 'ignore' })).toBe(true)
+    expect(ask(m.Fields, value, { unknownProps: 'strip' })).toBe(true)
+    expect(ask(m.Fields, { strip: { z: 1 }, open: { z: 1 } }, { unknownProps: 'error' })).toEqual([
+      'strip.z',
+      'open.z',
+    ])
+    const tree = { z: 1, in: { strict: { z: 1, strict: { z: 1 } } } }
+    expect(ask(m.Tree, tree)).toEqual(['in.strict.strict.z', 'in.strict.z'])
+    expect(ask(m.Tree, tree, { unknownProps: 'ignore' })).toBe(true)
+  })
+
+  it('the option decides which keys count', () => {
+    const value = { strip: { a: 1, z: 1 } }
+    expect(ask(m.Counted, value)).toBe(true)
+    expect(ask(m.Counted, value, { unknownProps: 'ignore' })).toEqual(['strip'])
+    expect(ask(m.Counted, { open: { a: 1, z: 1 } }, { unknownProps: 'strip' })).toBe(true)
+  })
+
+  it('asks which type of a union a value has', () => {
+    const variantOf = (value: unknown, opts?: Partial<TValidatorOptions>) =>
+      m.Unions.type.props
+        .get('kind')
+        .type.items.findIndex((item: TAtscriptAnnotatedType) => ask(item, value, opts) === true)
+    expect(variantOf({ kind: 'cat', a: 1, note: 1 })).toBe(0)
+    expect(variantOf({ kind: 'cat', a: 1, note: 1 }, { unknownProps: 'ignore' })).toBe(0)
+    expect(variantOf({ kind: 'dog', note: 1 })).toBe(-1)
+    expect(variantOf({ kind: 'dog', note: 1 }, { unknownProps: 'ignore' })).toBe(1)
+  })
+
+  it('normalizeForType: the annotation wins over the option of the caller', () => {
+    // (both branches fit 'Ab' and disagree; as Lower alone takes `z`, it decides)
+    const input = deepFreeze({ value: { code: 'Ab', z: 1 } })
+    expect(normalizeForType(m.Codes, input, { unknownProps: 'error' })).toEqual({
+      value: { code: 'ab', z: 1 },
+    })
   })
 })
 

@@ -1,8 +1,8 @@
 import type { TAtscriptAnnotatedType, TAtscriptTypeFinal } from './annotated-type'
 import { isPhantomType } from './annotated-type'
 import { enterCut, type TCutPath } from './cut'
+import { JudgeValidator } from './judge-validator'
 import { runWalk, type TWalk } from './traverse'
-import { JudgeValidator } from './validator'
 
 /**
  * Custom resolver function for computing field values.

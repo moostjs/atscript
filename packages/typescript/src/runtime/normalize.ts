@@ -7,8 +7,9 @@ import type {
 } from './annotated-type'
 import { typeWriteCount } from './compiled-check/tracking'
 import { isPlainObject, mapItems, mapProps, NO_MATCH } from './copy-on-change'
+import { JudgeValidator } from './judge-validator'
 import { metaEmpty } from './layers'
-import { JudgeValidator, unionDiscriminator } from './validator'
+import { unionDiscriminator } from './validator'
 import type { TValidatorOptions, Validator } from './validator'
 
 const TRIM = 1

@@ -95,7 +95,10 @@ export interface TValidatorOptions {
     | ((type: TAtscriptAnnotatedType<TAtscriptTypeObject>, path: string) => boolean)
   replace?: (type: TAtscriptAnnotatedType, path: string) => TAtscriptAnnotatedType
   plugins: TValidatorPlugin[]
-  /** `@expect.unknownProps` of an object type wins over it, for that object. */
+  /**
+   * `@expect.unknownProps` of an object type wins over it, for that object (not in a
+   * {@link CheckOnlyValidator}).
+   */
   unknownProps: 'strip' | 'ignore' | 'error'
   errorLimit: number
   skipList?: Set<string>
@@ -433,6 +436,11 @@ export class Validator<
    */
   protected get shortcuts(): boolean {
     return this.constructor === Validator && !this.hasPlugins && !this.hasReplace
+  }
+
+  /** What happens to the unknown keys of an object of type `def`. */
+  protected unknownPropsFor(def: TAtscriptAnnotatedType): TValidatorOptions['unknownProps'] {
+    return unknownPropsOf(def, this.opts.unknownProps)
   }
 
   /** Validates `value` against `def` (after `replace`, `optional` and the plugins). */
@@ -1122,7 +1130,7 @@ export class Validator<
 
     // Handle unknown props — skip entirely when ignoring and no patterns
     const hasPatterns = def.type.propsPatterns.length > 0
-    const unknownProps = unknownPropsOf(def, this.opts.unknownProps)
+    const unknownProps = this.unknownPropsFor(def)
     if (unknownProps !== 'ignore' || hasPatterns) {
       const keys = Object.keys(value)
       for (const key of keys) {
@@ -1447,10 +1455,7 @@ export class Validator<
     skipList: Set<string> | undefined
   ): number {
     const keys = Object.keys(value)
-    if (
-      shape.type.kind !== 'object' ||
-      unknownPropsOf(shape, this.opts.unknownProps) === 'ignore'
-    ) {
+    if (shape.type.kind !== 'object' || this.unknownPropsFor(shape) === 'ignore') {
       return keys.length
     }
     const type = shape.type as TAtscriptTypeObject
@@ -1472,11 +1477,43 @@ export class Validator<
   }
 }
 
-/** A validator that never changes the value: the unknown keys to strip stay. */
-export class JudgeValidator extends Validator {
-  // (this subclass changes no result of the walk)
+/**
+ * A {@link Validator} that only checks: it never changes the value, so it is right for data that
+ * belongs to somebody else (a form, a frozen object) and for questions such as "which type of a
+ * union is this?".
+ *
+ * - Fields to strip (`unknownProps: 'strip'`, `@expect.unknownProps 'strip'`) pass and stay.
+ * - `unknownProps`, when you give it, wins over `@expect.unknownProps` in the model, at every
+ *   level: with `'ignore'`, unknown fields are never an error. Without it, the model decides, as
+ *   in a {@link Validator}.
+ *
+ * @example
+ * ```ts
+ * const validator = new CheckOnlyValidator(Order, { unknownProps: 'ignore' })
+ * if (!validator.validate(data, true)) {
+ *   console.log(validator.errors)
+ * }
+ * ```
+ */
+export class CheckOnlyValidator<
+  T extends TAtscriptAnnotatedType = TAtscriptAnnotatedType,
+  DataType = TAtscriptDataType<T>,
+> extends Validator<T, DataType> {
+  /** Whether the option `unknownProps` wins over `@expect.unknownProps`. */
+  protected optionWins: boolean
+
+  constructor(def: T, opts?: Partial<TValidatorOptions>) {
+    super(def, opts)
+    this.optionWins = opts?.unknownProps !== undefined
+  }
+
+  // (the shortcuts read the annotations: only the walk knows an option that wins over them)
   protected get shortcuts(): boolean {
-    return !this.hasPlugins && !this.hasReplace
+    return !this.optionWins && !this.hasPlugins && !this.hasReplace
+  }
+
+  protected unknownPropsFor(def: TAtscriptAnnotatedType): TValidatorOptions['unknownProps'] {
+    return this.optionWins ? this.opts.unknownProps : super.unknownPropsFor(def)
   }
 
   protected finishStrips(strips: unknown[]) {
