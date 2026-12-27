@@ -4,7 +4,6 @@ import Ajv from 'ajv'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { boundCheck, compileType } from '../../test/compiled-engine'
-import { tsPlugin } from '../plugin'
 import type { TAtscriptAnnotatedType } from '../runtime/annotated-type'
 import { createDataFromAnnotatedType } from '../runtime/default-value'
 import { buildJsonSchema } from '../runtime/json-schema'
@@ -29,7 +28,8 @@ beforeAll(async () => {
   await prepareFixtures({
     rootDir,
     entries: ['base.as', 'models.as'],
-    plugins: [tsPlugin({ jsonSchema: 'lazy', compileValidators: true })],
+    formats: ['js'],
+    tsPluginOptions: { compileValidators: true },
   })
   m = await import(path.join(rootDir, 'models.as.js'))
 })
