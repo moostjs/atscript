@@ -277,6 +277,14 @@ describe('Validator at arrays', () => {
     expect(validator.validate(['hello', {}], true)).toBe(false)
   })
 
+  it('uniqueItems: a BigInt in the list is a wrong type, not a crash', () => {
+    const item = defineAnnotatedType().designType('number')
+    const t = defineAnnotatedType('array').of(item.$type).annotate('expect.array.uniqueItems', true)
+    const validator = new Validator(t.$type)
+    expect(validator.validate([1n, 2], true)).toBe(false)
+    expect(validator.errors).toMatchObject([{ path: '0', code: 'TYPE' }])
+  })
+
   it('unique items by key: an item without its key is reported by its own validation', () => {
     const str = () => defineAnnotatedType().designType('string')
     const item = defineAnnotatedType('object')
