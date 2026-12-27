@@ -1,3 +1,9 @@
+## [0.2.66](https://github.com/moostjs/atscript/compare/v0.2.65...v0.2.66) (2026-12-27)
+
+
+### Bug Fixes
+
+* **typescript:** dropOptionalNulls stops where the type has no place for a value, no stack overflow ([c99a9d2](https://github.com/moostjs/atscript/commit/c99a9d29ed8b590804521ca1f82e326441fd06d9))
 ## [0.2.65](https://github.com/moostjs/atscript/compare/v0.2.64...v0.2.65) (2026-12-27)
 
 
