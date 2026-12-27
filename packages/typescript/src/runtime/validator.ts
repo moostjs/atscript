@@ -1464,6 +1464,10 @@ function detailsOnce(errors: TError[], seen: Set<TError>) {
 
 /** `JSON.stringify` replacer: the keys of every object in one order, so equal objects give one text. */
 function sortedKeys(_key: string, value: unknown): unknown {
+  if (typeof value === 'bigint') {
+    // (JSON has no such value: the item's own validation refuses it)
+    return `${value}n`
+  }
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
     : value
