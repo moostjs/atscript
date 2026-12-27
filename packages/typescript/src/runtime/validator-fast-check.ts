@@ -47,7 +47,7 @@ export { DECIMAL_RE } from './validator-keys'
  * Union branches are tried in declared order, continuing past `FAIL` and stopping
  * at `BAIL`, which keeps union results identical to the walk.
  *
- * `unknownProps: 'strip'`: like the walk, this check records the unknown keys of each object
+ * `unknownProps: 'strip'` (the option, or `@expect.unknownProps` of an object): like the walk, this check records the unknown keys of each object
  * that passes (`pendingStrips`, in the order the objects complete), drops what a rejected union
  * branch recorded, and deletes the keys only when the whole value passes. Neither reads a
  * stripped input, so a `PASS` performs exactly the walk's deletions and `FAIL` / `BAIL` leave
@@ -73,7 +73,7 @@ export const WASTE_BEFORE_MEMO = 16
 /** Incremented per {@link fastCheckPasses} call; snapshots verified in older calls re-verify. */
 let stamp = 0
 
-/** A 'strip' {@link fastCheckPasses} call is in progress (the pending strips below are its own). */
+/** A {@link fastCheckPasses} call is in progress (the pending strips below are its own). */
 let stripping = false
 
 /**
@@ -94,11 +94,13 @@ export function fastCheckPasses(
   opts: TValidatorOptions,
   finishStrips = performStrips
 ): boolean {
-  if (opts.unknownProps === 'strip') {
-    return fastCheckStripping(def, value, opts, finishStrips)
+  if (stripping) {
+    // Re-entered mid-check (a getter / proxy validating): leave this one to the walk.
+    return false
   }
   // A new call: every plan re-verifies itself against the live type when first reached.
   stamp++
+  stripping = true
   // (the union memo is the call's own, made only once it wastes work: see `unionWaste`)
   if (COMPILED_ENV.m !== undefined) {
     COMPILED_ENV.m = undefined
@@ -109,42 +111,16 @@ export function fastCheckPasses(
   } catch {
     // Let the walk reproduce (or not) the failure with its own semantics.
     passed = false
-  }
-  if (COMPILED_ENV.m !== undefined) {
-    COMPILED_ENV.m = undefined
-  }
-  return passed
-}
-
-/** {@link fastCheckPasses} for `unknownProps: 'strip'`: performs the recorded strips on a pass. */
-function fastCheckStripping(
-  def: TAtscriptAnnotatedType,
-  value: unknown,
-  opts: TValidatorOptions,
-  finishStrips: typeof performStrips
-): boolean {
-  if (stripping) {
-    // Re-entered mid-check (a getter / proxy validating): leave this one to the walk.
-    return false
-  }
-  stamp++
-  stripping = true
-  if (COMPILED_ENV.m !== undefined) {
-    COMPILED_ENV.m = undefined
-  }
-  let passed: boolean
-  try {
-    passed = check(def, value, opts) === PASS
-  } catch {
-    passed = false
   } finally {
     stripping = false
   }
   if (COMPILED_ENV.m !== undefined) {
     COMPILED_ENV.m = undefined
   }
-  // Outside the try: a failing `delete` throws from the walk too, at the same key.
-  finishStrips(pendingStrips, passed)
+  if (pendingStrips.length > 0) {
+    // Outside the try: a failing `delete` throws from the walk too, at the same key.
+    finishStrips(pendingStrips, passed)
+  }
   return passed
 }
 
@@ -241,6 +217,18 @@ export function acceptsNull(def: TAtscriptAnnotatedType): boolean {
     }
   }
   return false
+}
+
+/**
+ * What happens to the unknown keys of an object of type `def`: its `@expect.unknownProps`, else
+ * the `option` of the call.
+ */
+export function unknownPropsOf(
+  def: TAtscriptAnnotatedType,
+  option: TValidatorOptions['unknownProps']
+): TValidatorOptions['unknownProps'] {
+  const own = filledMeta(def.metadata)?.get('expect.unknownProps')
+  return (own as TValidatorOptions['unknownProps'] | undefined) ?? option
 }
 
 /** What compiled checks share with the interpreted pre-check. */
@@ -760,10 +748,10 @@ function countFails(
 function keptKeys(
   props: Map<string, TAtscriptAnnotatedType>,
   value: object,
-  opts: TValidatorOptions
+  unknownProps: TValidatorOptions['unknownProps']
 ): number {
   const keys = Object.keys(value)
-  if (opts.unknownProps !== 'strip') {
+  if (unknownProps !== 'strip') {
     return keys.length
   }
   let count = 0
@@ -791,13 +779,14 @@ function objectKeyCounts(
     return PASS
   }
   const type = branch.type as TAtscriptTypeObject
+  const unknownProps = unknownPropsOf(branch, opts.unknownProps)
   let count: number
   if (type.kind !== 'object') {
     count = Object.keys(value).length
-  } else if (type.propsPatterns.length > 0 && opts.unknownProps !== 'ignore') {
+  } else if (type.propsPatterns.length > 0 && unknownProps !== 'ignore') {
     return BAIL
   } else {
-    count = keptKeys(type.props, value, opts)
+    count = keptKeys(type.props, value, unknownProps)
   }
   return countFails(count, minKeys, maxKeys) ? FAIL : PASS
 }
@@ -848,7 +837,7 @@ function fastCheckObject(
   if (type.propsPatterns.length > 0) {
     return BAIL
   }
-  const unknownProps = opts.unknownProps
+  const unknownProps = unknownPropsOf(def, opts.unknownProps)
   const inUnion = (flags & IN_UNION) !== 0
   if (unknownProps === 'error' && !inUnion && hasUnknownKey(type.props, value)) {
     // Outside unions a FAIL always ends in the walk: no need to check the props first.
@@ -1028,7 +1017,7 @@ class Plan {
    * Annotation keys the node's check reads, and their values (`undefined` when absent):
    * string `meta.required, expect.minLength, maxLength, pattern`; number `expect.int, min,
    * max, exclusiveMin, exclusiveMax`; boolean `meta.required`; array `expect.minLength, maxLength, array.uniqueItems`;
-   * object `expect.minKeys, maxKeys`.
+   * object `expect.minKeys, maxKeys, unknownProps`.
    */
   k0: string | undefined = undefined
   k1: string | undefined = undefined
@@ -1444,16 +1433,16 @@ function checkObject(plan: Plan, value: any, flags: number, opts: TValidatorOpti
   }
   // Unlike fastCheckObject, the unknown-key scan deliberately stays after the props even for
   // 'error' outside unions: `byKey` and the child `op`s are only verified by the loop above.
-  const unknownProps = opts.unknownProps
   // Every prop and child plan was verified in the loop above, so `byKey` and `op` are current.
   const byKey = plan.byKey!
   // Key counts after the props (the walk reports them and still checks the props).
   if (plan.metaStamp !== stamp) {
     refreshMeta(plan)
   }
+  const unknownProps = plan.m2 ?? opts.unknownProps
   if (
     (plan.m0 !== undefined || plan.m1 !== undefined) &&
-    planKeyCountFails(plan, byKey, value, opts)
+    planKeyCountFails(plan, byKey, value, unknownProps)
   ) {
     return FAIL
   }
@@ -1477,11 +1466,11 @@ function planKeyCountFails(
   plan: Plan,
   byKey: Map<string, Plan>,
   value: object,
-  opts: TValidatorOptions
+  unknownProps: TValidatorOptions['unknownProps']
 ): boolean {
   const keys = Object.keys(value)
   let count = keys.length
-  if (opts.unknownProps === 'strip') {
+  if (unknownProps === 'strip') {
     count = 0
     for (const key of keys) {
       const known = byKey.get(key)

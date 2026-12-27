@@ -2,6 +2,7 @@ import type { TAtscriptAnnotatedType, TAtscriptTypeFinal } from './annotated-typ
 import { isPhantomType } from './annotated-type'
 import { enterCut, type TCutPath } from './cut'
 import { runWalk, type TWalk } from './traverse'
+import { JudgeValidator } from './validator'
 
 /**
  * Custom resolver function for computing field values.
@@ -43,8 +44,8 @@ function resolveValue(
     if (raw === undefined) {
       return undefined
     }
-    // Callback returns already-parsed values — validate directly
-    if (prop.validator({ unknownProps: 'ignore' }).validate(raw, true)) {
+    // Callback returns already-parsed values — validate directly (its object is never changed)
+    if (new JudgeValidator(prop, { unknownProps: 'ignore' }).validate(raw, true)) {
       return { value: raw }
     }
     return undefined

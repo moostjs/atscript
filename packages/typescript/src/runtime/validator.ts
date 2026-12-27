@@ -23,6 +23,7 @@ import {
   rejectsNullAsRequired,
   stripAgain,
   stripsSince,
+  unknownPropsOf,
 } from './validator-fast-check'
 import { arrayKeyProps, boundOf, isLongText } from './validator-keys'
 import {
@@ -94,6 +95,7 @@ export interface TValidatorOptions {
     | ((type: TAtscriptAnnotatedType<TAtscriptTypeObject>, path: string) => boolean)
   replace?: (type: TAtscriptAnnotatedType, path: string) => TAtscriptAnnotatedType
   plugins: TValidatorPlugin[]
+  /** `@expect.unknownProps` of an object type wins over it, for that object. */
   unknownProps: 'strip' | 'ignore' | 'error'
   errorLimit: number
   skipList?: Set<string>
@@ -375,9 +377,10 @@ export class Validator<
         this.def,
         value,
         this.opts,
-        this.opts.unknownProps === 'strip'
-          ? (strips, passed) => this.finishStrips(strips, passed)
-          : undefined
+        // (a plain validator: the default, no function per call)
+        this.constructor === Validator
+          ? undefined
+          : (strips, passed) => this.finishStrips(strips, passed)
       )
     ) {
       return true
@@ -949,15 +952,19 @@ export class Validator<
   }
 
   /**
-   * An unknown key (`unknownProps`): 'error' reports it, 'strip' adds it to the keys to strip
-   * (returned; recorded in `strips` once the object passed).
+   * An unknown key of an object with `unknownProps`: 'error' reports it, 'strip' adds it to the
+   * keys to strip (returned; recorded in `strips` once the object passed).
    */
-  private unknownKey(key: string, keysToStrip: string[] | undefined): string[] | undefined {
-    if (this.opts.unknownProps === 'error') {
+  private unknownKey(
+    key: string,
+    unknownProps: TValidatorOptions['unknownProps'],
+    keysToStrip: string[] | undefined
+  ): string[] | undefined {
+    if (unknownProps === 'error') {
       this.push(key)
       this.fail('UNEXPECTED_PROPERTY', { property: clip(key) })
       this.pop(true)
-    } else if (this.opts.unknownProps === 'strip') {
+    } else if (unknownProps === 'strip') {
       ;(keysToStrip ??= []).push(key)
     }
     return keysToStrip
@@ -1115,7 +1122,8 @@ export class Validator<
 
     // Handle unknown props — skip entirely when ignoring and no patterns
     const hasPatterns = def.type.propsPatterns.length > 0
-    if (this.opts.unknownProps !== 'ignore' || hasPatterns) {
+    const unknownProps = unknownPropsOf(def, this.opts.unknownProps)
+    if (unknownProps !== 'ignore' || hasPatterns) {
       const keys = Object.keys(value)
       for (const key of keys) {
         if (skipList && skipList.has(key)) {
@@ -1158,8 +1166,8 @@ export class Validator<
             this.pop(false)
           }
         } else {
-          keysToStrip = this.unknownKey(key, keysToStrip)
-          if (this.opts.unknownProps === 'error') {
+          keysToStrip = this.unknownKey(key, unknownProps, keysToStrip)
+          if (unknownProps === 'error') {
             if (this.limitExceeded) {
               return false
             }
@@ -1439,7 +1447,10 @@ export class Validator<
     skipList: Set<string> | undefined
   ): number {
     const keys = Object.keys(value)
-    if (this.opts.unknownProps === 'ignore' || shape.type.kind !== 'object') {
+    if (
+      shape.type.kind !== 'object' ||
+      unknownPropsOf(shape, this.opts.unknownProps) === 'ignore'
+    ) {
       return keys.length
     }
     const type = shape.type as TAtscriptTypeObject
@@ -1458,6 +1469,18 @@ export class Validator<
       }
     }
     return count
+  }
+}
+
+/** A validator that never changes the value: the unknown keys to strip stay. */
+export class JudgeValidator extends Validator {
+  // (this subclass changes no result of the walk)
+  protected get shortcuts(): boolean {
+    return !this.hasPlugins && !this.hasReplace
+  }
+
+  protected finishStrips(strips: unknown[]) {
+    strips.length = 0
   }
 }
 

@@ -1024,6 +1024,29 @@ describe('type-guarded annotations on nullable fields', () => {
     })
     expect(sig.signatures[0].label).toContain('exclusiveMinValue')
   })
+
+  it('completes, hovers and checks @expect.unknownProps from the built-in specs', async () => {
+    const uri = 'file:///test.as'
+    const source =
+      "interface User {\n  @expect.unknownProps ''\n  meta: { a: string }\n  @expect.unknownProps 'strip'\n  tags: string[]\n}"
+    const { handlers } = singleDocRepo(uri, source, builtIns)
+    const completion = await handlers.onCompletion!({
+      textDocument: { uri },
+      position: { line: 1, character: 24 },
+    })
+    expect(completion.map((i: any) => i.label)).toEqual(["'error'", "'ignore'", "'strip'"])
+    const hover = await handlers.onHover!({
+      textDocument: { uri },
+      position: { line: 1, character: 12 },
+    })
+    expect(hover.contents.value).toContain('for this object only')
+    const doc = new AtscriptDoc(uri, builtIns)
+    doc.update(source)
+    expect(doc.getDiagMessages().map(m => m.message)).toEqual([
+      expect.stringContaining('must be one of [error, ignore, strip]'),
+      'Expected type is (object), got "array"',
+    ])
+  })
 })
 
 describe('built-in @emit annotations', () => {

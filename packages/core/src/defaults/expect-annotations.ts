@@ -215,6 +215,24 @@ export const expectAnnotations: TAnnotationsTree = {
     'expect.minKeys'
   ),
 
+  unknownProps: new AnnotationSpec({
+    description: annotationExample(
+      'What happens to fields that the type does not have, for this object only: `error` refuses ' +
+        'the value, `strip` removes them, `ignore` keeps them. It wins over the option ' +
+        '`unknownProps` of the validator. The objects inside follow the option again.',
+      "@expect.unknownProps 'strip'",
+      'payload: Payload'
+    ),
+    defType: ['object'],
+    defTypeNullable: false,
+    argument: {
+      name: 'unknownProps',
+      type: 'string',
+      values: ['error', 'ignore', 'strip'],
+      description: 'What happens to fields that the type does not have.',
+    },
+  }),
+
   message: new AnnotationSpec({
     description: annotationExample(
       'Custom error message for a type mismatch: wrong type (a non-finite number, a malformed ' +

@@ -20,7 +20,7 @@ import { filledMeta } from '../layers'
  * - `keyMask` has a bit (by {@link VALIDATOR_KEYS} index) per validator annotation that is
  *   *effective* on the node and relevant to its def (present; flags: truthy).
  *   `patternShape` has one char per `@expect.pattern` entry: `e` (empty, skipped),
- *   `n` (checked).
+ *   `n` (checked) — and one for `@expect.unknownProps`: `E` (error), `S` (strip), `I` (ignore).
  * - `slot`: the site's first K slot (see {@link siteSlotCount}); `slotCount` is the total.
  * - `EXT`: an anonymous reference into another module's type; bound to that type's own
  *   compiled check (as a template, against the referring node) when it has one, else
@@ -108,6 +108,7 @@ const B_EX_MAX = bit('expect.exclusiveMax')
 export const B_UNIQUE = bit('expect.array.uniqueItems')
 const B_MIN_KEYS = bit('expect.minKeys')
 const B_MAX_KEYS = bit('expect.maxKeys')
+const B_UNKNOWN_PROPS = bit('expect.unknownProps')
 
 /** Annotations the pre-check reads per kind of value (see validator-keys.ts). */
 export const STRING_BITS = bitsOf(STRING_KEYS)
@@ -251,6 +252,12 @@ export function keySlots(mask: number, shape: string, at: number): TKeySlots {
   return { minLength, maxLength, patterns, min, max, exMin, exMax, minKeys, maxKeys }
 }
 
+/** The `@expect.unknownProps` of a site, as its shape has it (`''`: the option of the call). */
+export type TUnknownProps = '' | 'E' | 'S' | 'I'
+export function unknownPropsMode(shape: string): TUnknownProps {
+  return (/[ESI]/.exec(shape)?.[0] ?? '') as TUnknownProps
+}
+
 /** The child sites of a def. */
 export function childSites(def: TDef): TSite[] {
   switch (def[0]) {
@@ -337,6 +344,10 @@ export function readKeys(
       continue
     }
     mask |= b
+    if (b === B_UNKNOWN_PROPS) {
+      shape += raw === 'error' ? 'E' : raw === 'strip' ? 'S' : 'I'
+      continue
+    }
     if (out) {
       out[k] = boundOf(raw, BOUND_FIELDS[b] as never)
     }

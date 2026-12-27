@@ -58,8 +58,8 @@ export const ARRAY_KEYS = [
   'expect.array.uniqueItems',
 ] as const
 
-/** Annotations of an object node, in check order (before its props). */
-export const OBJECT_KEYS = ['expect.minKeys', 'expect.maxKeys'] as const
+/** Annotations of an object node (before its props). */
+export const OBJECT_KEYS = ['expect.minKeys', 'expect.maxKeys', 'expect.unknownProps'] as const
 
 /**
  * Every annotation key the validator pre-check reads. The order is the bit order of
@@ -78,6 +78,7 @@ export const VALIDATOR_KEYS = [
   'expect.array.uniqueItems',
   'expect.minKeys',
   'expect.maxKeys',
+  'expect.unknownProps',
 ] as const
 
 /**

@@ -53,6 +53,8 @@ import {
   type TKeySlots,
   type TLayout,
   type TSite,
+  type TUnknownProps,
+  unknownPropsMode,
 } from './layout'
 
 /** A site's annotation mask / pattern shape and first value slot. */
@@ -142,7 +144,9 @@ class CheckEmitter {
     const body: string[] = []
     for (let d = 0; d < this.defs.length; d++) {
       if (this.fn[d]) {
-        body.push(...this.defFunction(d))
+        for (const mode of this.modes(d)) {
+          body.push(...this.defFunction(d, mode))
+        }
       }
     }
     body.push(...this.extra)
@@ -185,6 +189,18 @@ class CheckEmitter {
       )
     }
     return ['(K, H) => {', ...indent([...head, ...body]), '}'].join('\n')
+  }
+
+  /**
+   * The `@expect.unknownProps` of the sites holding def `d`: an object def gets a function for
+   * each (`d3`, `d3S`), so that what the option of the call decides stays as it is.
+   */
+  private modes(d: number): Set<TUnknownProps> {
+    if (this.defs[d][0] !== D_OBJECT) {
+      return new Set([''])
+    }
+    const sites = [this.layout[1], ...this.defs.flatMap(childSites)]
+    return new Set(sites.filter(site => site[2] === d).map(site => unknownPropsMode(site[3])))
   }
 
   /**
@@ -345,12 +361,12 @@ class CheckEmitter {
     return [`function ${name}(v, f, o) {`, ...indent([...locals, ...lines]), '}']
   }
 
-  private defFunction(d: number): string[] {
+  private defFunction(d: number, mode: TUnknownProps): string[] {
     const def = this.defs[d]
-    return this.fnLines(`d${d}`, () => {
+    return this.fnLines(`d${d}${mode}`, () => {
       switch (def[0]) {
         case D_OBJECT: {
-          return this.objectBody(def)
+          return this.objectBody(def, mode)
         }
         case D_OBJECT_PATTERNS: {
           // Pattern props are left to the walk.
@@ -419,7 +435,7 @@ class CheckEmitter {
   }
 
   /** Mirrors `fastCheckObject` (+ `pendStrips` / `hasUnknownKey`). */
-  private objectBody(def: TDef): string[] {
+  private objectBody(def: TDef, mode: TUnknownProps): string[] {
     const props = this.objectProps(def)
     const lines = [`if (${notObject('v')}) return 0`]
     if (
@@ -462,9 +478,16 @@ class CheckEmitter {
     }
     // Unknown keys, after the props: 'error' fails (outside unions a FAIL may come late, as it
     // ends in the walk; inside, the props must be visited first); 'strip' records them (deleted
-    // once the whole value passed).
+    // once the whole value passed). `mode`: decided by the annotation, not by the option.
+    if (mode === 'I') {
+      return [...lines, 'return 1']
+    }
     const known = props.map(p => p.key)
-    const onUnknown = `{ if ((f & ${F_ERROR}) !== 0) return 0; pk.push(v, k) }`
+    const onUnknown = {
+      '': `{ if ((f & ${F_ERROR}) !== 0) return 0; pk.push(v, k) }`,
+      'E': 'return 0',
+      'S': 'pk.push(v, k)',
+    }[mode]
     const scan =
       known.length === 0
         ? [`for (const k in v) if (ho.call(v, k)) ${onUnknown}`]
@@ -478,8 +501,9 @@ class CheckEmitter {
             '  }',
             '}',
           ]
-    lines.push(`if ((f & ${F_ERROR | F_STRIP}) !== 0) {`, ...indent(scan), '}', 'return 1')
-    return lines
+    return mode
+      ? [...lines, ...scan, 'return 1']
+      : [...lines, `if ((f & ${F_ERROR | F_STRIP}) !== 0) {`, ...indent(scan), '}', 'return 1']
   }
 
   /** The checks of object props `props` (labeled blocks: a failure sets `r = 0`). */
@@ -579,7 +603,11 @@ class CheckEmitter {
       if (kind === D_OBJECT && (mask & OBJECT_BITS) !== 0) {
         // The key counts after the props (the walk reports them and still checks the props).
         const ks = keySlots(mask, shape, at)
-        return [...this.call(`d${d}`, x, ctx), ...this.keyCountChecks(ks, x, ctx.fail, def)]
+        const mode = unknownPropsMode(shape)
+        return [
+          ...this.call(`d${d}${mode}`, x, ctx),
+          ...this.keyCountChecks(ks, x, ctx.fail, def, mode),
+        ]
       }
       // (D_OBJECT_PATTERNS checks return 2 for any object: the walk counts its keys)
       return this.call(`d${d}`, x, ctx)
@@ -756,9 +784,16 @@ class CheckEmitter {
   /**
    * `@expect.minKeys` / `maxKeys` of object `x` matched as object def `def`: the keys the result
    * keeps (with `unknownProps: 'strip'` the declared ones, else every own key: with 'error' the
-   * def already failed an object with an unknown key).
+   * def already failed an object with an unknown key). `mode`: its `@expect.unknownProps`.
    */
-  private keyCountChecks(ks: TKeySlots, x: string, fail: string, def: TDef): string[] {
+  // oxlint-disable-next-line max-params
+  private keyCountChecks(
+    ks: TKeySlots,
+    x: string,
+    fail: string,
+    def: TDef,
+    mode: TUnknownProps
+  ): string[] {
     if (ks.minKeys < 0 && ks.maxKeys < 0) {
       return []
     }
@@ -775,24 +810,22 @@ class CheckEmitter {
       known.length === 0
         ? []
         : [
-            `  for (const k in ${x}) {`,
-            `    if (!ho.call(${x}, k)) continue`,
-            '    switch (k) {',
-            ...known.map(key => `      case ${literalSource(key)}:`),
-            `        ${n}++`,
-            '    }',
+            `for (const k in ${x}) {`,
+            `  if (!ho.call(${x}, k)) continue`,
+            '  switch (k) {',
+            ...known.map(key => `    case ${literalSource(key)}:`),
+            `      ${n}++`,
             '  }',
+            '}',
           ]
-    return [
-      `let ${n}`,
-      `if ((f & ${F_STRIP}) === 0) {`,
-      `  ${n} = Object.keys(${x}).length`,
-      '} else {',
-      `  ${n} = 0`,
-      ...scan,
-      '}',
-      `if (${conds.join(' || ')}) ${fail}`,
-    ]
+    const every = [`${n} = Object.keys(${x}).length`]
+    const declared = [`${n} = 0`, ...scan]
+    const count = mode
+      ? mode === 'S'
+        ? declared
+        : every
+      : [`if ((f & ${F_STRIP}) === 0) {`, ...indent(every), '} else {', ...indent(declared), '}']
+    return [`let ${n}`, ...count, `if (${conds.join(' || ')}) ${fail}`]
   }
 
   /** Mirrors `fastCheckUnionConstraints` (the caller skips literal branches). */
@@ -842,7 +875,7 @@ class CheckEmitter {
     x: string,
     fail: string
   ) {
-    const [optional, , d] = item
+    const [optional, , d, itemShape] = item
     const def = this.defs[d]
     if (optional) {
       return constraints
@@ -852,7 +885,7 @@ class CheckEmitter {
       return this.arrayConstraints(mask, ks, x, fail)
     }
     if (def[0] === D_OBJECT) {
-      return this.keyCountChecks(ks, x, fail, def)
+      return this.keyCountChecks(ks, x, fail, def, unknownPropsMode(itemShape))
     }
     if (def[0] !== D_FINAL) {
       return constraints

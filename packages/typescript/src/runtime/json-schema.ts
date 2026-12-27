@@ -27,7 +27,8 @@ export type TJsonSchema = Record<string, any>
 export interface TJsonSchemaOptions {
   /**
    * `additionalProperties: false` on every object schema: the schema rejects keys the type does
-   * not declare, as the validator does with its default `unknownProps: 'error'`.
+   * not declare, as the validator does with its default `unknownProps: 'error'`. An object type
+   * with `@expect.unknownProps 'ignore'` stays open; one with `'error'` is closed anyway.
    * *(default: `false`)*
    */
   closed?: boolean
@@ -77,6 +78,9 @@ const ANNOTATION_KEYWORDS = [
   ['meta.label', 'title'],
   ['meta.description', 'description'],
 ] as const
+
+/** What a named type's `$defs` entry takes from the annotations of the type (see `sharedDefs`). */
+const ENTRY_KEYS = ['meta.label', 'meta.description', 'expect.unknownProps'] as const
 
 /**
  * Builds a JSON Schema from an {@link TAtscriptAnnotatedType}.
@@ -284,11 +288,35 @@ export function buildJsonSchema(
       }
       schema.patternProperties = patternProperties(built, Object.keys(properties))
     }
-    if (closed) {
+    if (closes(d)) {
       schema.additionalProperties = false
     }
     return schema
   }
+
+  /** Whether the schema of an object of type `def` refuses unknown keys. */
+  const closes = (def: TAtscriptAnnotatedType): boolean => {
+    const own = def.metadata.get('expect.unknownProps')
+    return own === 'error' || (closed && own !== 'ignore')
+  }
+  /**
+   * The key of the `$defs` entry of named object `def`: its type def. A use with an
+   * `@expect.unknownProps` of its own, whose object is open where that of the type is closed (or
+   * the other way round), has an entry of its own, as nothing beside a `$ref` can say that.
+   */
+  const entryKey = (def: TAtscriptAnnotatedType): object => {
+    if (closes(def) === closes(ownOf(def))) {
+      return def.type
+    }
+    let key = others.get(def.type)
+    if (!key) {
+      key = {}
+      others.set(def.type, key)
+    }
+    return key
+  }
+  /** The key of that other entry, by type def. */
+  const others = new Map<object, object>()
 
   /** Whether the root is being built (its own node met again below it is a reference). */
   let rootEntered = false
@@ -307,20 +335,21 @@ export function buildJsonSchema(
       // (a use without a known declaration — no `ref`, e.g. of a deserialized type — keeps a
       // title / description that other uses do not have: it is the field's, not the type's)
       const own = annotations || describe ? ownOf(def) : undefined
-      if (!defs.has(typeDef)) {
-        reserve(typeDef, def.id, true)
+      const key = entryKey(def)
+      if (!defs.has(key)) {
+        reserve(key, def.id, true)
         const outer = building
         building = new Map()
         const entry = (yield buildObject(def)) as TJsonSchema
         if (own) {
           applyNotes(entry, own)
         }
-        defs.get(typeDef)!.schema = entry
+        defs.get(key)!.schema = entry
         building = outer
       }
       // (the named entry is the type's own: this use's key counts and notes go next to the
       // reference)
-      return useOf(ref(typeDef), def, own, true)
+      return useOf(ref(key), def, own, true)
     }
     if (defs.has(typeDef)) {
       return (yield refTo(typeDef, def, shared.get(typeDef)?.first ?? ownOf(def))) as TJsonSchema
@@ -437,9 +466,9 @@ export function buildJsonSchema(
         const mapping: Record<string, string> = {}
         let mapped = false
         for (const [val, idx] of Object.entries(disc.indexMapping)) {
-          const itemType = items[idx].type
-          if (defs.has(itemType)) {
-            refs.push([mapping, val, itemType])
+          const key = items[idx].id ? entryKey(items[idx]) : items[idx].type
+          if (defs.has(key)) {
+            refs.push([mapping, val, key])
           } else if (def === type && !defs.has(def.type)) {
             // (an unnamed member has an address in the root union only: elsewhere it is left out,
             // also in a recursive root, whose `$defs` entry is that of every schema using it)
@@ -658,7 +687,7 @@ function ownDef(
  * The non-primitive types without an id `root`'s tree holds in more than one place (by type
  * def), with the first node holding each and the prop it was found under (the `$defs` name it
  * asks for). Named objects are extracted anyway (their bodies counted once): for them,
- * `notes` has the title / description all their uses agree on (the root's own for its type).
+ * `notes` has the {@link ENTRY_KEYS} all their uses agree on (the root's own for its type).
  */
 function sharedDefs(root: TAtscriptAnnotatedType): {
   shared: Map<object, { count: number; first: TAtscriptAnnotatedType; key: string }>
@@ -696,10 +725,10 @@ function sharedDefs(root: TAtscriptAnnotatedType): {
     } else if (node.id && type.kind === 'object') {
       const agreed = notes.get(type)
       if (!agreed) {
-        const own = ANNOTATION_KEYWORDS.map(([k]) => [k, node.metadata.get(k)] as const)
+        const own = ENTRY_KEYS.map(k => [k, node.metadata.get(k)] as const)
         notes.set(type, new Map(own.filter(([, v]) => v !== undefined)) as TMetadata)
       } else if (type !== root.type) {
-        for (const [k] of ANNOTATION_KEYWORDS) {
+        for (const k of ENTRY_KEYS) {
           if (agreed.get(k) !== node.metadata.get(k)) {
             agreed.delete(k)
           }

@@ -8,8 +8,8 @@ import type {
 import { typeWriteCount } from './compiled-check/tracking'
 import { isPlainObject, mapItems, mapProps, NO_MATCH } from './copy-on-change'
 import { metaEmpty } from './layers'
-import { unionDiscriminator, Validator } from './validator'
-import type { TValidatorOptions } from './validator'
+import { JudgeValidator, unionDiscriminator } from './validator'
+import type { TValidatorOptions, Validator } from './validator'
 
 const TRIM = 1
 const LOWERCASE = 2
@@ -551,7 +551,7 @@ function normalizeUnion(
 function branchValidator(judge: TJudge, def: TAtscriptAnnotatedType): Validator {
   let validator = judge.validators.get(def)
   if (!validator) {
-    validator = new Validator(def, judge.opts)
+    validator = new JudgeValidator(def, judge.opts)
     judge.validators.set(def, validator)
   }
   return validator

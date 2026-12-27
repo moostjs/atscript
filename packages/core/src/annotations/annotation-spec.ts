@@ -157,6 +157,11 @@ export interface TAnnotationSpecConfig {
    * `number`), alone or as a union member (`'a' | 'b' | null`).
    */
   defTypeLiterals?: boolean
+  /**
+   * With `defType`: `false` refuses a union, also `T | null` with an accepted `T` (default: a
+   * union matches when every member other than `null` / `undefined` does).
+   */
+  defTypeNullable?: boolean
   argument?: TAnnotationArgument[] | TAnnotationArgument
   validate?: (mainToken: Token, args: Token[], doc: AtscriptDoc) => TMessages | undefined
   modify?: (mainToken: Token, args: Token[], doc: AtscriptDoc) => void
@@ -479,7 +484,8 @@ export class AnnotationSpec {
     }
     let got: string
     if (isGroup(def) && describeNode(def) === 'union') {
-      const members = doc ? nonNullishMembers(def, doc) : undefined
+      const members =
+        doc && this.config.defTypeNullable !== false ? nonNullishMembers(def, doc) : undefined
       if (members?.length && members.every(m => matchesDefType(m, defType, literals))) {
         return undefined
       }
