@@ -1,3 +1,19 @@
+## [0.2.67](https://github.com/moostjs/atscript/compare/v0.2.66...v0.2.67) (2026-12-27)
+
+
+### Features
+
+* [@expect](https://github.com/expect).unknownProps says what happens to unknown fields of one object ([4a364eb](https://github.com/moostjs/atscript/commit/4a364eb954faf58ce072dd3c46a9af9e3ec1aa42))
+* **typescript:** CheckOnlyValidator, a validator that never changes the value ([72f2ad2](https://github.com/moostjs/atscript/commit/72f2ad2b1afe808c42913f92b6f43d445a464fb0))
+
+
+### Performance Improvements
+
+* **core:** the unknown types of an imported file are looked up once per change of it ([1fcaa3f](https://github.com/moostjs/atscript/commit/1fcaa3fa336d50811acbbbe8d7780c6a4568e852))
+* **moost-validator:** the options of @ValidateWith are merged once, not for each request ([781eef8](https://github.com/moostjs/atscript/commit/781eef875fca6864e55728acd7a1ec61de032025))
+* **typescript:** the text of a union or type error is made only where it is used ([03ea1bf](https://github.com/moostjs/atscript/commit/03ea1bf69f358975e348ccd575c33542171384e6))
+* **typescript:** toStandardSchema with 'strip' takes the quick check for good values ([6a8b408](https://github.com/moostjs/atscript/commit/6a8b408d93bea28401df84206360e8ad32e8058b))
+* **typescript:** unique items are compared without a replacer for each key ([17f161b](https://github.com/moostjs/atscript/commit/17f161ba74dec6cf5fe91c5f16007cd4cc246bd2))
 ## [0.2.66](https://github.com/moostjs/atscript/compare/v0.2.65...v0.2.66) (2026-12-27)
 
 
