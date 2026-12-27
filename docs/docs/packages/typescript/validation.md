@@ -125,6 +125,19 @@ It deletes the fields from the object you pass, at every level. It does so only 
 
 The option is for the whole model. When only one object may have extra fields, for example the data of another program, write it in the model: [`@expect.unknownProps`](/packages/typescript/validation-rules#unknown-fields).
 
+## Check without changing the object {#check-only}
+
+A model with `@expect.unknownProps 'strip'` removes fields even if you give no option. If you only want to know whether the data is valid, for example while a user still edits it, use a `CheckOnlyValidator`:
+
+```ts
+import { CheckOnlyValidator } from '@atscript/typescript/utils'
+import { Order } from './order.as'
+
+const validator = new CheckOnlyValidator(Order, { unknownProps: 'ignore' })
+```
+
+It has the same methods, options and errors, but never changes your object: fields to remove just pass. If you give it `unknownProps`, your option also wins over `@expect.unknownProps` in the model, at every level. So with `'ignore'`, an extra field is never an error.
+
 ## Check a partial update
 
 A request that changes one field has no other fields. With `partial`, a missing field is not an error:

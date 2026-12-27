@@ -201,7 +201,8 @@ export interface Payment {
 - Like other annotations above an interface, it is taken over by `A & B`, but not by an interface that `extends` it: write it there again.
 - For the objects of a list, or for an object that may be `null`, write it above the `interface` and use that type: `details: Details | null`, `lines: Line[]`.
 - In a union, the first type that accepts the value wins, and with `'strip'` or `'ignore'` a type accepts extra fields. So write such a type last, or give all types a field that tells them apart (`kind: 'card'`).
-- Like the option, `'strip'` changes your object. [`toStandardSchema()`](/packages/typescript/standard-schema) returns a copy instead.
+- Like the option, `'strip'` changes your object, also when you give the validator no option. [`toStandardSchema()`](/packages/typescript/standard-schema) returns a copy instead, and a [`CheckOnlyValidator`](/packages/typescript/validation#check-only) only checks.
+- In a table of [Atscript DB](https://db.atscript.dev), `'ignore'` belongs on an object with `@db.json`: there the extra fields are stored with the object. Do not write it above the table: a table has only the columns of its model. There, use `'strip'`.
 
 ## Rules about several fields
 

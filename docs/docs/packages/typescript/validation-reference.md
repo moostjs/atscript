@@ -32,7 +32,7 @@ validate<T = Order>(value: any, safe?: boolean, context?: unknown): value is T
 
 | Argument | Meaning |
 |---|---|
-| `value` | the data to check. It is changed only by `unknownProps: 'strip'` |
+| `value` | the data to check. It is changed only by `unknownProps: 'strip'`, as an option or [in the model](/packages/typescript/validation-rules#unknown-fields) |
 | `safe` | `true`: return `false` for wrong data. Otherwise throw a `ValidatorError` |
 | `context` | any value for your [plugins](/packages/typescript/validator-plugins#pass-a-context), for example the current user |
 
@@ -79,7 +79,7 @@ const validator = Order.validator({ partial: (type, path) => path === 'address' 
 
 In a union, `'strip'` deletes the fields that are unknown to the type that matched.
 
-An object with [`@expect.unknownProps`](/packages/typescript/validation-rules#unknown-fields) in the model does not follow the option.
+An object with [`@expect.unknownProps`](/packages/typescript/validation-rules#unknown-fields) in the model does not follow the option. Only in a [`CheckOnlyValidator`](/packages/typescript/validation#check-only) does the option win.
 
 In a type made by [`fromJsonSchema()`](/packages/typescript/json-schema-import) from an `allOf`, each part is checked on its own. A field that only another part has is unknown to it, so `'error'` refuses it and `'strip'` deletes it. Use `'ignore'` for such types. An intersection in an `.as` file does not have this problem.
 

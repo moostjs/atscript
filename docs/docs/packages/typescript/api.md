@@ -26,6 +26,7 @@ These are members of each generated type, such as `Order`:
 | Export | |
 |---|---|
 | `class Validator` | `new Validator(node, options?)` is the same as `node.validator(options)`. See [Validator Reference](/packages/typescript/validation-reference) |
+| `class CheckOnlyValidator` | a `Validator` that [never changes the data](/packages/typescript/validation#check-only) |
 | `class ValidatorError` | what `validate()` throws, with the list `errors` |
 | `localizeErrors(errors, translate): TError[]` | a new list with [translated messages](/packages/typescript/i18n#translate-validation-errors) |
 | `messagesTranslator(messages)` | makes a `translate` function from a map |
