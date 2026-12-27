@@ -142,4 +142,20 @@ describe('@ValidateWith', () => {
     expect(factory.mock.calls).toEqual([[{ partial: true }], [undefined]])
     factory.mockRestore()
   })
+
+  it('merges the options once, not for each value', async () => {
+    let reads = 0
+    const options = {
+      get partial() {
+        reads++
+        return true
+      },
+    }
+    const pipe = validatorPipe({ unknownProps: 'strip' })
+    const metas: any = { targetMeta: { type: Lookup, validateWith: options } }
+    // WHY: the validators of the union branches are kept by the object of the options
+    expect(pipe({ handle: 'Abc', other: 1 }, metas, 'PARAM')).toEqual({ handle: 'abc' })
+    expect(pipe({ handle: 'DEF' }, metas, 'PARAM')).toEqual({ handle: 'def' })
+    expect(reads).toBe(1)
+  })
 })

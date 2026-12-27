@@ -14,6 +14,15 @@ export interface TValidateWithMeta {
 }
 
 /**
+ * The options a {@link validatorPipe} checks with, and its validator of each type. The options stay
+ * one object: `normalizeForType` keeps the validators of union branches by it.
+ */
+interface TPipeUse {
+  options: Partial<TValidatorOptions> | undefined
+  validators: WeakMap<TAtscriptAnnotatedType, Validator>
+}
+
+/**
  * **validatorPipe** ─ Creates a Moost *pipe* that runs atscript validation on
  * handler parameters (body, params, query, etc.).
  *
@@ -50,11 +59,19 @@ export interface TValidateWithMeta {
  * ```
  */
 export const validatorPipe = (opts?: Partial<TValidatorOptions>) => {
-  // One Validator per type for the options of the pipe, and per use of `@ValidateWith` (its
-  // options are one object). `validate()` is synchronous and resets all per-call state (a fresh
-  // `errors` array each call), so a cached instance is safe to reuse across requests.
-  const validators = new WeakMap<object, WeakMap<TAtscriptAnnotatedType, Validator>>()
-  const ofPipe = {}
+  // `validate()` is synchronous and resets all per-call state (a fresh `errors` array each call),
+  // so a cached Validator is safe to reuse across requests.
+  const ofPipe: TPipeUse = { options: opts, validators: new WeakMap() }
+  /** By the options of a `@ValidateWith` (one object per use of it). */
+  const ofParams = new WeakMap<object, TPipeUse>()
+  const useOf = (own: Partial<TValidatorOptions>): TPipeUse => {
+    let use = ofParams.get(own)
+    if (!use) {
+      use = { options: { ...opts, ...own }, validators: new WeakMap() }
+      ofParams.set(own, use)
+    }
+    return use
+  }
   return definePipeFn<TValidateWithMeta>((value, metas) => {
     if (metas?.targetMeta?.optional && (value === undefined || value === null)) {
       return value
@@ -66,16 +83,11 @@ export const validatorPipe = (opts?: Partial<TValidatorOptions>) => {
     const type = metas?.targetMeta?.type
     if (isAnnotatedType(type) && typeof type.validator === 'function') {
       const own = metas.targetMeta?.validateWith
-      const options = own ? { ...opts, ...own } : opts
-      let byType = validators.get(own ?? ofPipe)
-      if (!byType) {
-        byType = new WeakMap()
-        validators.set(own ?? ofPipe, byType)
-      }
-      let validator = byType.get(type)
+      const { options, validators } = own ? useOf(own) : ofPipe
+      let validator = validators.get(type)
       if (!validator) {
         validator = type.validator(options)
-        byType.set(type, validator)
+        validators.set(type, validator)
       }
       const normalized = normalizeForType(type, value, options)
       validator.validate(normalized)
