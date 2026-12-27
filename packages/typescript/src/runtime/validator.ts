@@ -10,6 +10,7 @@ import type {
   TMetadataMap,
 } from './annotated-type'
 import { isPhantomType } from './annotated-type'
+import { setOwn } from './copy-on-change'
 import { detectDiscriminator } from './discriminator'
 import { filledMeta, metaEmpty, readable } from './layers'
 import {
@@ -1036,8 +1037,7 @@ export class Validator<
       const keyProps = arrayKeyProps(of)
       for (let idx = 0; idx < value.length; idx++) {
         const item = value[idx]
-        const key: string | undefined =
-          keyProps.length > 0 ? itemKey(item, keyProps) : JSON.stringify(item, sortedKeys)
+        const key: string | undefined = keyProps.length > 0 ? itemKey(item, keyProps) : textOf(item)
         if (key === undefined) {
           // (no value to compare: the item's own validation tells)
           continue
@@ -1468,15 +1468,36 @@ function detailsOnce(errors: TError[], seen: Set<TError>) {
   }
 }
 
-/** `JSON.stringify` replacer: the keys of every object in one order, so equal objects give one text. */
-function sortedKeys(_key: string, value: unknown): unknown {
-  if (typeof value === 'bigint') {
-    // (JSON has no such value: the item's own validation refuses it)
-    return `${value}n`
+/** The JSON of `value`: one text for equal values, whatever the order of their keys. */
+function textOf(value: unknown): string | undefined {
+  return JSON.stringify(inKeyOrder(value, ''))
+}
+
+/**
+ * What JSON reads of `value` (at `key`), with the keys of every object in one order. (A copy:
+ * the same done by a `JSON.stringify` replacer takes about three times as long.)
+ */
+function inKeyOrder(value: any, key: string): unknown {
+  const type = typeof value
+  if (type !== 'bigint' && (type !== 'object' || value === null)) {
+    return value
   }
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
-    : value
+  const json = typeof value.toJSON === 'function' ? value.toJSON(key) : value
+  if (typeof json === 'bigint') {
+    // (JSON has no such value: the item's own validation refuses it)
+    return `${json}n`
+  }
+  if (typeof json !== 'object' || json === null) {
+    return json
+  }
+  if (Array.isArray(json)) {
+    return json.map((item, i) => inKeyOrder(item, String(i)))
+  }
+  const out: Record<string, unknown> = {}
+  for (const name of Object.keys(json).sort()) {
+    setOwn(out, name, inKeyOrder(json[name], name))
+  }
+  return out
 }
 
 /** The key of array item `item` (the values of its `keyProps`); `undefined` when it has none. */
@@ -1486,7 +1507,7 @@ function itemKey(item: unknown, keyProps: string[]): string | undefined {
   }
   let key = ''
   for (const prop of keyProps) {
-    const value = JSON.stringify((item as Record<string, unknown>)[prop], sortedKeys)
+    const value = textOf((item as Record<string, unknown>)[prop])
     if (value === undefined) {
       return undefined
     }

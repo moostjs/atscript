@@ -122,7 +122,7 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
  * Sets own property `key` of `out`: `__proto__` as an own data property (an assignment would set
  * the object's prototype instead — input parsed from JSON may carry such a key).
  */
-function setOwn(out: Record<string, unknown>, key: string, value: unknown): void {
+export function setOwn(out: Record<string, unknown>, key: string, value: unknown): void {
   if (key === '__proto__') {
     Object.defineProperty(out, key, { value, writable: true, enumerable: true, configurable: true })
   } else {

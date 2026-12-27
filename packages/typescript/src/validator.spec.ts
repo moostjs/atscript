@@ -323,6 +323,28 @@ describe('Validator at arrays', () => {
       validator.validate([{ a: [1, 2] }, { a: [2, 1] }, { a: [1] }, { b: [1, 2] }], true)
     ).toBe(true)
   })
+
+  it('unique items: a text, a number, a date and keys that are numbers', () => {
+    const t = defineAnnotatedType('array')
+      .of(defineAnnotatedType().designType('any').$type)
+      .annotate('expect.array.uniqueItems', true)
+    const validator = new Validator(t.$type)
+    const duplicateAt = (...items: unknown[]) =>
+      validator.validate(items, true) ? undefined : validator.errors[0].path
+    expect(duplicateAt('1', 1, true, 'true', null, 'null', '"1"')).toBeUndefined()
+    expect(duplicateAt('a', 'b', 'a')).toBe('2')
+    expect(duplicateAt(1, 2, 1)).toBe('2')
+    // WHY: the text of an item is made from a copy: it must say what JSON.stringify would
+    expect(duplicateAt({ 9: 1, 10: 2, b: 3 }, { b: 3, 10: 2, 9: 1 })).toBe('1')
+    expect(duplicateAt({ a: { x: 1, y: 2 } }, { a: { y: 2, x: 1 } })).toBe('1')
+    expect(duplicateAt({ a: 1, b: 2 }, { a: 2, b: 1 }, { b: 2, a: 1 })).toBe('2')
+    expect(duplicateAt({ at: new Date(5) }, { at: new Date(6) }, { at: new Date(5) })).toBe('2')
+    const evil = (id: number) => JSON.parse(`{ "__proto__": { "id": ${id} } }`)
+    expect(duplicateAt({}, evil(1), evil(2), evil(1))).toBe('3')
+    expect(duplicateAt([undefined], [], [null])).toBe('2')
+    const parsed = (text: string) => ({ n: 0, toJSON: () => JSON.parse(text) })
+    expect(duplicateAt(parsed('{ "a": 1, "b": 2 }'), { b: 2, a: 1 })).toBe('1')
+  })
 })
 
 describe('Validator at union', () => {
