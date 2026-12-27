@@ -51,6 +51,12 @@ export interface TJsonSchemaOptions {
    */
   enums?: boolean
   /**
+   * An optional field also accepts `null`, as the validator does. With `false` it can only be left
+   * out, and is `null` just where its type says so: shorter, for the input of a tool that a
+   * language model calls. No effect with `strict`. *(default: `true`)*
+   */
+  optionalNull?: boolean
+  /**
    * Targets a strict LLM tool / structured-output schema: `OPENAI_STRICT`, `ANTHROPIC_STRICT` or
    * a profile of your own (see {@link TStrictProfile}). The schema is built `closed`, then keeps
    * only the keywords the profile allows (the dropped constraints described in `description`);
@@ -96,13 +102,14 @@ export function buildJsonSchema(
 ): TJsonSchema {
   if (opts?.strict) {
     return strictSchema(
-      buildJsonSchema(type, { ...opts, strict: undefined, closed: true }),
+      buildJsonSchema(type, { ...opts, strict: undefined, closed: true, optionalNull: true }),
       opts.strict
     )
   }
   const closed = opts?.closed === true
   const annotations = opts?.annotations !== false
   const enums = opts?.enums !== false
+  const optionalNull = opts?.optionalNull !== false
   const describe = opts?.describe
   /**
    * Writes the title and description of `def` onto `schema`, but not what `except` has too.
@@ -259,7 +266,7 @@ export function buildJsonSchema(
       let schema = (yield build(val)) as TJsonSchema
       if (!val.optional) {
         required.push(key)
-      } else if (!val.metadata.get('meta.required')) {
+      } else if (optionalNull && !val.metadata.get('meta.required')) {
         // (`@meta.required` on an optional prop: omitting it is fine, `null` is not)
         schema = nullable(schema)
       }

@@ -10,11 +10,12 @@ npm install @atscript/moost-validator @atscript/typescript @atscript/core moost 
 
 Peer deps: `moost`, `@moostjs/event-http` (required even in an app without HTTP), `@atscript/core`, `@atscript/typescript`.
 
-## Three primitives
+## Four primitives
 
 1. **`coercionPipe(opts?)`** — Moost pipe at `TPipePriority.TRANSFORM` (runs before VALIDATE). Coerces string-transport input toward the param's declared type: annotated types via `coerceForType` (`@atscript/typescript/utils`), plain `Number`/`Boolean`/`Date` design types via direct parsing. Never throws, never validates — unparsable input passes through for the validator to report.
 2. **`validatorPipe(opts?)`** — Moost pipe at `TPipePriority.VALIDATE`. Per param, checks `isAnnotatedType(targetMeta.type)`; if yes, applies the type's `@normalize.*` normalizers (`normalizeForType(type, value, opts)` — union branches judged with the pipe's own options, every param source incl. `BODY`), validates the normalized value and **returns it** to the handler (a normalized copy; the same object when nothing changed; no coercion, no narrowing). Order with `coercionPipe`: coerce → normalize → validate. Otherwise passes through. Skips validation when the param is `@Optional()` and the value is `undefined` / `null`.
 3. **`validationErrorTransform()`** — Moost interceptor for **HTTP**. Catches `ValidatorError` from the pipe; raises an `HttpError` carrying the raw `error.errors` array as the 400 payload. Without it wrong input is a 500. Leave it out in non-HTTP apps.
+4. **`dropNullsPipe({ sources? })`** — Moost pipe at `TPipePriority.BEFORE_VALIDATE` for `@McpInput()` (default sources `['MCP_INPUT']`): `dropOptionalNulls` on the input of a tool (`page?: number` sent as `null` → left out; `string | null` keeps it). Not for bodies by default: `null` there can mean "clear".
 
 ## Global setup
 

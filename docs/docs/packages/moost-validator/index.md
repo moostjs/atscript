@@ -56,6 +56,7 @@ await http.listen(3000)
 |---|---|---|
 | `coercionPipe(options?)` | `@UseCoercionPipe(options?)` | turns texts from the path and the query into numbers and booleans |
 | `validatorPipe(options?)` | `@UseValidatorPipe(options?)` | cleans the value, then checks it |
+| `dropNullsPipe(options?)` | `@Pipe(dropNullsPipe())` | removes the `null` that an AI assistant sends for a field it leaves out, see [Input of a tool](#drop-nulls) |
 | `validationErrorTransform()` | `@UseValidationErrorTransform()` | turns a failed check into a status 400 |
 
 - `validatorPipe()` accepts all [options of the validator](/packages/typescript/validation-reference#options), for example `unknownProps`.
@@ -65,6 +66,19 @@ await http.listen(3000)
 - [Pipes](https://moost.org/moost/pipes/) add up. `@UseValidatorPipe({ partial: true })` does not switch off a `validatorPipe()` of the whole app: both check the value. For options of one argument, use [`@ValidateWith()`](#validate-with).
 - Without `validationErrorTransform()`, the client gets a 500 for wrong data.
 - The package needs `@moostjs/event-http` even in an app without HTTP. There, use only the pipes.
+
+## Input of a tool for AI assistants {#drop-nulls}
+
+An assistant can call [methods of your app as tools](https://moost.org/mcp/). Some assistants send `null` for an optional field instead of leaving it out. The check allows it, but in `const { page = 1 } = input` a `null` stays `null`. `dropNullsPipe()` removes it:
+
+```ts
+import { dropNullsPipe, validatorPipe } from '@atscript/moost-validator'
+
+app.applyGlobalPipes(dropNullsPipe(), validatorPipe())
+```
+
+- `page?: number` loses its `null`. `note?: string | null` keeps it, because your model names it.
+- It works on `@McpInput()` only. In the body of a request, `null` can mean "clear this field". Other sources are possible with `dropNullsPipe({ sources: ['MCP_INPUT', 'BODY'] })`.
 
 ## Other options for one argument {#validate-with}
 

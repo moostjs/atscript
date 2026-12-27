@@ -26,7 +26,8 @@ export interface TTsPluginOptions {
    * alike): the same schema `buildJsonSchema(type, jsonSchemaOptions)` builds at runtime.
    * `closed` (`additionalProperties: false`, default `false`), `annotations` (`description` /
    * `title` from `@meta.description` / `@meta.label`, default `true`), `enums` (a union of
-   * literals as `enum`, default `true`).
+   * literals as `enum`, default `true`), `optionalNull` (an optional field accepts `null` too,
+   * default `true`).
    */
   jsonSchemaOptions?: Omit<TJsonSchemaOptions, 'strict' | 'describe'>
 
@@ -133,6 +134,9 @@ export function jsonSchemaOptionsArg(opts?: TTsPluginOptions): string | undefine
   }
   if (o?.enums === false) {
     set.enums = false
+  }
+  if (o?.optionalNull === false) {
+    set.optionalNull = false
   }
   return Object.keys(set).length > 0 ? JSON.stringify(set) : undefined
 }

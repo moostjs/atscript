@@ -5,8 +5,10 @@ import path from 'path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { TTsPluginOptions } from '../plugin'
+import { defineAnnotatedType } from '../runtime/annotated-type'
 import { buildJsonSchema, fromJsonSchema, mergeJsonSchemas } from '../runtime/json-schema'
 import type { TJsonSchemaOptions } from '../runtime/json-schema'
+import { OPENAI_STRICT } from '../runtime/json-schema-strict'
 import { prepareFixtures } from '../test-utils'
 
 const fixture = path.join(__dirname, 'fixtures/json-schema-options/options.as')
@@ -148,6 +150,46 @@ describe('buildJsonSchema options', () => {
     })
   })
 
+  describe('optionalNull (default: on)', () => {
+    const type = () =>
+      defineAnnotatedType('object')
+        .prop('name', defineAnnotatedType().designType('string').$type)
+        .prop('limit', defineAnnotatedType().designType('number').optional().$type)
+        .prop(
+          'note',
+          defineAnnotatedType('union')
+            .item(defineAnnotatedType().designType('string').$type)
+            .item(defineAnnotatedType().designType('null').$type)
+            .optional().$type
+        ).$type
+
+    it('false: an optional field may be left out, and is null only where the type says so', () => {
+      expect(buildJsonSchema(type(), { optionalNull: false })).toEqual({
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          limit: { type: 'number' },
+          note: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        },
+        required: ['name'],
+      })
+      expect(buildJsonSchema(type()).properties.limit).toEqual({ type: ['number', 'null'] })
+    })
+
+    it('false: in named types and beside references too', () => {
+      const { properties } = buildJsonSchema(m.Order, { optionalNull: false })
+      expect(properties.nickname).toEqual({ description: 'Nickname', type: 'string' })
+      expect(properties.billTo).toEqual({ $ref: '#/$defs/Address' })
+    })
+
+    it('does not change a strict schema', () => {
+      const strict = { strict: OPENAI_STRICT }
+      expect(buildJsonSchema(type(), { ...strict, optionalNull: false })).toEqual(
+        buildJsonSchema(type(), strict)
+      )
+    })
+  })
+
   it('mergeJsonSchemas passes the options on', () => {
     const merged = mergeJsonSchemas([m.Order], { closed: true, annotations: false })
     expect(merged.schemas.Order.additionalProperties).toBe(false)
@@ -160,7 +202,7 @@ describe('jsonSchemaOptions plugin option: toJsonSchema() equals buildJsonSchema
   const OPTIONS: Array<TJsonSchemaOptions | undefined> = [
     undefined,
     { closed: true },
-    { closed: true, annotations: false, enums: false },
+    { closed: true, annotations: false, enums: false, optionalNull: false },
   ]
   for (const jsonSchemaOptions of OPTIONS) {
     for (const jsonSchema of ['bundle', 'lazy', false] as const) {

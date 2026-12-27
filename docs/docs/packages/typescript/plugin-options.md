@@ -16,7 +16,7 @@ export default defineConfig({
 | Option | Values | Default | What it does |
 |---|---|---|---|
 | [`jsonSchema`](#jsonschema) | `false`, `'lazy'`, `'bundle'` | `false` | `Product.toJsonSchema()` |
-| [`jsonSchemaOptions`](#jsonschemaoptions) | `{ closed, annotations, enums }` | `{}` | the form of that schema |
+| [`jsonSchemaOptions`](#jsonschemaoptions) | `{ closed, annotations, enums, optionalNull }` | `{}` | the form of that schema |
 | [`exampleData`](#exampledata) | `true`, `false` | `false` | `Product.toExampleData()` |
 | [`compileValidators`](#compilevalidators) | `true`, `false` | `false` | faster validation of valid data |
 | [`moduleExtension`](#moduleextension) | `'.as'`, `'.as.js'`, `'.as.mjs'` | `'.as'` | how generated files import each other |

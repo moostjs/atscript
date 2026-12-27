@@ -52,6 +52,7 @@ export const schema = buildJsonSchema(Product)
 | `annotations` | `true` | `@meta.label` becomes `title`, `@meta.default` becomes `default`, and `@meta.description` becomes `description`, with a line for each [described value](/packages/typescript/json-schema-reference#described-values) |
 | `describe` | none | a function that adds a text of your own to a `description`: see [Texts only for the model](/packages/typescript/json-schema-llm#describe) |
 | `enums` | `true` | a union of literals becomes one `enum`. With `false` it is an `anyOf` with a `const` for each |
+| `optionalNull` | `true` | an optional field also accepts `null`, as in the validator. With `false` it can only be left out. This is shorter and clearer for a language model that [calls your function](/packages/typescript/json-schema-llm) |
 | `strict` | none | a schema for a language model: see [Schemas for LLM Tools](/packages/typescript/json-schema-llm) |
 
 ## A method on the type
