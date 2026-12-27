@@ -1,3 +1,15 @@
+## [0.2.64](https://github.com/moostjs/atscript/compare/v0.2.63...v0.2.64) (2026-12-27)
+
+
+### Bug Fixes
+
+* **typescript:** [@expect](https://github.com/expect).array.uniqueItems reports a BigInt in the list instead of throwing ([d19b458](https://github.com/moostjs/atscript/commit/d19b45850e0c1fa31178216cef038bec25d21df2))
+
+
+### Features
+
+* **typescript:** toStandardSchema carries the JSON Schema of the type, for the Swagger pages of NestJS ([d8dca15](https://github.com/moostjs/atscript/commit/d8dca1565c1abbb9b6cacb2f1957b30556c40359))
+* **typescript:** toStandardSchema, a Standard Schema of a type for NestJS, tRPC and TanStack Form ([5c6066d](https://github.com/moostjs/atscript/commit/5c6066da57b691eae61e34741a7805b5e8e3a3ea))
 ## [0.2.63](https://github.com/moostjs/atscript/compare/v0.2.62...v0.2.63) (2026-12-26)
 
 
