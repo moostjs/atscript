@@ -198,6 +198,17 @@ function watchModuleFile(server: TViteDevServer, file: string): void {
   }
 }
 
+/** Minimal structural view of the context of Vitest's `configureVitest` hook. */
+interface TVitestContext {
+  /** Vitest 5+ */
+  defineCacheKeyGenerator?: TDefineCacheKeyGenerator
+  /** Vitest 4 */
+  experimental_defineCacheKeyGenerator?: TDefineCacheKeyGenerator
+}
+
+/** `false` from the callback: the module is not cached on disk. */
+type TDefineCacheKeyGenerator = (callback: (module: { id: string }) => false | undefined) => void
+
 /** The modules of `files` in `graph`. */
 function modulesOf<M>(graph: TViteModuleGraph<M>, files: Iterable<string>): M[] {
   const out: M[] = []
@@ -722,6 +733,17 @@ export const unpluginFactory: UnpluginFactory<atscriptPluginOptions | undefined>
         for (const file of readFiles) {
           watchModuleFile(server, file)
         }
+      },
+
+      /**
+       * Keeps `.as` modules out of Vitest's module cache on disk (`fsModuleCache`), which is keyed
+       * by a module's own text: the generated code also derives from the `.as` files it imports,
+       * the atscript config and its plugins.
+       */
+      configureVitest(context: TVitestContext) {
+        const define =
+          context.defineCacheKeyGenerator ?? context.experimental_defineCacheKeyGenerator
+        define?.(({ id }) => (id.endsWith('.as') ? false : undefined))
       },
 
       /**
