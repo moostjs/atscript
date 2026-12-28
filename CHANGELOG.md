@@ -1,3 +1,9 @@
+## [0.2.68](https://github.com/moostjs/atscript/compare/v0.2.67...v0.2.68) (2026-12-28)
+
+
+### Bug Fixes
+
+* **unplugin:** .as modules are not taken from vitest's module cache on disk ([af130e5](https://github.com/moostjs/atscript/commit/af130e5edb02932b43152ef6dc02016dd5b0932c))
 ## [0.2.67](https://github.com/moostjs/atscript/compare/v0.2.66...v0.2.67) (2026-12-27)
 
 
