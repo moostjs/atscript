@@ -1,3 +1,9 @@
+## [0.2.69](https://github.com/moostjs/atscript/compare/v0.2.68...v0.2.69) (2026-12-31)
+
+
+### Bug Fixes
+
+* **core:** glob 15 and minimatch 11.0.25, for the notes of npm audit ([7cf698a](https://github.com/moostjs/atscript/commit/7cf698a51c526086a86e4551b6cc06fd4c0a4ca0))
 ## [0.2.68](https://github.com/moostjs/atscript/compare/v0.2.67...v0.2.68) (2026-12-28)
 
 
